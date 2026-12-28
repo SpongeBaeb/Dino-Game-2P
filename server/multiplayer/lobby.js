@@ -5,7 +5,7 @@
  *
  * 가입하지 않은 손님은 친구 방만 쓸 수 있습니다.
  *
- * 받는 이벤트: find, host, join(code), again, cancel, pick(char), unpick, skins({ wall, meat }), input({ action, tick, seq }), leave
+ * 받는 이벤트: find, host, join(code), again, cancel, pick(char), unpick, skins({ meat }), input({ action, tick, seq }), leave
  * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, unpick, pickRejected, start, snapshot, over, mustWait({ seconds }), againAsked, againGone, opponentLeft, replaced, banned
  */
 const { performance } = require('perf_hooks');
@@ -33,7 +33,7 @@ const LEAVE_MEMORY_MS = 24 * 60 * 60 * 1000;
 /** 스킨은 모습일 뿐이라 이름의 모양만 확인합니다. 모르는 이름은 화면이 기본 스킨으로 그립니다. */
 function cleanSkins(skins) {
     const out = {};
-    for (const kind of ['wall', 'meat']) {
+    for (const kind of ['meat']) {
         const id = skins && skins[kind];
         if (typeof id === 'string' && /^[a-z0-9-]{1,20}$/.test(id)) out[kind] = id;
     }

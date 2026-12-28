@@ -266,14 +266,16 @@ body.game-page {
 }
 
 .stage .skin:hover:not(:disabled) { background: rgba(10, 20, 50, .55); }
-/* 도트 하나가 .3cqw. 벽은 10x15, 고기는 11x7 도트입니다 */
+/* 도트 하나가 .3cqw. 투사체는 21x9, 고기는 11x7 도트입니다 */
 .picker .picture { display: grid; place-items: center; width: 4cqw; height: 4.5cqw; }
-.picker .skin canvas { width: auto; height: auto; image-rendering: pixelated; }
-.stage .skin.wall canvas { width: 3cqw; height: 4.5cqw; }
+.picker .skins canvas { width: auto; height: auto; image-rendering: pixelated; }
+.stage .attack .wall { width: 3.6cqw; height: 4.8cqw; image-rendering: auto; }
+.stage .attack .fire { width: 6.3cqw; height: 2.7cqw; }
+.picker .attack { display: flex; align-items: center; gap: .9cqw; padding: .6cqw 1cqw; text-align: left; }
 .stage .skin.meat canvas { width: 3.96cqw; height: 2.52cqw; }
 .picker .words { display: grid; gap: .3cqw; min-width: 7.6cqw; white-space: nowrap; }
 .picker .kind { font-size: 1.35cqw; color: #fff6dc; }
-.picker .skin strong { font-size: 1.7cqw; }
+.picker .skins strong { font-size: 1.7cqw; }
 
 /* 결과 창, 일시정지 창, 안내 창. --u는 1280 너비 화면의 1px입니다 */
 .stage .overlay.result, .stage .overlay.pause, .stage .overlay.notice {
