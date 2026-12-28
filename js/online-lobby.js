@@ -3,7 +3,7 @@
  *
  *   const lobby = OnlineLobby.create(view, { onHost, onJoin(code), onFind, onLogin, onGuest(name), onCancel, onMenu, onLeave });
  *   lobby.entry({ name, message }); // 로그인하지 않은 사람의 첫 화면
- *   lobby.home({ name, rating, guest, status });
+ *   lobby.home({ name, rating, emblem, guest, status }); // emblem: 등급 그림의 주소. 손님은 없습니다
  *
  * 화면만 그립니다. 서버와 주고받는 일은 online.html이 합니다.
  */
@@ -19,6 +19,14 @@ const OnlineLobby = (() => {
         if (className) node.className = className;
         node.append(...children.filter(child => child !== null && child !== undefined));
         return node;
+    }
+
+    function picture(src) {
+        if (!src) return null;
+        const image = el('img', 'emblem');
+        image.src = src;
+        image.alt = '';
+        return image;
     }
 
     /** 버튼 자체는 움직이지 않고 안의 .face만 움직여서, 튀어 올라도 마우스가 벗어나지 않습니다. */
@@ -107,16 +115,16 @@ const OnlineLobby = (() => {
             input.focus();
         }
 
-        function home({ name, rating, guest, status = '' }) {
+        function home({ name, rating, emblem, guest, status = '' }) {
             const info = status
                 ? el('p', 'pill notice', status)
-                : el('p', 'pill', el('span', 'name', name), el('span', '', rating));
+                : el('p', 'pill', picture(emblem), el('span', 'name', name), el('span', '', rating));
             info.setAttribute('role', 'status');
             show('온라인 대결', { menu: true, onClick: onMenu },
                 [meat('middle'), dino('doux', 'left').node, dino('mort', 'right flip').node],
                 el('div', 'column',
                     menuButton('primary', '방 만들기', '코드를 보내 친구를 불러요', onHost),
-                    menuButton('', '코드로 들어가기', '친구가 보낸 코드를 넣어요', () => join({ name, rating, guest })),
+                    menuButton('', '코드로 들어가기', '친구가 보낸 코드를 넣어요', () => join({ name, rating, emblem, guest })),
                     guest
                         ? menuButton('', '아무나와 대결', '로그인하면 할 수 있어요', onLogin)
                         : menuButton('', '아무나와 대결', '실력이 비슷한 상대를 찾아요', onFind),

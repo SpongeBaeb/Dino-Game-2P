@@ -280,7 +280,9 @@ function attachLobby(io, {
             onSnapshot: snapshot => broadcast(room, 'snapshot', snapshot),
             onFinish: match => finishMatch(room, match)
         });
-        broadcast(room, 'start', { chars: room.chars, skins: room.skins, names: room.names });
+        // 대결 화면의 등급 엠블럼에 씁니다. 손님은 null
+        const mmrs = { p1: room.sockets.p1.data.user.mmr, p2: room.sockets.p2.data.user.mmr };
+        broadcast(room, 'start', { chars: room.chars, skins: room.skins, names: room.names, mmrs });
         sendLag(room);
         room.session.sendSnapshot();
     }

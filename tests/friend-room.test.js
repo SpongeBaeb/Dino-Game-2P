@@ -299,6 +299,7 @@ test('랭크에서는 상대 이름을 경기가 시작할 때 알려 준다', a
     a.say('pick', 'mort');
     b.say('pick', 'doux');
     assert.deepStrictEqual(Object.values(a.last('start').names).sort(), ['a', 'b']);
+    assert.deepStrictEqual(a.last('start').mmrs, { p1: 1000, p2: 1000 });
     b.say('leave');
     await until(() => a.last('over'));
     assert.deepStrictEqual(a.last('over').placement, { game: 10, of: 10 });

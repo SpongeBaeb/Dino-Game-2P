@@ -2,7 +2,8 @@
  * 경기 시작 전 대결 화면. 카운트다운 3초 동안 두 선수의 역할과 조작 키를 보여 줍니다.
  *
  *   Versus.draw(ctx, match, info, stage)   게임 좌표(800x450)로 화면 전체에 그립니다
- *     info   { names, keys, you }. keys가 없는 쪽(온라인 상대, AI)은 역할과 공룡만 크게 나옵니다.
+ *     info   { names, keys, you, emblems }. emblems는 { p1: Image, p2: Image }이고 등급이 없는 쪽은 비웁니다.
+ *            keys가 없는 쪽(온라인 상대, AI)은 역할과 공룡만 크게 나옵니다.
  *            { p1: { up: ['W', '↑'], down: ['S', '↓'] } }처럼 이름의 배열이고 Settings.labels()가 만듭니다
  *     stage  { dino(id, x, floor, scale, frame, bite), meat(id, x, y, scale, angle), mouth(id, frame) }
  *            공룡과 고기를 그리는 도구. mouth는 발밑에서 잰 입의 자리
@@ -23,6 +24,7 @@ const Versus = (() => {
     const SEAM = [[448, -10], [410, 118], [426, 124], [386, 262], [402, 268], [352, 460]];
     const ENTER = 13, LEAVE = 154, LEAVE_TICKS = 16;
     const THROW_AT = 22, FLY_TICKS = 30; // 2라운드에 고기가 새 주인에게 날아가는 때
+    const EMBLEM = 84;
     const LOOP = 90; // 키를 누르는 시범이 되풀이되는 간격
 
     const ACTIONS = {
@@ -193,7 +195,15 @@ const Versus = (() => {
             ctx.save();
             ctx.translate((id === 'p1' ? -520 : 520) * away, 0);
             panel(ctx, id);
-            text(ctx, info.names[id] + (info.you === id ? ' (나)' : ''), cx, 36, 20, '#fff', { maxWidth: 280 });
+            const emblem = info.emblems && info.emblems[id];
+            text(ctx, info.names[id] + (info.you === id ? ' (나)' : ''), cx, 36, 20, '#fff', { maxWidth: emblem ? 180 : 280 });
+            if (emblem && emblem.complete && emblem.naturalWidth) {
+                ctx.save();
+                ctx.imageSmoothingEnabled = true; // 공룡과 달리 도트 그림이 아닙니다
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(emblem, id === 'p1' ? 6 : W - 6 - EMBLEM, 8, EMBLEM, EMBLEM);
+                ctx.restore();
+            }
             text(ctx, id === chaser ? '피해라!' : '맞혀라!', cx, 80, 46, YELLOW, { outline: 13 });
             text(ctx, goal(match, id === chaser), cx, 121, 17, '#fff', { maxWidth: 270 });
             if (info.keys && info.keys[id]) actions(ctx, ACTIONS[GameRules.roleOf(match, id)], info.keys[id], cx, tick % LOOP);

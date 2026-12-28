@@ -25,9 +25,8 @@
         flag.src = Flag.still(look.flagColor, look.flagSymbol);
         flag.alt = '';
         name.append(flag, username);
-        const rankTier = Tiers.tierOf(mmr);
         const tier = el('td', 'tier');
-        tier.append(tierEmblem(rankTier), rankTier.en);
+        tier.append(tierEmblem(mmr), Tiers.tierOf(mmr).en);
         row.append(el('td', '', rank), name, tier, el('td', '', mmr));
         return row;
     }
