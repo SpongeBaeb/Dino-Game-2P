@@ -16,6 +16,4 @@
 | `level-picker.js` | 싱글 플레이의 난이도 고르기 화면 |
 | `dino-faces.js` | 난이도 화면에 크게 나오는 공룡 얼굴과 표정 |
 
-`config.js`와 `physics.js`는 옛 `analysis.html`에서만 쓴다.
-
 규칙 숫자를 바꾸면 AI 난이도도 다시 확인한다. 테스트: `node --test tests/*.test.js`
