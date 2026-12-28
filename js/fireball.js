@@ -18,9 +18,10 @@ const Fireball = (() => {
     const EDGE = '#7c1a14';
     const ROCK = { light: '#8a5648', base: '#5a3029', dark: '#3a1d1c' };
 
+    // 보이는 크기를 맞는 범위(48 x 12)와 비슷하게 유지합니다. 바꾸면 GameRules의 FIRE_W, FIRE_H와 비교해 주세요.
     // 날아가는 프레임: 칸 수, 머리 중심과 반지름, 꼬리 길이
-    const W = 40, H = 19, CX = 7, CY = 11, HEAD = 4.9, TAIL = 27;
-    const FRONT = 2, FLOOR = 17; // 테두리를 포함한 맨 앞 칸과 맨 아래 줄
+    const W = 40, H = 19, CX = 7, CY = 11, HEAD = 2.5, TAIL = 16;
+    const FRONT = 4, FLOOR = 15; // 테두리를 포함한 맨 앞 칸과 맨 아래 줄
     const FRAMES = 8, TICKS_PER_FRAME = 5;
     const LAUNCH_TICKS = 16, LAUNCH_SIZE = 17;
     const BURST_TICKS = 32, BURST_SIZE = 37;
@@ -60,40 +61,39 @@ const Fireball = (() => {
         const g = grid(W, H), phase = frame / FRAMES * TAU;
         for (let y = 0; y < H; y++) for (let x = CX; x < CX + TAIL; x++) {
             const dx = x - CX, dy = y - CY, t = dx / TAIL;
-            const middle = Math.sin(dx * .6 - phase) * t * 1.2;
-            const half = Math.min(4.6, HEAD * Math.pow(1 - t, .75) + Math.sin(dx * 1.15 - phase * 2) * .7 * (1 - t)); // 바위보다 두껍지 않게
+            const middle = Math.sin(dx * .6 - phase) * t * .9;
+            const half = Math.min(2.4, HEAD * Math.pow(1 - t, .75) + Math.sin(dx * 1.15 - phase * 2) * .4 * (1 - t)); // 바위보다 두껍지 않게
             g.set(x, y, shade((1 - Math.abs(dy - middle) / Math.max(half, .1)) * (1.15 - t * .8)));
         }
         drawRock(g, phase);
         const canvas = bake(g, EDGE);
         const c = canvas.getContext('2d');
         // 꼬리 뒤로 떨어져 나가는 불똥
-        [-3, 3, -1, 2, -4].forEach((drift, i) => {
-            const t = (frame / FRAMES + i / 5) % 1;
-            const size = t < .45 && i % 2 === 0 ? 2 : 1;
+        [-2, 2, -1].forEach((drift, i) => {
+            const t = (frame / FRAMES + i / 3) % 1;
             c.fillStyle = t < .5 ? FIRE[1] : FIRE[0];
-            c.fillRect(Math.round(CX + TAIL * .72 + t * 9), Math.round(CY + drift * (.6 + t * .5)), size, size);
+            c.fillRect(Math.round(CX + TAIL * .72 + t * 7), Math.round(CY + drift * (.6 + t * .5)), 1, 1);
         });
         return canvas;
     }
 
-    /** 구르는 바위: 금이 간 무늬만 돌고, 빛은 항상 왼쪽 위에서 옵니다. */
+    /** 구르는 바위: 달아오른 금만 돌고, 빛은 항상 왼쪽 위에서 옵니다. */
     function drawRock(g, phase) {
         const cos = Math.cos(phase), sin = Math.sin(phase);
-        for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) {
+        for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
             const d = Math.hypot(x, y);
             if (d > HEAD) continue;
             const u = x * cos - y * sin, v = x * sin + y * cos;
-            const crack = Math.min(Math.abs(u - .4), Math.abs(v + u * .5 - 1.2));
-            const color = crack < .55 ? (d < HEAD * .6 ? FIRE[2] : FIRE[1])
-                : x + y < -4 ? ROCK.light : x + y > 3 ? ROCK.dark : ROCK.base;
+            const crack = Math.abs(u - .3);
+            const color = crack < .55 ? (d < 1.2 ? FIRE[2] : FIRE[1])
+                : x + y < -1 ? ROCK.light : x + y > 1 ? ROCK.dark : ROCK.base;
             g.set(CX + x, CY + y, color);
         }
     }
 
     function burstFrame(frame) {
         const n = BURST_SIZE, mid = (n - 1) / 2, g = grid(n, n), t = frame / 7, spikes = 7;
-        const reach = 5 + 10 * (1 - Math.pow(1 - t, 2.2));
+        const reach = 4 + 8 * (1 - Math.pow(1 - t, 2.2));
         for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
             const dx = x - mid, dy = y - mid, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
             const rim = reach * (.76 + .14 * Math.cos(a * spikes + .6) + .1 * Math.sin(a * 3 + 1)); // 꽃처럼 고르지 않게
@@ -104,8 +104,8 @@ const Fireball = (() => {
             const color = shade(1.15 - d / rim - t * .55 + (d > hole + 2 ? .12 : 0));
             g.set(x, y, color || FIRE[0]);
         }
-        for (let i = 0; i < 6; i++) { // 튀는 바위 조각
-            const a = i / 6 * TAU + .4, r = 3 + t * 13;
+        if (frame > 1) for (let i = 0; i < 6; i++) { // 튀는 바위 조각. 처음에는 불꽃을 가려서 그리지 않습니다
+            const a = i / 6 * TAU + .4, r = 2.5 + t * 11;
             const px = mid + Math.cos(a) * r, py = mid + Math.sin(a) * r + t * t * 4;
             const chunk = t < .7 ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]];
             for (const [x, y] of chunk) g.set(px + x, py + y, x + y ? ROCK.dark : ROCK.light);
@@ -114,7 +114,7 @@ const Fireball = (() => {
     }
 
     function launchFrame(frame) {
-        const g = grid(LAUNCH_SIZE, LAUNCH_SIZE), reach = [3, 5.5, 5, 3][frame];
+        const g = grid(LAUNCH_SIZE, LAUNCH_SIZE), reach = [2.5, 4.5, 4, 2.5][frame];
         for (let y = 0; y < LAUNCH_SIZE; y++) for (let x = 0; x < LAUNCH_SIZE; x++) {
             const dx = x - 8, dy = y - 8, a = Math.atan2(dy, dx), d = Math.hypot(dx, dy);
             const rim = reach * (.62 + .38 * Math.cos(a * 5 + Math.PI)); // 왼쪽(날아가는 쪽)이 뾰족한 별
