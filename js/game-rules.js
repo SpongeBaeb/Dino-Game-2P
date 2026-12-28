@@ -77,14 +77,14 @@
      * 고칠 때는 tools/try-traits.js로 네 공룡의 승률을 다시 재야 합니다.
      */
     const TRAITS = {
-        // 용암: 묵직해서 빨리 떨어지고 큰 벽을 금방 세운다. 불덩이는 기력이 많이 든다
-        mort: { GRAVITY: 0.46, JUMP_SPEED: 10.5, BIG_WALL_CHARGE_TICKS: 18, BIG_WALL_COST: 58, FIRE_COST: 24 },
-        // 얼음: 천천히 떨어지고 기력을 아껴 쏜다. 오래 떠 있어 착지를 노리는 공격에 약하다
-        doux: { GRAVITY: 0.35, JUMP_SPEED: 9.6, FIRE_COST: 16, SMALL_WALL_COST: 28, BIG_WALL_COST: 52 },
+        // 용암: 묵직해서 빨리 떨어지고 큰 벽을 금방 세운다. 불덩이는 기력이 더 든다
+        mort: { GRAVITY: 0.47, JUMP_SPEED: 10.6, BIG_WALL_CHARGE_TICKS: 18, SMALL_WALL_COST: 29, FIRE_COST: 22 },
+        // 얼음: 공중에 오래 떠 있고 얼음을 싸게 쏜다. 작은 벽은 기력이 조금 더 든다
+        doux: { GRAVITY: 0.33, JUMP_SPEED: 9.5, FIRE_COST: 17, SMALL_WALL_COST: 31 },
         // 번개: 아래 키로 순식간에 내려오고 기력이 빨리 찬다. 담아 둘 수 있는 기력은 적다
-        tard: { JUMP_SPEED: 10.3, FAST_FALL_SPEED: -9, REGEN_PER_TICK: 0.68, MAX_STAMINA: 80, FIRE_COST: 22 },
-        // 선인장: 높이 뛰고 작은 벽을 싸게 세운다. 큰 벽과 독은 기력이 더 든다
-        vita: { GRAVITY: 0.41, JUMP_SPEED: 11.1, SMALL_WALL_COST: 27, BIG_WALL_COST: 58, FIRE_COST: 22 }
+        tard: { JUMP_SPEED: 10.2, FAST_FALL_SPEED: -10, REGEN_PER_TICK: 0.66, MAX_STAMINA: 80, FIRE_COST: 22 },
+        // 선인장: 한 번만 뛰어도 큰 벽을 넘을 만큼 높이 뛰고 큰 벽을 싸게 세운다. 독은 기력이 더 든다
+        vita: { GRAVITY: 0.41, JUMP_SPEED: 11.1, BIG_WALL_COST: 50, FIRE_COST: 22 }
     };
     const NUMBERS = {};
     for (const char in TRAITS) NUMBERS[char] = Object.freeze({ ...RULES, ...TRAITS[char] });

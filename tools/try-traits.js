@@ -1,7 +1,7 @@
 /**
  * 공룡마다 다른 능력치(js/game-rules.js의 TRAITS)가 공평한지 봇으로 잽니다. 능력치를 고치면 다시 돌려 봅니다.
  *
- *   node tools/try-traits.js [판 수]
+ *   node tools/try-traits.js [판 수] [ai]     ai를 붙이면 피하는 쪽도 게임의 AI가 맡습니다. 보통은 careful-runner.js가 피합니다
  *
  * 한 경기에서 두 사람이 한 번씩 피하고 한 번씩 공격하므로, "X가 피하고 Y가 공격할 때 버틴 시간"을 모든 조합에서 재서
  * 두 라운드를 짝지으면 대결마다의 승률이 나옵니다. 비긴 판은 뺍니다.
@@ -9,13 +9,14 @@
 const { Worker, isMainThread, parentPort } = require('node:worker_threads');
 const GameRules = require('../js/game-rules.js');
 const SingleAI = require('../js/single-ai.js');
+const CarefulRunner = require('./careful-runner.js');
 
 const DINOS = Object.keys(GameRules.TRAITS), LEVELS = ['easy', 'normal', 'hard'];
 const MAX = GameRules.RULES.ROUND_TICKS / GameRules.RULES.TICKS_PER_SECOND * GameRules.RULES.SURVIVE_POINTS_PER_SECOND;
 
 /** 공격 방식. AI는 쉬엄쉬엄 공격하므로, 몰아치거나 한 가지에 치우친 공격자도 넣어 조합마다 가장 센 방식을 찾습니다. */
 const STYLES = [{ name: 'AI 그대로' }];
-for (const rest of [0, .4]) for (const fire of [0, .2, .5, .8, 1]) for (const big of fire === 1 ? [0] : [0, .4, .8]) {
+for (const rest of [0, .4]) for (const fire of [0, .3, .7]) for (const big of [0, .5]) {
     STYLES.push({ name: `쉼 ${rest} 불 ${fire} 큰벽 ${big}`, rest, fire, big });
 }
 
@@ -29,13 +30,14 @@ function seeded(seed) {
 }
 
 /** 한 라운드에서 주자의 점수 */
-function survive({ runner, attacker, level: name, style }, seed) {
+function survive({ runner, attacker, level: name, style, ai }, seed) {
     const level = SingleAI.LEVELS[name], way = STYLES[style];
     const attackLevel = style === 0 ? level
         : { ...level, rest: level.rest.map(t => t * way.rest), combo: Math.max(.4, level.combo), bigWall: way.big, fire: way.fire };
     const match = GameRules.createMatch({ p1: runner, p2: attacker });
     match.phase = 'playing';
-    const runs = SingleAI.create(level, { player: 'p1', rng: seeded(seed) });
+    const rng = seeded(seed);
+    const runs = ai ? SingleAI.create(level, { player: 'p1', rng }) : { think: CarefulRunner.create(level, rng) };
     const attacks = SingleAI.create(attackLevel, { player: 'p2', rng: seeded(seed + 5e8) });
     while (match.phase === 'playing') {
         for (const a of runs.think(match)) GameRules.input(match, 'p1', a);
@@ -64,7 +66,7 @@ if (!isMainThread) {
     parentPort.on('message', job => parentPort.postMessage(Array.from({ length: job.rounds }, (_, i) => survive(job, job.from + i))));
 } else {
     (async () => {
-        const rounds = Number(process.argv[2]) || 2000, idle = [], waiting = [];
+        const rounds = Number(process.argv[2]) || 2000, ai = process.argv[3] === 'ai', idle = [], waiting = [];
         const workers = Array.from({ length: 4 }, () => new Worker(__filename));
         idle.push(...workers);
         const run = async job => {
@@ -78,16 +80,16 @@ if (!isMainThread) {
             if (waiting.length) waiting.shift()(worker); else idle.push(worker);
             return scores;
         };
-        const plain = {}, strong = {}, best = {}, jobs = [];
+        const plain = {}, strong = {}, jobs = [];
         for (const level of LEVELS) for (const runner of DINOS) for (const attacker of DINOS) {
             if (runner === attacker) continue;
-            const key = level + runner + attacker, pair = { level, runner, attacker };
+            const key = level + runner + attacker, pair = { level, runner, attacker, ai };
             jobs.push((async () => {
                 // 가장 센 방식을 고를 때 쓴 판과 승률을 재는 판은 겹치지 않게 합니다
-                const tries = await Promise.all(STYLES.map((_, style) => run({ ...pair, style, rounds: Math.ceil(rounds / 10), from: 1e6 })));
+                const tries = await Promise.all(STYLES.map((_, style) => run({ ...pair, style, rounds: 250, from: 1e6 })));
                 const means = tries.map(mean);
-                best[key] = means.indexOf(Math.min(...means));
-                [plain[key], strong[key]] = await Promise.all([0, best[key]].map(style => run({ ...pair, style, rounds, from: 0 })));
+                const best = means.indexOf(Math.min(...means));
+                [plain[key], strong[key]] = await Promise.all([0, best].map(style => run({ ...pair, style, rounds, from: 0 })));
             })());
         }
         await Promise.all(jobs);
@@ -104,6 +106,5 @@ if (!isMainThread) {
             }
         }
         console.log(`\n가장 기운 대결: ${percent(worst).trim()}%`);
-        console.log('가장 센 방식:', Object.entries(best).map(([key, style]) => `${key}=${STYLES[style].name}`).join(', '));
     })();
 }
