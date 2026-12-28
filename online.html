@@ -6,12 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DinoJam - 온라인 대전</title>
     <link rel="stylesheet" href="css/game-view.css">
+    <link rel="stylesheet" href="css/online-lobby.css">
     <!-- 게임 서버가 직접 제공하는 파일입니다 -->
     <script src="/socket.io/socket.io.js"></script>
     <script src="js/game-rules.js"></script>
     <script src="js/fireball.js"></script>
     <script src="js/game-view.js"></script>
     <script src="js/net-match.js"></script>
+    <script src="js/online-lobby.js"></script>
 </head>
 
 <body class="game-page">
@@ -25,62 +27,21 @@
 
         let socket = null;
         let me = null;       // { username, mmr }
-        let room = null;     // { you, names, chars, picker, net, loop, unbind, timer }
-        let searching = false;
-        let status = '';
+        let room = null;     // { you, names, picks, picker, net, loop, unbind, timer }
+
+        const lobby = OnlineLobby.create(view, {
+            onHost: () => socket.emit('host'),
+            onJoin: code => socket.emit('join', code),
+            onFind: () => socket.emit('find'),
+            onCancel: () => socket.emit('cancel'),
+            onMenu: toMenu.onClick,
+            onLeave: () => { socket.emit('leave'); leaveRoom(); showLobby(); }
+        });
 
         view.drawBackdrop();
 
-        function el(tag, className, text) {
-            const node = document.createElement(tag);
-            node.className = className || '';
-            if (text !== undefined) node.textContent = text;
-            return node;
-        }
-
-        // ---------- 로비 ----------
-
-        function showLobby(message = '') {
-            status = message;
-            view.drawBackdrop();
-            const lobby = el('div', 'lobby');
-            const mine = el('section', 'panel me');
-            const find = el('button', searching ? '' : 'primary', searching ? '찾기 취소' : '상대 찾기');
-            find.type = 'button';
-            find.addEventListener('click', () => {
-                find.disabled = true;
-                socket.emit(searching ? 'cancel' : 'find');
-            });
-            const menu = el('button', '', toMenu.label);
-            menu.type = 'button';
-            menu.addEventListener('click', toMenu.onClick);
-            const buttons = el('div', 'buttons');
-            buttons.append(find, menu);
-            const state = el('p', 'status', searching ? '상대를 찾고 있습니다. 오래 기다릴수록 더 넓은 범위에서 찾습니다.' : status);
-            state.setAttribute('role', 'status');
-            mine.append(el('h1', '', '온라인 대전'), el('p', '', me.username), el('p', 'rating', `${tierOf(me.mmr)}  ${me.mmr} MMR`), state, buttons);
-
-            const ranking = el('section', 'panel ranking');
-            const list = el('ol');
-            ranking.append(el('h2', '', '상위 10명'), list);
-            lobby.append(mine, ranking);
-            view.showOverlay('', lobby);
-            loadRanking(list);
-        }
-
-        async function loadRanking(list) {
-            try {
-                const response = await fetch('/api/leaderboard/mmr?limit=10');
-                if (!response.ok) throw new Error(response.status);
-                const { leaderboard } = await response.json();
-                list.replaceChildren(...leaderboard.map((user, i) => {
-                    const row = el('li', user.username === me.username ? 'mine' : '');
-                    row.append(el('span', '', `${i + 1}`), el('span', '', user.username), el('span', '', `${user.mmr}`));
-                    return row;
-                }));
-            } catch (error) {
-                list.replaceChildren(el('p', '', '순위를 불러오지 못했습니다.'));
-            }
+        function showLobby(status) {
+            lobby.home({ name: me.username, rating: `${tierOf(me.mmr)} ${me.mmr}`, status });
         }
 
         function askLogin(message) {
@@ -103,9 +64,28 @@
             room = null;
         }
 
-        function openPicker({ you, names, pickSeconds }) {
-            searching = false;
+        function enterRoom({ you, names, pickSeconds, friendly, host, greetSeconds }) {
             leaveRoom();
+            room = { you, names, picks: [] };
+            if (!friendly) {
+                openPicker(pickSeconds);
+                return;
+            }
+            let left = greetSeconds;
+            const setLeft = lobby.greet({
+                host, mine: names[you], friend: names[you === 'p1' ? 'p2' : 'p1'],
+                seconds: left, onSkip: () => openPicker(pickSeconds + left) // 상대가 고르기 시작할 때까지 시간을 줄이지 않습니다
+            });
+            room.timer = setInterval(() => {
+                left--;
+                if (left > 0) setLeft(left);
+                else openPicker(pickSeconds);
+            }, 1000);
+        }
+
+        function openPicker(pickSeconds) {
+            clearInterval(room.timer);
+            const { you, names } = room;
             const other = you === 'p1' ? 'p2' : 'p1';
             const keys = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], ok: ['Space', 'Enter', 'NumpadEnter'] };
             let left = pickSeconds;
@@ -114,17 +94,28 @@
                 { id: you, label: '나', keys, hint: `상대는 ${names[other]} 님입니다. ←, →로 고르고 스페이스로 결정하세요. 한 번 더 누르면 취소됩니다.` },
                 { id: other, label: '상대' }
             ];
-            room = { you, names };
             room.picker = view.pickCharacters({
                 title: title(),
                 players,
                 canPick(id, char) { socket.emit('pick', char); return false; }, // 확정과 취소는 서버가 합니다
                 canCancel() { socket.emit('unpick'); return false; }
             });
+            room.picks.forEach(showPick); // 상대가 먼저 골랐을 수 있습니다
             room.timer = setInterval(() => { left = Math.max(0, left - 1); room.picker.setTitle(title()); }, 1000);
         }
 
+        function showPick(pick) {
+            if (room.picker) room.picker.setReady(pick.player, pick.char);
+            else room.picks.push(pick);
+        }
+
+        function cancelPick(player) {
+            if (room.picker) room.picker.setUnready(player);
+            else room.picks = room.picks.filter(pick => pick.player !== player);
+        }
+
         function startMatch({ chars }) {
+            if (!room.picker) openPicker(0); // 가려진 탭은 타이머가 느려서 아직 안 열렸을 수 있습니다
             clearInterval(room.timer);
             // 카운트다운이 흐르는 동안 마지막 선택 동작을 보여 준 뒤 닫습니다
             setTimeout(room.picker.close, GameView.PICK_SHOW_MS);
@@ -146,7 +137,7 @@
             room.loop.start();
         }
 
-        function showResult({ winner, reason, scores, mmr, saved }) {
+        function showResult({ winner, reason, scores, mmr, saved, friendly }) {
             const { you, names } = room;
             leaveRoom();
             me.mmr = mmr.after;
@@ -154,14 +145,17 @@
             const change = mmr.after - mmr.before;
             const lines = [`${names[you]} ${scores[you]}점, ${names[other]} ${scores[other]}점`];
             if (reason === 'forfeit') lines.push(winner === you ? '상대가 나가서 이겼습니다.' : '경기 중에 나가서 졌습니다.');
-            lines.push(saved
+            if (friendly) lines.push('친구와 하는 경기는 MMR이 바뀌지 않습니다.');
+            else lines.push(saved
                 ? `${tierOf(mmr.after)}  ${mmr.after} MMR (${change > 0 ? '+' : ''}${change})`
                 : '서버 문제로 이번 결과는 MMR에 반영되지 않았습니다.');
             view.showPanel({
                 title: winner === 'draw' ? '비겼습니다!' : winner === you ? '이겼습니다!' : '졌습니다',
                 lines,
                 buttons: [
-                    { label: '다른 상대 찾기', primary: true, onClick: () => { socket.emit('find'); } },
+                    friendly
+                        ? { label: '방 만들기', primary: true, onClick: () => { socket.emit('host'); } }
+                        : { label: '다른 상대 찾기', primary: true, onClick: () => { socket.emit('find'); } },
                     { label: '로비로', onClick: () => showLobby() }
                 ]
             });
@@ -181,7 +175,6 @@
             });
             socket.on('disconnect', () => {
                 leaveRoom();
-                searching = false;
                 if (!blocked) view.showPanel({ title: '연결이 끊겼습니다', lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
             });
             socket.on('replaced', () => {
@@ -193,12 +186,14 @@
                 });
             });
             socket.on('me', data => { me = data; showLobby(); });
-            socket.on('waiting', () => { searching = true; showLobby(); });
-            socket.on('idle', () => { searching = false; showLobby(); });
-            socket.on('found', openPicker);
-            socket.on('pick', ({ player, char }) => { if (room) room.picker.setReady(player, char); });
-            socket.on('unpick', ({ player }) => { if (room) room.picker.setUnready(player); });
-            socket.on('opponentLeft', () => { leaveRoom(); showLobby('상대가 나갔습니다. 다시 찾아 주세요.'); });
+            socket.on('waiting', lobby.searching);
+            socket.on('hosting', ({ code }) => lobby.hosting(code));
+            socket.on('joinFailed', lobby.joinFailed);
+            socket.on('idle', () => showLobby());
+            socket.on('found', enterRoom);
+            socket.on('pick', pick => { if (room) showPick(pick); });
+            socket.on('unpick', ({ player }) => { if (room) cancelPick(player); });
+            socket.on('opponentLeft', () => { leaveRoom(); showLobby('상대가 나갔어요'); });
             socket.on('start', startMatch);
             socket.on('rtt', reply => reply());
             socket.on('lag', ms => { if (room && room.net) room.net.setRtt(ms); });

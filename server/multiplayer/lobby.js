@@ -1,25 +1,31 @@
 /**
- * 온라인 대전의 흐름: 상대 찾기 → 캐릭터 선택 → 경기 → 결과
+ * 온라인 대전의 흐름: 상대 찾기 또는 친구 방 → 캐릭터 선택 → 경기 → 결과
+ * 친구 방은 4글자 코드로 만나며, 결과를 저장하지 않아 MMR이 바뀌지 않습니다.
  *
- * 받는 이벤트: find, cancel, pick(char), unpick, input({ action, tick, seq }), leave
- * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, idle, found, pick, unpick, pickRejected, start, snapshot, over, opponentLeft, replaced
+ * 받는 이벤트: find, host, join(code), cancel, pick(char), unpick, input({ action, tick, seq }), leave
+ * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, unpick, pickRejected, start, snapshot, over, opponentLeft, replaced
  */
 const { performance } = require('perf_hooks');
+const { randomInt } = require('crypto');
 const GameRules = require('../../js/game-rules.js');
 const GameSession = require('./gameSession');
 
 const CHARACTERS = ['mort', 'doux', 'tard', 'vita'];
 const TICK_MS = 1000 / GameRules.RULES.TICKS_PER_SECOND;
 const PICK_SECONDS = 20;
+const GREET_SECONDS = 3; // 친구가 들어온 컷신 길이. css/online-lobby.css의 컷신과 맞춥니다
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0과 O, 1과 I는 뺐습니다
+const CODE_LENGTH = 4;
 const RTT_EVERY_MS = 1000;
 
 /**
  * authenticate(token): { userId, username, mmr }를 돌려주거나 Error를 던집니다.
  * saveResult({ p1, p2, winner, seconds }): 결과를 저장하고 { p1: 새 MMR, p2: 새 MMR } 또는 null을 돌려줍니다.
  */
-function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS }) {
+function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS, greetSeconds = GREET_SECONDS }) {
     const online = new Map(); // userId → socket
     let queue = [];           // { socket, since }
+    const hosts = new Map();  // 친구 방 코드 → 기다리는 socket
     const rooms = new Set();
 
     io.use(async (socket, next) => {
@@ -45,12 +51,37 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
 
         socket.on('find', () => {
             if (socket.data.room || queue.some(q => q.socket === socket)) return;
+            closeHost(socket);
             queue.push({ socket, since: Date.now() });
             socket.emit('waiting');
             matchPlayers();
         });
+        socket.on('host', () => {
+            if (socket.data.room) return;
+            dequeue(socket);
+            closeHost(socket);
+            const code = newCode();
+            hosts.set(code, socket);
+            socket.data.hostCode = code;
+            socket.emit('hosting', { code });
+        });
+        socket.on('join', code => {
+            if (socket.data.room) return;
+            const host = typeof code === 'string' ? hosts.get(code.toUpperCase()) : undefined;
+            if (!host || host === socket) {
+                socket.emit('joinFailed');
+                return;
+            }
+            dequeue(socket);
+            closeHost(socket);
+            closeHost(host);
+            const pair = [host, socket];
+            if (Math.random() < 0.5) pair.reverse(); // 방을 만든 사람이 늘 먼저 뛰지 않게 합니다
+            openRoom(...pair, host);
+        });
         socket.on('cancel', () => {
             dequeue(socket);
+            closeHost(socket);
             if (!socket.data.room) socket.emit('idle');
         });
         socket.on('pick', char => { if (socket.data.room) pick(socket.data.room, socket.data.player, char); });
@@ -63,6 +94,7 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
         socket.on('disconnect', () => {
             clearInterval(measuring);
             dequeue(socket);
+            closeHost(socket);
             leave(socket);
             if (online.get(user.userId) === socket) online.delete(user.userId);
         });
@@ -86,6 +118,19 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
 
     function dequeue(socket) { queue = queue.filter(q => q.socket !== socket); }
 
+    function newCode() {
+        let code;
+        do {
+            code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
+        } while (hosts.has(code));
+        return code;
+    }
+
+    function closeHost(socket) {
+        hosts.delete(socket.data.hostCode);
+        socket.data.hostCode = null;
+    }
+
     /** MMR 차이 100까지 바로 만나고, 기다린 1초마다 50씩 넓어집니다. */
     function matchPlayers() {
         const now = Date.now();
@@ -107,8 +152,10 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
         }
     }
 
-    function openRoom(p1, p2) {
-        const room = { sockets: { p1, p2 }, chars: {}, session: null, timer: null };
+    /** host: 친구 방을 만든 socket. 모르는 상대와 만난 방에는 없습니다. */
+    function openRoom(p1, p2, host = null) {
+        const friendly = host !== null;
+        const room = { friendly, sockets: { p1, p2 }, chars: {}, session: null, timer: null };
         rooms.add(room);
         for (const player of ['p1', 'p2']) {
             const socket = room.sockets[player];
@@ -116,13 +163,17 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
             socket.data.player = player;
         }
         const names = { p1: p1.data.user.username, p2: p2.data.user.username };
-        for (const player of ['p1', 'p2']) room.sockets[player].emit('found', { you: player, names, pickSeconds });
+        for (const player of ['p1', 'p2']) room.sockets[player].emit('found', {
+            you: player, names, pickSeconds, friendly,
+            host: room.sockets[player] === host,
+            greetSeconds: friendly ? greetSeconds : 0
+        });
         // 시간이 지나면 남은 캐릭터로 정해 상대가 끝없이 기다리지 않게 합니다
         room.timer = setTimeout(() => {
             for (const player of ['p1', 'p2']) {
                 if (!room.chars[player]) pick(room, player, CHARACTERS.find(c => !Object.values(room.chars).includes(c)));
             }
-        }, pickSeconds * 1000);
+        }, (pickSeconds + (friendly ? greetSeconds : 0)) * 1000);
     }
 
     function broadcast(room, event, data) {
@@ -167,17 +218,20 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
         closeRoom(room);
         const before = { p1: users.p1.mmr, p2: users.p2.mmr };
         let after = null;
-        try {
-            after = await saveResult({ p1: users.p1, p2: users.p2, winner, seconds });
-        } catch (error) {
-            console.error('경기 결과 저장 실패:', error);
+        if (!room.friendly) {
+            try {
+                after = await saveResult({ p1: users.p1, p2: users.p2, winner, seconds });
+            } catch (error) {
+                console.error('경기 결과 저장 실패:', error);
+            }
         }
         for (const player of ['p1', 'p2']) {
             if (after) users[player].mmr = after[player];
             room.sockets[player].emit('over', {
                 winner, reason: match.endReason, scores: match.scores,
                 mmr: { before: before[player], after: users[player].mmr },
-                saved: after !== null
+                saved: after !== null,
+                friendly: room.friendly
             });
         }
     }
