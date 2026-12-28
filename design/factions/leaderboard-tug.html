@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<!-- 시안: 지금 리더보드에 맞대결 막대 대신 고기 줄다리기를 넣은 모습. 이기는 쪽으로 고기가 끌려갑니다. 이름과 숫자는 예시입니다. -->
+<head>
+<meta charset="UTF-8">
+<title>줄다리기가 들어간 리더보드 시안</title>
+<link rel="stylesheet" href="../../css/volcano-stage.css">
+<link rel="stylesheet" href="../../css/leaderboard.css">
+<style>
+@font-face { font-family: 'Black Han Sans'; src: url('../../assets/fonts/black-han-sans.woff2'); }
+#tug { position: absolute; left: 72px; top: 124px; width: 560px; height: 112px; border-radius: 14px; overflow: hidden; background: linear-gradient(90deg, #cf4a14 50%, #12798f 50%); box-shadow: 0 6px 0 #0b0e20; }
+.score { position: absolute; top: 12px; font-size: 22px; line-height: 1; }
+.score b { margin: 0 10px; }
+.score.fire { left: 16px; } .score.raw { right: 16px; }
+.rope { position: absolute; left: 86px; right: 86px; top: 78px; height: 6px; background: repeating-linear-gradient(90deg, #f0cf94 0 9px, #b98847 9px 12px); }
+#tug i { position: absolute; left: 279px; top: 44px; bottom: 0; width: 3px; background: #ffffff90; }
+.puller { position: absolute; bottom: -4px; width: 72px; height: 72px; background-size: 2400% 100%; image-rendering: pixelated; }
+.puller.mort { left: 26px; background-image: url(../../assets/mort.png); }
+.puller.doux { right: 26px; background-image: url(../../assets/doux.png); transform: scaleX(-1); }
+.prize { position: absolute; left: 216px; top: 58px; width: 66px; height: 42px; }
+img { image-rendering: pixelated; }
+#board { top: 256px; }
+td, tbody th { height: 45px; }
+thead th { height: 40px; }
+tr > :nth-child(2) { width: 49%; }
+tr > :nth-child(3) { width: 22%; }
+.tier::before { display: none; }
+.icon { width: 33px; height: 27px; margin-right: 8px; vertical-align: -7px; }
+.mini-flag { margin-right: 8px; }
+.plate .mmr { display: flex; align-items: center; gap: 6px; height: 18px; }
+.plate .mmr img { width: 22px; height: 18px; margin: 0; }
+</style>
+</head>
+<body>
+<div id="scenery"></div>
+<main id="stage">
+<h1>Leaderboard</h1>
+<nav><a class="button">My flag</a><a class="button">Menu</a></nav>
+<section id="tug" aria-label="맞대결 승수">
+<div class="score fire">직화파<b>128승</b></div><div class="score raw"><b>113승</b>육회파</div>
+<div class="rope"></div><i></i>
+<div class="puller mort"></div><div class="puller doux"></div><img class="prize" src="img/meat.png" alt="">
+</section>
+<section class="panel" id="board"><table><thead><tr><th>Rank</th><th>Player</th><th>Tier</th><th>MMR</th></tr></thead><tbody></tbody></table></section>
+<ol id="podium"></ol>
+</main>
+<div id="ground"></div>
+<script src="../../js/flag.js"></script>
+<script src="../../js/volcano-stage.js"></script>
+<script>
+const U = [['RexRunner', 2310, 'red', 'claw', 'Volcano King', 'fire'], ['MeteorKid', 2184, 'purple', 'meteor', 'Meteor Rider', 'raw'], ['공룡대장', 1975, 'teal', 'egg', 'Egg Breaker', 'fire'],
+['FireFang', 1820, 'orange', 'bone', 'Diamond', 'fire'], ['Jumpy', 1742, 'teal', 'egg', 'Platinum', 'raw'], ['Steve', 1590, 'blue', 'star', 'Platinum', 'raw'], ['StompStomp', 1488, 'pink', 'claw', 'Gold', 'fire'], ['Pebble', 1305, 'yellow', 'bolt', 'Gold', 'raw'], ['Eggbert', 1150, 'green', 'egg', 'Silver', 'raw'], ['TailWhip', 1090, 'red', 'flame', 'Bronze', 'fire']];
+const icon = f => { const i = Stage.el('img', 'icon'); i.src = `img/icon_${f}.png`; return i; };
+U.forEach(([username, mmr, flagColor, flagSymbol, title, faction], i) => {
+    if (i < 3) {
+        const spot = Stage.podiumSpot({ username, mmr, title, look: { flagColor, flagSymbol } }, i, false);
+        spot.querySelector('.dino').style.backgroundImage = `url(../../assets/${['dino_champion', 'doux', 'mort'][i]}.png)`;
+        spot.querySelector('.mmr').prepend(icon(faction));
+        document.getElementById('podium').append(spot);
+        return;
+    }
+    const row = Stage.el('tr', username === 'Steve' ? 'me' : ''), name = Stage.el('th', '');
+    const flag = Stage.el('img', 'mini-flag'); flag.src = Flag.still(flagColor, flagSymbol);
+    name.append(icon(faction), flag, username);
+    row.append(Stage.el('td', '', i + 1), name, Stage.el('td', 'tier', title), Stage.el('td', '', mmr));
+    document.querySelector('tbody').append(row);
+});
+</script>
+</body>
+</html>

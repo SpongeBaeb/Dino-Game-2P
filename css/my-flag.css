@@ -1,0 +1,107 @@
+/* 꾸미기 패널. 배경과 시상대는 volcano-stage.css에 있습니다. */
+.panel {
+    top: 138px;
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+#editor {
+    padding: 20px 24px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+legend {
+    padding: 0 0 10px;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--gold);
+}
+
+.choices {
+    display: flex;
+    justify-content: space-between;
+}
+
+.choices button {
+    border: 0;
+    padding: 0;
+    border-radius: 10px;
+    font: inherit;
+    color: #fff;
+    background: var(--line);
+    cursor: pointer;
+}
+
+.choices button:hover:not(:disabled) {
+    filter: brightness(1.15);
+}
+
+.choices button[aria-pressed=true] {
+    box-shadow: 0 0 0 3px var(--panel), 0 0 0 7px var(--gold);
+}
+
+.flagColor button {
+    width: 46px;
+    height: 46px;
+}
+
+.flagSymbol button {
+    width: 60px;
+    height: 50px;
+}
+
+.flagSymbol img {
+    width: 36px;
+    height: 28px;
+    vertical-align: middle;
+    image-rendering: pixelated;
+}
+
+.title {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.title button {
+    height: 50px;
+    padding: 0 12px;
+    text-align: left;
+    font-size: 16px;
+    line-height: 1.2;
+}
+
+.title small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: #c3c9e8;
+}
+
+.title button:disabled {
+    background: #161b36;
+    color: #9aa2c8;
+    cursor: default;
+}
+
+.title button:disabled small {
+    color: #9aa2c8;
+}
+
+.title button[aria-pressed=true] {
+    background: var(--gold);
+    color: var(--ink);
+    box-shadow: none;
+}
+
+.title button[aria-pressed=true] small {
+    color: var(--ink);
+}
