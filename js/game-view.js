@@ -28,7 +28,7 @@ const GameView = (() => {
         return img;
     }
     const images = {};
-    for (const name of [...CHARACTERS, 'background', 'fireball', 'explosion', 'wall']) images[name] = loadImage(name);
+    for (const name of [...CHARACTERS, 'background', 'explosion', 'wall']) images[name] = loadImage(name);
     const ready = img => img.complete && img.naturalWidth > 0;
 
     function el(tag, className, text) {
@@ -116,12 +116,13 @@ const GameView = (() => {
             ctx.fill();
         }
 
-        function sprite(img, frame, size, cx, bottom, flip, angle) {
+        function sprite(img, frame, size, cx, bottom, flip, angle, squash = 1) {
             if (!ready(img)) return;
             const cell = img.naturalHeight;
             ctx.save();
             ctx.imageSmoothingEnabled = false;
-            ctx.translate(cx, H - bottom - size / 2);
+            ctx.translate(cx, H - bottom - size * squash / 2);
+            if (squash !== 1) ctx.scale(1, squash);
             if (flip) ctx.scale(-1, 1);
             if (angle) ctx.rotate(angle);
             ctx.drawImage(img, frame * cell, 0, cell, cell, -size / 2, -size / 2, size, size);
@@ -157,12 +158,16 @@ const GameView = (() => {
             const r = match.runner;
             let frame = running ? runFrame : idleFrame;
             let angle = 0;
+            let flat = false;
             if (match.phase === 'roundOver' && match.endReason === 'hit') frame = 14 + Math.floor(match.phaseTick / 6) % 3;
             else if (r.y > R.GROUND_Y) {
                 frame = r.vy > 0 ? 12 : 8;
                 angle = -r.vy * 2 * Math.PI / 180;
-            } else if (r.sliding) frame = 18 + Math.floor(distance(match) / 30) % 6;
-            sprite(images[info.chars[GameRules.runnerId(match)]], frame, 64, center(r), r.y - 10, mirrored, angle);
+            } else if (r.sliding) {
+                frame = 18 + Math.floor(distance(match) / 30) % 6;
+                flat = true; // 그림이 판정보다 커서, 납작하게 그려야 머리 위로 지나가는 불덩이와 겹치지 않습니다
+            }
+            sprite(images[info.chars[GameRules.runnerId(match)]], frame, 64, center(r), r.y - (flat ? 8 : 10), mirrored, angle, flat ? .78 : 1);
 
             // 공격자는 앞서 달리다가, 공격할 때만 주자를 돌아봅니다
             const a = match.attacker;
@@ -172,11 +177,21 @@ const GameView = (() => {
                 center(a) + shake, a.y - 10, facingRunner !== mirrored, 0);
         }
 
+        /** 주자를 맞힌 불덩이. 폭발로 바뀌므로 그리지 않습니다. */
+        function hitBy(match) {
+            if (match.phase !== 'roundOver' || match.endReason !== 'hit') return null;
+            const body = GameRules.runnerBox(match);
+            return match.obstacles.find(o => o.type === 'bullet' && GameRules.overlaps(body, o)) || null;
+        }
+
         function drawObstacles(match) {
+            const spent = hitBy(match);
             for (const o of match.obstacles) {
+                if (o === spent) continue;
                 const x = GameRules.screenX(match, o.x, o.w);
                 if (o.type === 'bullet') {
-                    sprite(images.fireball, Math.floor(match.tick / 3) % 14, 96, x + o.w / 2, o.y + o.h / 2 - 48, match.round === 1, 0);
+                    const flip = match.round === 2;
+                    Fireball.draw(ctx, match.tick, flip ? x + o.w : x, H - o.y, flip);
                     continue;
                 }
                 ctx.fillStyle = '#5a2f1e';
@@ -194,14 +209,27 @@ const GameView = (() => {
                 const x = GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2;
                 if (previous.jumps === 1 && now.jumps === 2) effects.push({ x, y: match.runner.y - 26, size: 48, tick: match.tick });
                 if (previous.phase === 'playing' && now.phase === 'roundOver' && match.endReason === 'hit') {
-                    effects.push({ x, y: match.runner.y - 32, size: 96, tick: match.tick });
+                    const fire = hitBy(match);
+                    const side = match.round === 1 ? 16 : -16; // 불덩이가 날아온 쪽
+                    if (fire) effects.push({ x: x + side, y: fire.y + fire.h / 2, burst: true, tick: match.tick });
+                    else effects.push({ x, y: match.runner.y - 32, size: 96, tick: match.tick });
                 }
             } else {
                 effects = [];
             }
             previous = now;
-            effects = effects.filter(e => match.tick - e.tick < 27 && match.tick >= e.tick);
-            for (const e of effects) sprite(images.explosion, Math.floor((match.tick - e.tick) / 3), e.size, e.x, e.y, false, 0);
+            effects = effects.filter(e => match.tick >= e.tick && match.tick - e.tick < (e.burst ? Fireball.BURST_TICKS : 27));
+            for (const e of effects) {
+                const age = match.tick - e.tick;
+                if (e.burst) Fireball.burst(ctx, age, e.x, H - e.y);
+                else sprite(images.explosion, Math.floor(age / 3), e.size, e.x, e.y, false, 0);
+            }
+            const a = match.attacker;
+            if (match.phase === 'playing' && a.recoil > 0) {
+                const flip = match.round === 2;
+                const mouth = GameRules.screenX(match, a.x, R.BODY) + (flip ? R.BODY + 18 : -18);
+                Fireball.launch(ctx, R.RECOIL_TICKS - a.recoil, mouth, H - R.FIRE_Y - R.FIRE_H, flip);
+            }
         }
 
         function drawStamina(match) {
