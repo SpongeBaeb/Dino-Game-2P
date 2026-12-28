@@ -3,1242 +3,212 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>DinoJam - Online Multiplayer</title>
-    <!-- Socket.IO Client -->
-    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
-    <!-- Game Engine -->
-    <script src="js/config.js"></script>
-    <script src="js/game-engine.js"></script>
-    <style>
-        body {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            margin: 0;
-            background-color: #222;
-            font-family: 'Consolas', monospace;
-            color: white;
-            overflow: hidden;
-            user-select: none;
-        }
-
-        .pixel-art {
-            image-rendering: pixelated;
-            image-rendering: -moz-crisp-edges;
-            image-rendering: crisp-edges;
-        }
-
-        /* Lobby Styles */
-        #lobby-screen {
-            text-align: center;
-            padding: 40px;
-            background: rgba(0, 0, 0, 0.8);
-            border-radius: 20px;
-            border: 2px solid #444;
-            box-shadow: 0 0 50px rgba(0, 0, 0, 0.5);
-            z-index: 200;
-            position: absolute;
-        }
-
-        .btn {
-            padding: 15px 40px;
-            font-size: 20px;
-            background: linear-gradient(45deg, #00c6ff, #007bff);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-family: 'Consolas', monospace;
-            font-weight: bold;
-            margin: 10px;
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-
-        .btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(0, 123, 255, 0.4);
-        }
-
-        .btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-        .btn-danger {
-            background: linear-gradient(45deg, #ff4444, #cc0000);
-        }
-
-        /* Game Container (from single.html) */
-        #game-container {
-            width: 800px;
-            height: 300px;
-            border: 4px solid #666;
-            background-image: url('assets/background.png');
-            background-size: cover;
-            background-position: center -50px;
-            position: relative;
-            overflow: hidden;
-            box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
-            display: none;
-        }
-
-        #ui-layer {
-            position: absolute;
-            top: 10px;
-            left: 0;
-            width: 100%;
-            padding: 0 20px;
-            display: flex;
-            justify-content: space-between;
-            z-index: 20;
-            box-sizing: border-box;
-            pointer-events: none;
-        }
-
-        #p1-status,
-        #p2-status {
-            width: 250px;
-        }
-
-        #p2-status {
-            text-align: right;
-        }
-
-        .large-score {
-            color: #0056b3;
-            font-weight: bold;
-            font-size: 24px;
-            text-shadow: 1px 1px 0 #fff;
-        }
-
-        #timer {
-            position: absolute;
-            top: 10px;
-            left: 50%;
-            transform: translateX(-50%);
-            font-size: 32px;
-            font-weight: bold;
-            color: #333;
-            text-shadow: 2px 2px 0 #fff;
-            z-index: 21;
-        }
-
-        #timer.warning {
-            color: #ff4444;
-            animation: pulse 1s infinite;
-        }
-
-        @keyframes pulse {
-
-            0%,
-            100% {
-                transform: translateX(-50%) scale(1);
-            }
-
-            50% {
-                transform: translateX(-50%) scale(1.1);
-            }
-        }
-
-        #stamina-box {
-            position: absolute;
-            transform: translateX(-50%);
-            width: 80px;
-            height: 12px;
-            background: #333;
-            border: 2px solid #000;
-            border-radius: 10px;
-            overflow: hidden;
-            z-index: 25;
-        }
-
-        #stamina-bar {
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, #ffcc00, #ff4444);
-            transition: width 0.1s linear;
-        }
-
-        #stamina-text {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            font-size: 10px;
-            line-height: 15px;
-            text-align: center;
-            color: white;
-            font-weight: bold;
-            text-shadow: 1px 1px 1px black;
-        }
-
-        .status-indicator {
-            position: absolute;
-            bottom: 80px;
-            right: 40px;
-            font-weight: bold;
-            font-size: 14px;
-            display: none;
-            z-index: 30;
-        }
-
-        .charging {
-            animation: player-shake 0.1s infinite !important;
-        }
-
-        @keyframes shake {
-            0% {
-                transform: translateX(0);
-            }
-
-            25% {
-                transform: translateX(-2px);
-            }
-
-            75% {
-                transform: translateX(2px);
-            }
-        }
-
-        #ground {
-            width: 100%;
-            height: 45px;
-            background-image: url('assets/ground.png');
-            overflow: hidden;
-            background-size: auto 45px;
-            background-repeat: repeat-x;
-            background-position: 0 0;
-            position: absolute;
-            bottom: -5px;
-            left: 0;
-            z-index: 10;
-        }
-
-        #player1,
-        #player2 {
-            position: absolute;
-            width: 64px;
-            height: 64px;
-            background-repeat: no-repeat;
-            background-size: auto 64px;
-            z-index: 15;
-            will-change: transform, background-position;
-            backface-visibility: hidden;
-        }
-
-        #player2.cooldown {
-            filter: grayscale(100%);
-            opacity: 0.7;
-        }
-
-        .obstacle {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            z-index: 11;
-            will-change: transform;
-            backface-visibility: hidden;
-        }
-
-        /* Character Selection UI */
-        #char-select {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.9);
-            z-index: 100;
-            display: none;
-            /* Hidden by default */
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            color: white;
-        }
-
-        #char-grid {
-            display: flex;
-            gap: 20px;
-            margin: 30px 0;
-        }
-
-        .char-card {
-            width: 100px;
-            height: 140px;
-            border: 2px solid #444;
-            border-radius: 8px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            background: #222;
-            position: relative;
-            transition: all 0.2s;
-        }
-
-        .char-card.selected {
-            border-color: #00c6ff;
-            box-shadow: 0 0 15px #00c6ff;
-        }
-
-        .char-preview {
-            width: 64px;
-            height: 64px;
-            background-repeat: no-repeat;
-            background-size: auto 64px;
-            image-rendering: pixelated;
-            margin-bottom: 10px;
-        }
-
-        .char-name {
-            font-size: 14px;
-            font-weight: bold;
-            text-transform: uppercase;
-        }
-
-        #game-over {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.9);
-            z-index: 60;
-            display: none;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            color: white;
-        }
-
-        #mmr-change-display {
-            text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
-        }
-
-        #leaderboard-table th {
-            border-bottom: 1px solid #666;
-        }
-
-        #leaderboard-table tr:nth-child(even) {
-            background: rgba(255, 255, 255, 0.05);
-        }
-
-        #leaderboard-table tr:hover {
-            background: rgba(255, 255, 255, 0.1);
-        }
-
-        #post-game-screen {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.95);
-            z-index: 2000;
-            display: none;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            overflow-y: auto;
-        }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DinoJam - 온라인 대전</title>
+    <link rel="stylesheet" href="css/game-view.css">
+    <!-- 게임 서버가 직접 제공하는 파일입니다 -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="js/game-rules.js"></script>
+    <script src="js/game-view.js"></script>
+    <script src="js/net-match.js"></script>
 </head>
 
-<body>
-    <div id="debug-slider-container-hidden" style="display:none;"
-        style="position: fixed; top: 10px; right: 10px; z-index: 3000; background: rgba(0,0,0,0.5); padding: 10px; color: white;">
-        <label>Stamina X Offset: <span id="stamina-offset-val-hidden">-8</span></label>
-        <input type="range" id="stamina-offset-slider-hidden" min="-50" max="50" value="-8" step="1">
-    </div>
-    <div id="debug-slider-container"
-        style="position: fixed; top: 10px; right: 10px; z-index: 3000; background: rgba(0,0,0,0.5); padding: 10px; color: white;">
-        <label>Stamina X Offset: <span id="stamina-offset-val">-8</span></label>
-        <input type="range" id="stamina-offset-slider" min="-50" max="50" value="-8" step="1">
-    </div>
-    <div id="post-game-screen">
-        <h1 id="winner-msg"
-            style="font-size: 64px; color: #ffcc00; margin-bottom: 20px; text-shadow: 0 0 20px rgba(255, 204, 0, 0.5);">
-            GAME OVER</h1>
-        <p id="game-over-reason" style="font-size: 32px; color: #aaa; margin-bottom: 30px;"></p>
-
-        <div id="mmr-change-display" style="margin: 20px 0; font-size: 36px; font-weight: bold;"></div>
-
-        <div id="leaderboard-container"
-            style="background: rgba(255,255,255,0.05); padding: 40px; border-radius: 20px; margin-bottom: 40px; width: 90%; max-width: 800px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-            <h3
-                style="margin-top: 0; color: #ffd700; border-bottom: 1px solid #666; padding-bottom: 20px; font-size: 28px;">
-                🏆 TOP 10 PLAYERS</h3>
-            <table id="leaderboard-table"
-                style="width: 100%; text-align: left; border-collapse: collapse; font-size: 20px;">
-                <thead>
-                    <tr style="color: #aaa;">
-                        <th style="padding: 15px;">Rank</th>
-                        <th style="padding: 15px;">Player</th>
-                        <th style="padding: 15px;">MMR</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <!-- Rows will be added here -->
-                </tbody>
-            </table>
-        </div>
-
-        <div style="display: flex; gap: 30px;">
-            <button id="go-lobby-btn" class="btn" style="background: #444; font-size: 24px; padding: 15px 40px;">🏠 Main
-                Menu</button>
-
-        </div>
-    </div>
-    <div id="debug-overlay"
-        style="display: none; position: fixed; top: 0; left: 0; color: lime; z-index: 1000; background: rgba(0,0,0,0.5); padding: 5px; font-family: monospace; font-size: 14px;">
-        Debug Info</div>
-    <!-- Lobby Screen -->
-    <div id="lobby-screen">
-        <h1 style="color: #ffcc00; text-shadow: 2px 2px 0 #333; font-size: 48px; margin-bottom: 30px;">
-            ONLINE MULTIPLAYER
-        </h1>
-        <div id="my-rank" style="font-size: 18px; margin-bottom: 20px; color: #ffd700;">
-            Loading Rank...
-        </div>
-
-        <div id="connection-status" style="font-size: 18px; margin-bottom: 20px; color: #aaa;">
-            Connecting to server...
-        </div>
-
-        <button id="quick-match-btn" class="btn" disabled>
-            ⚡ QUICK MATCH
-        </button>
-
-        <button id="cancel-match-btn" class="btn btn-danger" style="display:none;">
-            ❌ CANCEL
-        </button>
-
-        <div id="match-status" style="margin-top: 20px; font-size: 20px; color: #4caf50; min-height: 30px;"></div>
-
-        <button onclick="location.href='index.html'" class="btn"
-            style="background: #444; margin-top: 40px; font-size: 16px;">
-            ⬅️ Back to Menu
-        </button>
-    </div>
-
-    <!-- Game Container -->
-    <div id="game-container">
-        <!-- Character Selection UI -->
-        <div id="char-select">
-            <h1>SELECT YOUR CHARACTER</h1>
-            <div id="char-grid"></div>
-            <div class="controls-hint">
-                <div class="p1-hint">Use ARROW KEYS to select, SPACE to confirm</div>
-                <div id="opponent-status" style="margin-top:10px; color:#aaa;">Waiting for opponent...</div>
-            </div>
-        </div>
-
-        <div id="ui-layer">
-            <div id="p1-status">
-                <!-- id="p1-name" 추가 -->
-                <div id="p1-name" style="color:#007bff; font-weight:bold; margin-bottom:5px;">PLAYER 1</div>
-                <div class="large-score" id="p1-score">0</div>
-            </div>
-            <div id="timer">60</div>
-            <div id="p2-status">
-                <!-- id="p2-name" 추가 -->
-                <div id="p2-name" style="color:#ff4444; font-weight:bold; margin-bottom:5px;">PLAYER 2</div>
-                <div class="large-score" id="p2-score">0</div>
-            </div>
-        </div>
-
-        <div id="ground"></div>
-        <div id="obstacles-layer"></div>
-        <div id="stamina-box">
-            <div id="stamina-bar"></div>
-            <div id="stamina-text">100</div>
-        </div>
-        <div id="player1" class="pixel-art"></div>
-        <div id="player2" class="pixel-art"></div>
-
-        <div id="debug-box"></div>
-
-        <div class="status-indicator" id="charge-indicator" style="display: none;">⚠️ CHARGING!</div>
-        <div class="status-indicator" id="cooldown-indicator" style="display: none;">⏳ COOLDOWN</div>
-
-        <div id="game-over">
-            <h1 id="winner-msg" style="font-size: 48px; color: #ffcc00; margin-bottom: 20px;">GAME OVER</h1>
-            <p id="game-over-reason" style="font-size: 24px; color: #aaa; margin-bottom: 20px;"></p>
-
-            <div id="mmr-change-display" style="margin: 20px 0; font-size: 24px; font-weight: bold;"></div>
-
-            <div id="leaderboard-container"
-                style="background: rgba(0,0,0,0.5); padding: 20px; border-radius: 10px; margin-bottom: 20px; width: 80%; max-width: 600px;">
-                <h3 style="margin-top: 0; color: #ffd700; border-bottom: 1px solid #666; padding-bottom: 10px;">🏆 TOP
-                    10 PLAYERS</h3>
-                <table id="leaderboard-table" style="width: 100%; text-align: left; border-collapse: collapse;">
-                    <thead>
-                        <tr style="color: #aaa;">
-                            <th style="padding: 10px;">Rank</th>
-                            <th style="padding: 10px;">Player</th>
-                            <th style="padding: 10px;">MMR</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <!-- Rows will be added here -->
-                    </tbody>
-                </table>
-            </div>
-
-            <div style="display: flex; gap: 20px;">
-                <button id="go-lobby-btn" class="btn" style="background: #444;">🏠 Main Menu</button>
-                <button id="play-again-btn" class="btn">🔄 Quick Match</button>
-            </div>
-        </div>
-
-
-
-
-    </div>
-
+<body class="game-page">
+    <main id="stage"></main>
     <script>
-        // --- Configuration & Auth ---
-        const API_URL = window.location.origin;
-        const authToken = localStorage.getItem('authToken');
-        const username = localStorage.getItem('username');
-        const userId = localStorage.getItem('userId');
+        const view = GameView.mount(document.getElementById('stage'));
+        const token = localStorage.getItem('authToken');
+        const toMenu = { label: '메인 메뉴', onClick: () => { location.href = 'index.html'; } };
+        const TIERS = [[2200, '마스터'], [1800, '다이아몬드'], [1500, '플래티넘'], [1300, '골드'], [1100, '실버'], [0, '브론즈']];
+        const tierOf = mmr => TIERS.find(([least]) => mmr >= least)[1];
 
-        if (!authToken || !username || !userId) {
-            alert('Please login to play online mode');
-            window.location.href = 'login.html';
+        let socket = null;
+        let me = null;       // { username, mmr }
+        let room = null;     // { you, names, chars, picker, net, loop, unbind, timer }
+        let searching = false;
+        let status = '';
+
+        view.drawBackdrop();
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            node.className = className || '';
+            if (text !== undefined) node.textContent = text;
+            return node;
         }
 
-        // --- Socket.IO ---
-        const socket = io(API_URL);
+        // ---------- 로비 ----------
 
-        // --- DOM Elements ---
-        const lobbyScreen = document.getElementById('lobby-screen');
-        const gameContainer = document.getElementById('game-container');
-        const charSelectScreen = document.getElementById('char-select');
-        const connectionStatus = document.getElementById('connection-status');
-        const quickMatchBtn = document.getElementById('quick-match-btn');
-        const cancelMatchBtn = document.getElementById('cancel-match-btn');
-        const matchStatus = document.getElementById('match-status');
+        function showLobby(message = '') {
+            status = message;
+            view.drawBackdrop();
+            const lobby = el('div', 'lobby');
+            const mine = el('section', 'panel me');
+            const find = el('button', searching ? '' : 'primary', searching ? '찾기 취소' : '상대 찾기');
+            find.type = 'button';
+            find.addEventListener('click', () => {
+                find.disabled = true;
+                socket.emit(searching ? 'cancel' : 'find');
+            });
+            const menu = el('button', '', toMenu.label);
+            menu.type = 'button';
+            menu.addEventListener('click', toMenu.onClick);
+            const buttons = el('div', 'buttons');
+            buttons.append(find, menu);
+            const state = el('p', 'status', searching ? '상대를 찾고 있습니다. 오래 기다릴수록 더 넓은 범위에서 찾습니다.' : status);
+            state.setAttribute('role', 'status');
+            mine.append(el('h1', '', '온라인 대전'), el('p', '', me.username), el('p', 'rating', `${tierOf(me.mmr)}  ${me.mmr} MMR`), state, buttons);
 
-        const els = {
-            p1: document.getElementById('player1'),
-            p2: document.getElementById('player2'),
-            ground: document.getElementById('ground'),
-            obsLayer: document.getElementById('obstacles-layer'),
-            timer: document.getElementById('timer'),
-            p1Score: document.getElementById('p1-score'),
-            p2Score: document.getElementById('p2-score'),
-            staminaBox: document.getElementById('stamina-box'),
-            staminaBar: document.getElementById('stamina-bar'),
-            staminaText: document.getElementById('stamina-text'),
-            chargeInd: document.getElementById('charge-indicator'),
-            coolInd: document.getElementById('cooldown-indicator'),
-            gameOver: document.getElementById('post-game-screen'),
-            winnerMsg: document.getElementById('winner-msg'),
-            gameOverReason: document.getElementById('game-over-reason')
-        };
-
-        // --- Game State ---
-        let currentRoom = null;
-        let myRole = null; // 'player1' or 'player2'
-        let myUserId = userId;
-        let gameLoopId;
-        let groundScrollX = 0;
-        let obstaclePool = [];
-        let explosionPool = [];
-        let currentRound = 1; // Moved to top level
-
-        // Performance optimization state
-        let frameCounter = 0;  // For UI throttling
-        const DEBUG_MODE = false;  // Set to false to disable debug overlay
-
-        // Client-side interpolation state
-        let lastServerState = null;
-        let targetServerState = null;
-        let lastStateTime = 0;
-        let interpolationAlpha = 0;
-        const SERVER_UPDATE_INTERVAL = 16;  // Expected ms between server updates
-
-        // Character Selection State
-        let selectedCharIndex = 0;
-        let isCharSelected = false;
-        let selAnimFrame = 0;
-        let selAnimTimer = 0;
-        let lastMMRChange = null;
-
-        // ===========================================
-        // DELTA STATE COMPRESSION - CLIENT SIDE
-        // ===========================================
-
-        // Accumulated state from server deltas
-        let accumulatedState = null;
-
-        /**
-         * Apply delta update to accumulated state
-         */
-        function applyDelta(currentState, delta) {
-            if (!currentState || delta.full) {
-                // Full state - replace everything
-                return { ...delta };
-            }
-
-            // Clone current state
-            const newState = { ...currentState };
-
-            // Apply scalar changes
-            if (delta.timer !== undefined) newState.timer = delta.timer;
-            if (delta.round !== undefined) newState.round = delta.round;
-            if (delta.isPlaying !== undefined) newState.isPlaying = delta.isPlaying;
-            if (delta.isGameOver !== undefined) newState.isGameOver = delta.isGameOver;
-            if (delta.scores !== undefined) newState.scores = delta.scores;
-            if (delta.stamina !== undefined) newState.stamina = delta.stamina;
-            if (delta.cooldowns !== undefined) newState.cooldowns = delta.cooldowns;
-            if (delta.speed !== undefined) newState.speed = delta.speed;
-            if (delta.isCharging !== undefined) newState.isCharging = delta.isCharging;
-
-            // Apply player 1 delta (merge, don't replace)
-            if (delta.p1) {
-                newState.p1 = { ...currentState.p1, ...delta.p1 };
-            }
-
-            // Apply player 2 delta (merge, don't replace)
-            if (delta.p2) {
-                newState.p2 = { ...currentState.p2, ...delta.p2 };
-            }
-
-            // Obstacles - full replace when changed
-            if (delta.obstacles !== undefined) {
-                newState.obstacles = delta.obstacles;
-            }
-
-            // Explosions - append (one-shot events)
-            if (delta.explosions && delta.explosions.length > 0) {
-                newState.explosions = delta.explosions;
-            } else if (!delta.full) {
-                newState.explosions = [];
-            }
-
-            return newState;
+            const ranking = el('section', 'panel ranking');
+            const list = el('ol');
+            ranking.append(el('h2', '', '상위 10명'), list);
+            lobby.append(mine, ranking);
+            view.showOverlay('', lobby);
+            loadRanking(list);
         }
 
-        // --- Socket Events ---
-        socket.on('connect', () => {
-            connectionStatus.textContent = `✅ Connected as ${username}`;
-            connectionStatus.style.color = '#4caf50';
-            socket.emit('authenticate', { userId, username });
-        });
-
-        socket.on('authenticated', (data) => {
-            quickMatchBtn.disabled = false;
-            if (data.mmr) {
-                const tier = getTier(data.mmr);
-                const rankEl = document.getElementById('my-rank');
-                rankEl.innerHTML = `<span style="color:${tier.color}">[${tier.name}]</span> ${data.mmr} MMR`;
-            }
-        });
-
-        socket.on('disconnect', () => {
-            connectionStatus.textContent = '❌ Disconnected';
-            connectionStatus.style.color = '#ff4444';
-            quickMatchBtn.disabled = true;
-        });
-
-        socket.on('waitingForOpponent', () => {
-            quickMatchBtn.style.display = 'none';
-            cancelMatchBtn.style.display = 'inline-block';
-            matchStatus.textContent = '⏳ Searching for opponent...';
-        });
-
-        socket.on('matchFound', (data) => {
-            currentRoom = data.roomId;
-            myRole = data.player1.userId === userId ? 'player1' : 'player2';
-            document.getElementById('p1-name').innerText = data.player1.username;
-            document.getElementById('p2-name').innerText = data.player2.username;
-            lobbyScreen.style.display = 'none';
-            gameContainer.style.display = 'block';
-            charSelectScreen.style.display = 'flex';
-
-            initCharSelect();
-        });
-
-        socket.on('playerReadyUpdate', (data) => {
-            document.getElementById('opponent-status').textContent =
-                `Opponent: ${data.readyCount}/2 Ready`;
-        });
-        // [추가] 캐릭터 선택 업데이트 (다른 플레이어가 선택했을 때)
-        socket.on('charSelectedUpdate', (data) => {
-            // 내가 아닌 다른 사람이 선택한 캐릭터라면 비활성화 목록에 추가
-
-            // 이미 선택된 캐릭터 목록 관리 (전역 변수 필요)
-            if (!window.takenChars) window.takenChars = [];
-            window.takenChars.push(data.charId);
-
-            // 내 선택이 성공한 경우
-            if (data.userId === userId) {
-                isCharSelected = true;
-                // 이제 준비 완료 신호 보냄
-                socket.emit('playerReady', {
-                    roomId: currentRoom,
-                    charId: data.charId
-                });
-            }
-            updateCharSelectUI(); // UI 갱신
-            // }
-        });
-
-        // [추가] 캐릭터 선택 실패 (중복 선택 시)
-        socket.on('charSelectFail', (data) => {
-            alert(data.message); // "Character already taken" 알림
-            isCharSelected = false; // 선택 상태 해제
-            updateCharSelectUI();
-        });
-
-        socket.on('gameStart', (data) => {
-            charSelectScreen.style.display = 'none';
-            gameContainer.style.display = 'block';
-            // Preload assets if needed
-            startGameLoop();
-        });
-
-        socket.on('gameState', (serverData) => {
-            // Apply delta to accumulated state
-            accumulatedState = applyDelta(accumulatedState, serverData);
-
-            // Store states for interpolation
-            lastServerState = targetServerState;
-            targetServerState = accumulatedState;
-            lastStateTime = performance.now();
-            interpolationAlpha = 0;
-
-            // Start local render loop if not already running
-            if (!gameLoopId) {
-                gameLoopId = requestAnimationFrame(localRenderLoop);
-            }
-        });
-
-        // Local render loop for smooth interpolation between server updates
-        function localRenderLoop(timestamp) {
-            if (!targetServerState) {
-                gameLoopId = requestAnimationFrame(localRenderLoop);
-                return;
-            }
-
-            // Calculate interpolation progress
-            const elapsed = performance.now() - lastStateTime;
-            interpolationAlpha = Math.min(1, elapsed / SERVER_UPDATE_INTERVAL);
-
-            // Increment frame counter for throttling
-            frameCounter++;
-
-            // Render with interpolation
-            renderGame(targetServerState, interpolationAlpha);
-
-            // Continue loop if game is playing
-            if (targetServerState.isPlaying && !targetServerState.isGameOver) {
-                gameLoopId = requestAnimationFrame(localRenderLoop);
-            } else {
-                gameLoopId = null;
-            }
-        }
-
-        socket.on('roundEnd', (data) => {
-            // Show round end message? 
-            // For now, server handles logic, we just wait for next round start or game over
-            // But we might want to show a "Round 2" overlay
-        });
-        socket.on('mmrUpdate', (data) => {
-
-            const newMMR = data[userId];
-            if (newMMR) {
-                lastMMRChange = newMMR;
-                const tier = getTier(newMMR);
-
-
-                // 로비 랭크 업데이트
-                const rankEl = document.getElementById('my-rank');
-                if (rankEl) {
-                    rankEl.innerHTML = `<span style="color:${tier.color}">[${tier.name}]</span> ${newMMR} MMR`;
-                }
-            }
-        });
-
-        async function showGameOverScreen(winnerMsg, reasonMsg) {
-            console.log('showGameOverScreen called', winnerMsg, reasonMsg);
-            els.winnerMsg.innerText = winnerMsg;
-            els.gameOverReason.innerText = reasonMsg;
-            els.gameOver.style.display = 'flex';
-            gameContainer.style.display = 'none';
-
-            // MMR Change Display
-            const mmrDisplay = document.getElementById('mmr-change-display');
-            if (lastMMRChange) {
-                const tier = getTier(lastMMRChange);
-                mmrDisplay.innerHTML = `New MMR: <span style="color:${tier.color}">${lastMMRChange}</span>`;
-            } else {
-                mmrDisplay.innerHTML = '';
-            }
-
-            // Fetch Leaderboard
-            const tbody = document.querySelector('#leaderboard-table tbody');
-            if (tbody) tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:20px;">Loading...</td></tr>';
-
+        async function loadRanking(list) {
             try {
-                console.log('Fetching leaderboard...');
-                const res = await fetch(`${API_URL}/api/leaderboard/mmr?limit=10`);
-                const data = await res.json();
-                console.log('Leaderboard data:', data);
+                const response = await fetch('/api/leaderboard/mmr?limit=10');
+                if (!response.ok) throw new Error(response.status);
+                const { leaderboard } = await response.json();
+                list.replaceChildren(...leaderboard.map((user, i) => {
+                    const row = el('li', user.username === me.username ? 'mine' : '');
+                    row.append(el('span', '', `${i + 1}`), el('span', '', user.username), el('span', '', `${user.mmr}`));
+                    return row;
+                }));
+            } catch (error) {
+                list.replaceChildren(el('p', '', '순위를 불러오지 못했습니다.'));
+            }
+        }
 
-                if (tbody) tbody.innerHTML = '';
+        function askLogin(message) {
+            localStorage.removeItem('authToken');
+            view.showPanel({
+                title: '로그인이 필요합니다',
+                lines: [message],
+                buttons: [{ label: '로그인', primary: true, onClick: () => { location.href = 'login.html'; } }, toMenu]
+            });
+        }
 
-                data.leaderboard.forEach((user, index) => {
-                    const row = document.createElement('tr');
-                    const tier = getTier(user.mmr);
-                    row.innerHTML = `
-                        <td style="padding: 8px;">#${index + 1}</td>
-                        <td style="padding: 8px; color: ${user.username === username ? '#00c6ff' : 'white'}">${user.username}</td>
-                        <td style="padding: 8px; color: ${tier.color}">${user.mmr}</td>
-                    `;
-                    tbody.appendChild(row);
+        // ---------- 캐릭터 선택과 경기 ----------
+
+        function leaveRoom() {
+            if (!room) return;
+            clearInterval(room.timer);
+            if (room.picker) room.picker.close();
+            if (room.loop) room.loop.stop();
+            if (room.unbind) room.unbind();
+            room = null;
+        }
+
+        function openPicker({ you, names, pickSeconds }) {
+            searching = false;
+            leaveRoom();
+            const other = you === 'p1' ? 'p2' : 'p1';
+            const keys = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], ok: ['Space', 'Enter', 'NumpadEnter'] };
+            let left = pickSeconds;
+            const title = () => `캐릭터를 골라 주세요 (${left})`;
+            const players = [
+                { id: you, label: '나', keys, hint: `상대는 ${names[other]} 님입니다. ←, →로 고르고 스페이스로 결정하세요.` },
+                { id: other, label: '상대' }
+            ];
+            room = { you, names };
+            room.picker = view.pickCharacters({
+                title: title(),
+                players,
+                canPick(id, char) { socket.emit('pick', char); return false; } // 확정은 서버가 합니다
+            });
+            room.timer = setInterval(() => { left = Math.max(0, left - 1); room.picker.setTitle(title()); }, 1000);
+        }
+
+        function startMatch({ chars }) {
+            clearInterval(room.timer);
+            room.picker.close();
+            view.resetEffects();
+            const { you, names } = room;
+            const info = { chars, names, you, keys: { [you]: { up: 'W, ↑', down: 'S, ↓' } } };
+            const net = NetMatch.create({ player: you, send: input => socket.emit('input', input) });
+            const measure = () => {
+                const sent = performance.now();
+                socket.emit('rtt', () => net.measured(performance.now() - sent));
+            };
+            room.net = net;
+            room.timer = setInterval(measure, 1000);
+            measure();
+            room.unbind = GameView.bindControls({
+                KeyW: ['me', 'up'], ArrowUp: ['me', 'up'], KeyS: ['me', 'down'], ArrowDown: ['me', 'down']
+            }, (player, action) => net.press(action, performance.now()));
+            room.loop = GameView.createLoop({
+                tick() {},
+                frame() {
+                    const match = net.view(performance.now());
+                    if (match) view.draw(match, info);
+                }
+            });
+            room.loop.start();
+        }
+
+        function showResult({ winner, reason, scores, mmr, saved }) {
+            const { you, names } = room;
+            leaveRoom();
+            me.mmr = mmr.after;
+            const other = you === 'p1' ? 'p2' : 'p1';
+            const change = mmr.after - mmr.before;
+            const lines = [`${names[you]} ${scores[you]}점, ${names[other]} ${scores[other]}점`];
+            if (reason === 'forfeit') lines.push(winner === you ? '상대가 나가서 이겼습니다.' : '경기 중에 나가서 졌습니다.');
+            lines.push(saved
+                ? `${tierOf(mmr.after)}  ${mmr.after} MMR (${change > 0 ? '+' : ''}${change})`
+                : '서버 문제로 이번 결과는 MMR에 반영되지 않았습니다.');
+            view.showPanel({
+                title: winner === 'draw' ? '비겼습니다!' : winner === you ? '이겼습니다!' : '졌습니다',
+                lines,
+                buttons: [
+                    { label: '다른 상대 찾기', primary: true, onClick: () => { socket.emit('find'); } },
+                    { label: '로비로', onClick: () => showLobby() }
+                ]
+            });
+        }
+
+        // ---------- 서버 연결 ----------
+
+        function connect() {
+            view.showPanel({ title: '서버에 연결하고 있습니다', buttons: [toMenu] });
+            socket = io({ auth: { token } });
+            let blocked = false; // 다시 연결해도 소용없는 이유로 멈춘 상태
+
+            socket.on('connect_error', error => {
+                if (error.message === 'unauthorized') return askLogin('로그인한 지 오래되어 다시 로그인해야 합니다.');
+                if (error.message === 'banned') return view.showPanel({ title: '이용이 제한된 계정입니다', buttons: [toMenu] });
+                view.showPanel({ title: '서버에 연결할 수 없습니다', lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
+            });
+            socket.on('disconnect', () => {
+                leaveRoom();
+                searching = false;
+                if (!blocked) view.showPanel({ title: '연결이 끊겼습니다', lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
+            });
+            socket.on('replaced', () => {
+                blocked = true;
+                view.showPanel({
+                    title: '다른 창에서 접속했습니다',
+                    lines: ['같은 계정으로는 한 창에서만 할 수 있습니다.'],
+                    buttons: [{ label: '여기서 하기', primary: true, onClick: () => location.reload() }, toMenu]
                 });
-            } catch (err) {
-                console.error('Failed to load leaderboard', err);
-            }
-
-
-        }
-
-        // Button Handlers
-        document.getElementById('go-lobby-btn').addEventListener('click', () => {
-            location.reload();
-        });
-
-        document.getElementById('play-again-btn').addEventListener('click', () => {
-            els.gameOver.style.display = 'none';
-            // Reset Game State UI
-            gameContainer.style.display = 'none';
-            lobbyScreen.style.display = 'block';
-            // Trigger Quick Match
-            socket.emit('quickMatch');
-            // Show waiting UI
-            quickMatchBtn.style.display = 'none';
-            cancelMatchBtn.style.display = 'inline-block';
-            matchStatus.textContent = '⏳ Searching for opponent...';
-        });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        // [추가] 티어 계산 함수
-        function getTier(mmr) {
-            if (mmr < 1100) return { name: 'BRONZE', color: '#cd7f32' };
-            if (mmr < 1300) return { name: 'SILVER', color: '#c0c0c0' };
-            if (mmr < 1500) return { name: 'GOLD', color: '#ffd700' };
-            if (mmr < 1800) return { name: 'PLATINUM', color: '#00ced1' };
-            if (mmr < 2200) return { name: 'DIAMOND', color: '#b9f2ff' };
-            return { name: 'MASTER', color: '#ff00ff' };
-        }
-        // --- Character Selection ---
-        function initCharSelect() {
-            window.takenChars = [];
-            const grid = document.getElementById('char-grid');
-            grid.innerHTML = '';
-
-            CONFIG.characters.forEach((char, index) => {
-                const card = document.createElement('div');
-                card.className = 'char-card';
-                card.id = `char-card-${index}`;
-
-                const preview = document.createElement('div');
-                preview.className = 'char-preview';
-                preview.style.backgroundImage = `url('assets/${char}.png')`;
-
-                const name = document.createElement('div');
-                name.className = 'char-name';
-                name.innerText = char;
-
-                card.appendChild(preview);
-                card.appendChild(name);
-                grid.appendChild(card);
             });
-
-            updateCharSelectUI();
-            requestAnimationFrame(animateCharSelect);
-        }
-        // Cached character card elements
-        let charCardElements = [];
-
-        function updateCharSelectUI() {
-            // Initialize cache if needed
-            if (charCardElements.length === 0) {
-                charCardElements = Array.from(document.querySelectorAll('.char-card'));
-            }
-
-            charCardElements.forEach((card, index) => {
-                const charName = CONFIG.characters[index];
-                const isTaken = window.takenChars && window.takenChars.includes(charName);
-
-                // 선택된 카드 표시
-                if (index === selectedCharIndex) {
-                    card.classList.add('selected');
-                } else {
-                    card.classList.remove('selected');
-                }
-
-                // 투명도 처리
-                if (isTaken) {
-                    card.style.opacity = '0.3'; // 이미 선택된 캐릭터는 흐리게
-                    card.style.filter = 'grayscale(100%)'; // 흑백 처리
-                } else if (isCharSelected) {
-                    card.style.opacity = index === selectedCharIndex ? '1' : '0.5';
-                    card.style.filter = 'none';
-                } else {
-                    card.style.opacity = '1';
-                    card.style.filter = 'none';
-                }
-            });
-        }
-        // Cached preview elements for animation
-        let charPreviewElements = [];
-
-        function animateCharSelect(timestamp) {
-            if (charSelectScreen.style.display === 'none') return;
-
-            // Cache preview elements if needed
-            if (charPreviewElements.length === 0) {
-                charPreviewElements = Array.from(document.querySelectorAll('.char-preview'));
-            }
-
-            // Animate sprites
-            if (!selAnimTimer) selAnimTimer = timestamp;
-            if (timestamp - selAnimTimer > 150) {
-                selAnimFrame = (selAnimFrame + 1) % 4;
-                selAnimTimer = timestamp;
-
-                charPreviewElements.forEach((el) => {
-                    el.style.backgroundPosition = `-${selAnimFrame * 64}px 0`;
-                });
-            }
-
-            requestAnimationFrame(animateCharSelect);
+            socket.on('me', data => { me = data; showLobby(); });
+            socket.on('waiting', () => { searching = true; showLobby(); });
+            socket.on('idle', () => { searching = false; showLobby(); });
+            socket.on('found', openPicker);
+            socket.on('pick', ({ player, char }) => { if (room) room.picker.setReady(player, char); });
+            socket.on('opponentLeft', () => { leaveRoom(); showLobby('상대가 나갔습니다. 다시 찾아 주세요.'); });
+            socket.on('start', startMatch);
+            socket.on('snapshot', snapshot => { if (room && room.net) room.net.receive(snapshot, performance.now()); });
+            socket.on('over', showResult);
         }
 
-        // --- Game Rendering ---
-        function startGameLoop() {
-            // Nothing to do here really, as we render on server updates
-            // But we might want to interpolate?
-            // For now, just rely on socket 'gameState' events
-        }
-
-        function renderGame(state, alpha = 1) {
-            // Debug overlay (only when DEBUG_MODE is true)
-            if (DEBUG_MODE) {
-                const debugEl = document.getElementById('debug-overlay');
-                if (debugEl) {
-                    debugEl.innerText = `R:${state.round} Play:${state.isPlaying} Over:${state.isGameOver} T:${state.timer.toFixed(1)} α:${alpha.toFixed(2)}`;
-                }
-            }
-
-            // Update Round
-            currentRound = state.round;
-
-            // 1. UI Updates (throttled to every 6 frames for performance)
-            if (frameCounter % 6 === 0) {
-                const timerVal = Math.ceil(state.timer);
-                els.timer.innerText = timerVal;
-                if (timerVal <= 10) els.timer.classList.add('warning');
-                else els.timer.classList.remove('warning');
-
-                els.p1Score.innerText = state.scores.p1;
-                els.p2Score.innerText = state.scores.p2;
-
-                // Stamina Bar
-                els.staminaBar.style.width = state.stamina + '%';
-                els.staminaText.innerText = Math.floor(state.stamina) + '%';
-            }
-
-            // Position Stamina Box (Follow Attacker - updated every frame for smoothness)
-            const attacker = state.round === 1 ? state.p2 : state.p1;
-            els.staminaBox.style.left = (attacker.x + staminaOffset) + 'px';
-            els.staminaBox.style.bottom = (attacker.y + 40) + 'px';
-
-            // 2. Render Players (with interpolation for smoothness)
-            renderPlayer(els.p1, state.p1, state.cooldowns, alpha);
-            renderPlayer(els.p2, state.p2, state.cooldowns, alpha);
-
-            // 3. Render Obstacles
-            renderObstacles(state.obstacles);
-
-            // 4. Render Explosions
-            renderExplosions(state.explosions);
-
-            // 5. Ground Scroll (smooth interpolation)
-            const scrollSpeed = state.speed * alpha;
-            if (state.round === 1) {
-                groundScrollX = (groundScrollX + scrollSpeed) % 800;
-            } else {
-                groundScrollX = (groundScrollX - scrollSpeed + 800) % 800;
-            }
-            els.ground.style.backgroundPosition = `-${groundScrollX}px 0`;
-
-            // 6. Game Over
-            if (state.isGameOver) {
-                console.log('Game Over state detected');
-                if (els.gameOver.style.display === 'flex') return;
-
-                let winner = "";
-                if (state.scores.p1 > state.scores.p2) winner = "PLAYER 1 WINS!";
-                else if (state.scores.p2 > state.scores.p1) winner = "PLAYER 2 WINS!";
-                else winner = "DRAW!";
-
-                showGameOverScreen(winner, `Score: ${state.scores.p1} - ${state.scores.p2}`);
-            }
-
-
-
-
-
-
-
-
-
-
-        }
-
-        function renderPlayer(el, pState, cooldowns) {
-            if (!pState) return; // Safety check
-
-            el.style.backgroundImage = `url('assets/${pState.char}.png')`;
-
-            // Determine Frame
-            let frameIndex = 0;
-            const now = Date.now();
-            const runFrame = Math.floor(now / 100) % 6;
-
-            if (pState.isJumping) {
-                frameIndex = 12; // Jump
-            } else if (pState.isSneaking) {
-                frameIndex = 18 + runFrame; // Sneak
-            } else {
-                frameIndex = 4 + runFrame; // Run
-            }
-
-            el.style.backgroundPosition = `-${frameIndex * 64}px 0`;
-
-            // Position
-            const spriteOffset = 16; // (64-32)/2
-            el.style.left = (pState.x - spriteOffset) + 'px';
-            el.style.bottom = (pState.y - spriteOffset) + 'px';
-
-            // Transform (Flip/Rotate)
-            const scaleX = pState.facingRight ? 1 : -1;
-            const rotate = (pState.role === 'runner' && pState.isJumping) ? -pState.vy * 2 : 0;
-
-            el.style.transform = `scaleX(${scaleX}) rotate(${rotate}deg)`;
-
-            // Cooldown effect
-            if (pState.role === 'attacker' && (cooldowns?.wall > 0 || cooldowns?.bullet > 0)) {
-                el.classList.add('cooldown');
-            } else {
-                el.classList.remove('cooldown');
-            }
-        }
-
-        function renderObstacles(obstacles) {
-            // Hide all existing
-            obstaclePool.forEach(el => el.style.display = 'none');
-
-            obstacles.forEach((obs, index) => {
-                let el = obstaclePool[index];
-                if (!el) {
-                    el = document.createElement('div');
-                    els.obsLayer.appendChild(el);
-                    obstaclePool.push(el);
-                }
-
-                el.style.display = 'block';
-                el.className = 'obstacle ' + obs.type;
-
-                if (obs.type === 'bullet') {
-                    el.style.width = '96px';
-                    el.style.height = '96px';
-                    el.style.backgroundImage = "url('assets/fireball.png')";
-                    el.style.backgroundSize = 'auto 96px';
-                    // Animation
-                    const frame = Math.floor(Date.now() / 50) % 14;
-                    el.style.backgroundPosition = `-${frame * 96}px 0`;
-
-                    el.style.left = (obs.x - 24) + 'px'; // Center adjustment
-                    el.style.bottom = (obs.y - 42) + 'px';
-
-                    // Flip based on direction (speed < 0 means moving left)
-                    el.style.transform = obs.speed < 0 ? 'scaleX(-1)' : 'scaleX(1)';
-                } else {
-                    el.style.width = obs.w + 'px';
-                    el.style.height = obs.h + 'px';
-                    el.style.backgroundImage = "url('assets/wall.png')";
-                    el.style.backgroundSize = '20px auto';
-                    el.style.left = obs.x + 'px';
-                    el.style.bottom = obs.y + 'px';
-                    el.style.transform = 'none';
-                }
-            });
-        }
-
-        function renderExplosions(explosions) {
-            // Hide all existing
-            explosionPool.forEach(el => el.style.display = 'none');
-
-            explosions.forEach((exp, index) => {
-                let el = explosionPool[index];
-                if (!el) {
-                    el = document.createElement('div');
-                    el.style.position = 'absolute';
-                    el.style.width = '48px';
-                    el.style.height = '48px';
-                    el.style.backgroundImage = "url('assets/explosion.png')";
-                    el.style.backgroundSize = 'auto 48px';
-                    el.style.imageRendering = 'pixelated';
-                    el.style.zIndex = '12';
-                    els.obsLayer.appendChild(el);
-                    explosionPool.push(el);
-                }
-
-                el.style.display = 'block';
-                el.style.left = (exp.x - 8) + 'px';
-                el.style.bottom = (exp.y - 8) + 'px';
-                el.style.backgroundPosition = `-${(exp.frame || 0) * 48}px 0`;
-            });
-        }
-
-        // --- Input Handling ---
-        window.addEventListener('keydown', (e) => {
-            if (charSelectScreen.style.display !== 'none') {
-                if (isCharSelected) return;
-
-                if (e.key === 'ArrowLeft') {
-                    selectedCharIndex = (selectedCharIndex - 1 + CONFIG.characters.length) % CONFIG.characters.length;
-                    updateCharSelectUI();
-                } else if (e.key === 'ArrowRight') {
-                    selectedCharIndex = (selectedCharIndex + 1) % CONFIG.characters.length;
-                    updateCharSelectUI();
-                } else if (e.key === ' ' || e.key === 'Enter') {
-
-                    const charName = CONFIG.characters[selectedCharIndex];
-
-                    // [추가] 이미 선택된 캐릭터인지 확인
-                    if (window.takenChars && window.takenChars.includes(charName)) {
-                        const card = document.getElementById(`char-card-${selectedCharIndex}`);
-                        card.classList.add('charging'); // 기존 shake 애니메이션 재활용
-                        setTimeout(() => card.classList.remove('charging'), 200); // 0.2초 뒤 멈춤
-                        return;
-                    }
-
-
-                    socket.emit('selectChar', {
-                        roomId: currentRoom,
-                        charId: CONFIG.characters[selectedCharIndex]
-                    });
-                }
-                return;
-            }
-
-            if (!currentRoom) return;
-
-            if (e.repeat) return; // Ignore hold for some keys
-
-            const isP1 = myRole === 'player1';
-            const isRunner = (isP1 && currentRound === 1) || (!isP1 && currentRound === 2);
-
-            if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
-                if (isRunner) {
-                    socket.emit('playerInput', { roomId: currentRoom, input: { type: 'jump' } });
-                } else {
-                    socket.emit('playerInput', { roomId: currentRoom, input: { type: 'fire_bullet' } });
-                }
-            }
-
-            if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') {
-                if (isRunner) {
-                    socket.emit('playerInput', { roomId: currentRoom, input: { type: 'sneak_start' } });
-                } else {
-                    socket.emit('playerInput', { roomId: currentRoom, input: { type: 'charge_start' } });
-                }
-            }
-        });
-
-        window.addEventListener('keyup', (e) => {
-            if (charSelectScreen.style.display !== 'none') return;
-
-            const isP1 = myRole === 'player1';
-            const isRunner = (isP1 && currentRound === 1) || (!isP1 && currentRound === 2);
-
-            if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') {
-                if (isRunner) {
-                    socket.emit('playerInput', { roomId: currentRoom, input: { type: 'sneak_end' } });
-                } else {
-                    socket.emit('playerInput', { roomId: currentRoom, input: { type: 'charge_end' } });
-                }
-            }
-        });
-
-        // Button Events
-        quickMatchBtn.addEventListener('click', () => {
-            socket.emit('quickMatch');
-        });
-
-        cancelMatchBtn.addEventListener('click', () => {
-            socket.emit('cancelWaiting');
-        });
-
-        // Debug Slider
-        let staminaOffset = 18;
-        const slider = document.getElementById('stamina-offset-slider');
-        const sliderVal = document.getElementById('stamina-offset-val');
-        if (slider) {
-            slider.addEventListener('input', (e) => {
-                staminaOffset = parseInt(e.target.value);
-                sliderVal.innerText = staminaOffset;
-            });
-        }
-
-        // Post Game Button Events
-        document.getElementById('go-lobby-btn').addEventListener('click', () => {
-            els.gameOver.style.display = 'none';
-            lobbyScreen.style.display = 'flex';
-            currentRoom = null;
-            isCharSelected = false;
-            window.takenChars = [];
-        });
-
-        document.getElementById('play-again-btn').addEventListener('click', () => {
-            els.gameOver.style.display = 'none';
-            lobbyScreen.style.display = 'flex';
-            currentRoom = null;
-            isCharSelected = false;
-            window.takenChars = [];
-            quickMatchBtn.click();
-        });
+        if (!token) askLogin('온라인 대전은 MMR을 기록하기 때문에 계정이 필요합니다.');
+        else if (typeof io === 'undefined') view.showPanel({ title: '서버에 연결할 수 없습니다', lines: ['게임 서버가 켜져 있는지 확인해 주세요.'], buttons: [toMenu] });
+        else connect();
     </script>
 </body>
 

@@ -6,7 +6,7 @@
  *   const view = GameView.mount(element);            // 무대(캔버스와 겹침 화면)를 만든다
  *   const picker = view.pickCharacters({ ... });     // 캐릭터 선택
  *   const game = view.play({ ... });                 // 한 컴퓨터에서 하는 경기(로컬, 싱글)
- *   view.draw(match, { chars, names, keys });        // 한 장면만 그리기(온라인)
+ *   view.draw(match, { chars, names, keys, you });   // 한 장면만 그리기(온라인). you는 내 쪽 표시
  */
 const GameView = (() => {
     'use strict';
@@ -93,6 +93,10 @@ const GameView = (() => {
         function text(value, x, y, size, options) {
             const o = options || {};
             ctx.font = `700 ${size}px ${o.font || BODY}`;
+            if (o.maxWidth && ctx.measureText(value).width > o.maxWidth) { // 칸을 넘으면 글자를 줄입니다
+                size *= o.maxWidth / ctx.measureText(value).width;
+                ctx.font = `700 ${size}px ${o.font || BODY}`;
+            }
             ctx.textAlign = o.align || 'center';
             ctx.textBaseline = 'middle';
             if (o.outline) {
@@ -228,7 +232,7 @@ const GameView = (() => {
                 while (name.length > 1 && ctx.measureText(name).width > 110) name = name.slice(0, -1);
                 if (name !== info.names[id]) name += '…';
                 text(name, edge, 30, 15, { color: '#fff', align: left ? 'left' : 'right' });
-                text(running === id ? '도망' : '공격', edge, 49, 13, { color: '#fff', align: left ? 'left' : 'right' });
+                text((running === id ? '도망' : '공격') + (info.you === id ? ' (나)' : ''), edge, 49, 13, { color: '#fff', align: left ? 'left' : 'right' });
                 text(String(match.scores[id]), other, 40, 28, { color: '#fff', font: DISPLAY, align: left ? 'right' : 'left' });
             }
             const seconds = GameRules.secondsLeft(match);
@@ -246,13 +250,13 @@ const GameView = (() => {
                 const x = onLeft ? 24 : W - 24 - 250;
                 const keys = info.keys && info.keys[id];
                 box(x, 150, 250, keys ? 128 : 74, 14, 'rgba(255,255,255,.94)');
-                text(info.names[id], x + 125, 171, 15, { color: COLORS[id] });
+                text(info.names[id] + (info.you === id ? ' (나)' : ''), x + 125, 171, 15, { color: COLORS[id], maxWidth: 226 });
                 text(runner ? '도망치기' : '공격하기', x + 125, 199, 24);
                 if (!keys) continue;
                 const lines = runner
-                    ? [`${keys.up}  점프, 한 번 더 누르면 2단 점프`, `${keys.down}  누르고 있으면 슬라이드`]
+                    ? [`${keys.up}  점프, 두 번 누르면 2단 점프`, `${keys.down}  누르고 있으면 슬라이드`]
                     : [`${keys.up}  파이어볼`, `${keys.down}  벽, 길게 누르면 큰 벽`];
-                lines.forEach((line, i) => text(line, x + 125, 231 + i * 25, 14));
+                lines.forEach((line, i) => text(line, x + 125, 231 + i * 25, 14, { maxWidth: 226 }));
             }
         }
 
@@ -260,7 +264,7 @@ const GameView = (() => {
             const id = GameRules.runnerId(match);
             box(W / 2 - 190, 140, 380, 128, 16, 'rgba(255,255,255,.95)');
             text(match.endReason === 'hit' ? '맞았다!' : '60초 생존!', W / 2, 172, 30, { color: match.endReason === 'hit' ? COLORS.p2 : COLORS.p1 });
-            text(`${info.names[id]}  ${match.scores[id]}점`, W / 2, 210, 20);
+            text(`${info.names[id]}  ${match.scores[id]}점`, W / 2, 210, 20, { maxWidth: 350 });
             text(match.round === 1 ? '이제 역할을 바꿉니다' : '결과를 확인합니다', W / 2, 243, 15);
         }
 
