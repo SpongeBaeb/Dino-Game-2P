@@ -11,6 +11,8 @@
         return;
     }
 
+    page.append(Sound.button());
+
     const username = byId('username'); // 회원가입에만 있습니다
     const email = byId('email');
     const password = byId('password');
