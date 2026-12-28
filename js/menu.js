@@ -1,6 +1,7 @@
 (() => {
     const byId = (id) => document.getElementById(id);
     const menu = byId('menu');
+    menu.append(Sound.button());
 
     // 1280x720으로 그린 화면을 창에 맞춥니다. 세로로 긴 창에서는 폭 800 기준으로 바꿉니다.
     function fit() {

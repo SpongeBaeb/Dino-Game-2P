@@ -25,4 +25,5 @@
 ## 출처
 
 - 공룡 4종: Arks의 [Dino Characters](https://arks.itch.io/dino-characters)로 추정. CC BY 4.0이라 게임 안에 출처 표기가 필요함
+- 효과음: 소리 파일이 없음. `js/sound-effects.js`가 계산으로 만들며, 다른 곳에서 가져온 소리나 샘플을 쓰지 않음
 - 나머지: 저장소에 출처 기록 없음. 확인 필요
