@@ -11,6 +11,7 @@
 | `scenery.js` | 경기 배경. 낮, 노을, 화산 폭발, 밤. 그림은 `tools/scenery-blender`의 블렌더 모델로 만든다 |
 | `versus.js` | 경기 시작 전 카운트다운의 대결 화면. 역할과 조작 키를 보여 준다. 키캡은 `tools/bake-guide.py`로 굽는다 |
 | `campfire.js` | 결과 창의 모닥불 장면과 이긴 쪽 색의 왼쪽 판. 표정 그림은 `tools/bake-faces.py`로 굽는다 |
+| `steve-egg.js` | 메인 화면의 제작자 팻말과 이스터 에그 |
 | `dino-run.js` | 서버와 연결이 끊긴 동안 혼자 하는 달리기의 규칙. 그리기는 `game-view.js`의 `showOffline` |
 | `pterosaur.js` | 그 달리기에 나오는 익룡의 그림 |
 | `puff.js` | 더블 점프할 때 꽁무니에서 나오는 방귀 구름 |
