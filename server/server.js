@@ -72,18 +72,13 @@ const lobby = attachLobby(io, {
     playedToday: (p1, p2) => Match.countToday(p1.userId, p2.userId),
 
     async saveResult({ p1, p2, winner, seconds }) {
-        const [a, b] = await Promise.all([User.findById(p1.userId), User.findById(p2.userId)]);
-        const mmr = { p1: a.mmr, p2: b.mmr };
-        if (winner !== 'draw') {
-            const loser = winner === 'p1' ? 'p2' : 'p1';
-            const next = nextRatings(mmr[winner], mmr[loser]);
-            mmr[winner] = next.winner;
-            mmr[loser] = next.loser;
-            await User.updateMMR(p1.userId, mmr.p1);
-            await User.updateMMR(p2.userId, mmr.p2);
-        }
+        const load = async ({ userId }) => ({ mmr: (await User.findById(userId)).mmr, games: await Match.countAll(userId) });
+        const [a, b] = await Promise.all([load(p1), load(p2)]);
+        const [mmr1, mmr2] = nextRatings(a, b, { p1: 1, draw: .5, p2: 0 }[winner]);
+        await User.updateMMR(p1.userId, mmr1);
+        await User.updateMMR(p2.userId, mmr2);
         await Match.create(p1.userId, p2.userId, winner === 'draw' ? null : { p1, p2 }[winner].userId, seconds);
-        return mmr;
+        return { p1: { mmr: mmr1, games: a.games + 1 }, p2: { mmr: mmr2, games: b.games + 1 } };
     }
 });
 

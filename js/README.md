@@ -14,6 +14,7 @@
 | `dino-run.js` | 서버와 연결이 끊긴 동안 혼자 하는 달리기의 규칙. 그리기는 `game-view.js`의 `showOffline` |
 | `pterosaur.js` | 그 달리기에 나오는 익룡의 그림 |
 | `puff.js` | 더블 점프할 때 꽁무니에서 나오는 방귀 구름 |
+| `tiers.js` | MMR 등급의 이름, 색, 기준 점수. 서버도 쓴다. 기준은 `tools/simulate-mmr.js`로 정했다 |
 | `net-match.js` | 온라인 대전 화면이 서버와 경기를 맞추는 코드 |
 | `single-ai.js` | 싱글 플레이의 AI 상대와 난이도 |
 | `level-picker.js` | 싱글 플레이의 난이도 고르기 화면 |

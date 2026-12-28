@@ -6,13 +6,13 @@
  * 가입하지 않은 손님은 친구 방만 쓸 수 있습니다.
  *
  * 받는 이벤트: find, host, join(code), again, cancel, pick(char), unpick, skins({ wall, meat }), input({ action, tick, seq }), leave
- * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, unpick, pickRejected, start, snapshot, over, againAsked, againGone, opponentLeft, replaced, banned
+ * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, unpick, pickRejected, start, snapshot, over, mustWait({ seconds }), againAsked, againGone, opponentLeft, replaced, banned
  */
 const { performance } = require('perf_hooks');
 const { randomInt } = require('crypto');
 const GameRules = require('../../js/game-rules.js');
 const GameSession = require('./gameSession');
-const { RATED_PER_DAY } = require('./mmr');
+const { RATED_PER_DAY, PLACEMENT_GAMES } = require('./mmr');
 
 const CHARACTERS = ['mort', 'doux', 'tard', 'vita'];
 const TICK_MS = 1000 / GameRules.RULES.TICKS_PER_SECOND;
@@ -22,6 +22,13 @@ const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0과 O,
 const CODE_LENGTH = 4;
 const RTT_EVERY_MS = 1000;
 const REMATCH_WAIT_SECONDS = 10; // 방금 만난 상대와는 한쪽이 이만큼 기다린 뒤에만 다시 만납니다
+
+/**
+ * 랭크에서 캐릭터를 고르다 나간 사람이 다시 줄을 서기까지 기다리는 시간(초). 하루 안에 거듭할수록 길어집니다.
+ * 연결이 끊긴 것과 일부러 창을 닫은 것은 구별할 수 없으므로, 처음은 다시 접속하는 동안 지나갈 만큼만 짧게 둡니다.
+ */
+const LEAVE_WAITS = [30, 120, 600];
+const LEAVE_MEMORY_MS = 24 * 60 * 60 * 1000;
 
 /** 스킨은 모습일 뿐이라 이름의 모양만 확인합니다. 모르는 이름은 화면이 기본 스킨으로 그립니다. */
 function cleanSkins(skins) {
@@ -36,16 +43,17 @@ function cleanSkins(skins) {
 /**
  * authenticate(auth): 접속할 때 보낸 { token } 또는 { guest: 닉네임, key }로 { userId, username, mmr, guest }를 돌려주거나 Error를 던집니다.
  * playedToday(p1, p2): 두 사람이 오늘 저장한 경기 수를 돌려줍니다.
- * saveResult({ p1, p2, winner, seconds }): 결과를 저장하고 { p1: 새 MMR, p2: 새 MMR } 또는 null을 돌려줍니다.
+ * saveResult({ p1, p2, winner, seconds }): 결과를 저장하고 { p1: { mmr, games }, p2: { mmr, games } }를 돌려줍니다. 새 MMR과, 이 경기까지 저장한 경기 수입니다.
  */
 function attachLobby(io, {
     authenticate, playedToday, saveResult,
-    pickSeconds = PICK_SECONDS, greetSeconds = GREET_SECONDS, rematchWaitSeconds = REMATCH_WAIT_SECONDS
+    pickSeconds = PICK_SECONDS, greetSeconds = GREET_SECONDS, rematchWaitSeconds = REMATCH_WAIT_SECONDS, leaveWaits = LEAVE_WAITS
 }) {
     const online = new Map(); // userId → socket
     let queue = [];           // { socket, since }
     const hosts = new Map();  // 친구 방 코드 → 기다리는 socket
     const rooms = new Set();
+    const leaves = new Map(); // userId → 랭크에서 고르다 나간 시각들
     const lastMet = new Map(); // userId → 줄을 서서 마지막으로 만난 상대의 userId. 다시 접속해도 남습니다
 
     io.use(async (socket, next) => {
@@ -72,6 +80,11 @@ function attachLobby(io, {
         socket.on('find', () => {
             if (user.guest) return; // 임시 계정을 계속 만들어 MMR을 올리지 못하게 합니다
             if (socket.data.room || queue.some(q => q.socket === socket)) return;
+            const seconds = secondsToWait(user.userId);
+            if (seconds > 0) {
+                endAgain(socket);
+                return socket.emit('mustWait', { seconds });
+            }
             closeHost(socket);
             endAgain(socket);
             queue.push({ socket, since: Date.now() });
@@ -143,6 +156,15 @@ function attachLobby(io, {
         broadcast(room, 'lag', Math.max(...['p1', 'p2'].map(player => room.sockets[player].data.rtt || 0)));
     }
 
+    function recentLeaves(userId) { return (leaves.get(userId) || []).filter(at => Date.now() - at < LEAVE_MEMORY_MS); }
+
+    function secondsToWait(userId) {
+        const recent = recentLeaves(userId);
+        if (!recent.length) return 0;
+        const wait = leaveWaits[Math.min(recent.length, leaveWaits.length) - 1];
+        return Math.ceil(wait - (Date.now() - recent[recent.length - 1]) / 1000);
+    }
+
     function dequeue(socket) { queue = queue.filter(q => q.socket !== socket); }
 
     function newCode() {
@@ -211,9 +233,11 @@ function attachLobby(io, {
             if (!rooms.has(room)) return; // 확인하는 사이에 나갔습니다
         }
         const greeting = host ? greetSeconds : 0;
-        const names = { p1: p1.data.user.username, p2: p2.data.user.username };
+        const names = room.names = { p1: p1.data.user.username, p2: p2.data.user.username };
         for (const player of ['p1', 'p2']) room.sockets[player].emit('found', {
-            you: player, names, pickSeconds, friendly,
+            you: player, pickSeconds, friendly,
+            // 강한 사람을 보고 피하지 못하도록 랭크 상대의 이름은 경기가 시작할 때 알려 줍니다
+            names: friendly ? names : { [player]: names[player] },
             rated: room.rated,
             host: room.sockets[player] === host,
             greetSeconds: greeting
@@ -256,7 +280,7 @@ function attachLobby(io, {
             onSnapshot: snapshot => broadcast(room, 'snapshot', snapshot),
             onFinish: match => finishMatch(room, match)
         });
-        broadcast(room, 'start', { chars: room.chars, skins: room.skins });
+        broadcast(room, 'start', { chars: room.chars, skins: room.skins, names: room.names });
         sendLag(room);
         room.session.sendSnapshot();
     }
@@ -279,12 +303,13 @@ function attachLobby(io, {
             }
         }
         for (const player of ['p1', 'p2']) {
-            if (after) users[player].mmr = after[player];
+            if (after) users[player].mmr = after[player].mmr;
             room.sockets[player].emit('over', {
                 winner, reason: match.endReason, scores: match.scores,
                 mmr: { before: before[player], after: users[player].mmr },
                 saved: after !== null,
-                friendly: room.friendly, rated: room.rated, ratedPerDay: RATED_PER_DAY, again
+                friendly: room.friendly, rated: room.rated, ratedPerDay: RATED_PER_DAY, again,
+                placement: after && after[player].games <= PLACEMENT_GAMES ? { game: after[player].games, of: PLACEMENT_GAMES } : null
             });
         }
     }
@@ -325,6 +350,8 @@ function attachLobby(io, {
             room.session.forfeit(player);
             return;
         }
+        const { userId } = socket.data.user;
+        if (!room.friendly && room.timer) leaves.set(userId, [...recentLeaves(userId), Date.now()]);
         closeRoom(room);
         room.sockets[player === 'p1' ? 'p2' : 'p1'].emit('opponentLeft');
     }
