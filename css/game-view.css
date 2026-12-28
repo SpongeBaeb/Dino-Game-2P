@@ -199,6 +199,33 @@ body.game-page {
     .picker-card.active .face, .picker-card:active .face { transform: none; }
 }
 
+/* 스킨: 누를 때마다 다음 것으로 바뀝니다 */
+.picker .skins { display: flex; gap: 3cqw; }
+.picker .skin-group { display: flex; align-items: center; gap: 1cqw; }
+.picker .skin-group > b { padding: .35cqw .9cqw; border-radius: .6cqw; font-size: 1.5cqw; }
+.picker .skin-group.p1 > b { background: var(--p1); }
+.picker .skin-group.p2 > b { background: var(--p2); }
+
+.stage .skin {
+    display: flex;
+    align-items: center;
+    gap: 1cqw;
+    width: 16.5cqw;
+    padding: .7cqw 1cqw;
+    background: #fff;
+    color: var(--ink);
+    text-align: left;
+}
+
+.picker .skin canvas { flex: none; width: auto; height: auto; image-rendering: pixelated; }
+/* 도트 하나가 .3cqw. 벽은 10x15, 고기는 11x7 도트입니다 */
+.stage .skin.wall canvas { width: 3cqw; height: 4.5cqw; margin: 0 .5cqw; }
+.stage .skin.meat canvas { width: 5.5cqw; height: 3.5cqw; margin: .5cqw 0; }
+.picker .words { display: grid; gap: .2cqw; white-space: nowrap; }
+.picker .kind { display: flex; align-items: center; gap: .5cqw; font-size: 1.35cqw; }
+.picker .skin strong { font-size: 1.75cqw; }
+.picker .skin kbd { min-width: 1.8cqw; padding: 0 .4cqw; border-radius: .35cqw; background: #dbe5ee; font: 700 1.2cqw/1.5 var(--body); text-align: center; }
+
 /* 온라인 로비 */
 .stage .lobby { display: flex; align-items: stretch; gap: 2cqw; }
 .stage .lobby .panel { justify-content: center; padding: 2.6cqw 3.4cqw; }

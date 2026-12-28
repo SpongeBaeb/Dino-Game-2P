@@ -1,8 +1,8 @@
 /**
  * 온라인 대전의 흐름: 상대 찾기 → 캐릭터 선택 → 경기 → 결과
  *
- * 받는 이벤트: find, cancel, pick(char), input({ action, tick, seq }), leave, rtt(응답 콜백)
- * 보내는 이벤트: me, waiting, idle, found, pick, pickRejected, start, snapshot, over, opponentLeft, replaced
+ * 받는 이벤트: find, cancel, pick(char), unpick, skins({ wall, meat }), input({ action, tick, seq }), leave
+ * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, idle, found, pick, unpick, pickRejected, start, snapshot, over, opponentLeft, replaced
  */
 const { performance } = require('perf_hooks');
 const GameRules = require('../../js/game-rules.js');
@@ -11,6 +11,17 @@ const GameSession = require('./gameSession');
 const CHARACTERS = ['mort', 'doux', 'tard', 'vita'];
 const TICK_MS = 1000 / GameRules.RULES.TICKS_PER_SECOND;
 const PICK_SECONDS = 20;
+const RTT_EVERY_MS = 1000;
+
+/** 스킨은 모습일 뿐이라 이름의 모양만 확인합니다. 모르는 이름은 화면이 기본 스킨으로 그립니다. */
+function cleanSkins(skins) {
+    const out = {};
+    for (const kind of ['wall', 'meat']) {
+        const id = skins && skins[kind];
+        if (typeof id === 'string' && /^[a-z0-9-]{1,20}$/.test(id)) out[kind] = id;
+    }
+    return out;
+}
 
 /**
  * authenticate(token): { userId, username, mmr }를 돌려주거나 Error를 던집니다.
@@ -39,6 +50,8 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
             older.disconnect(true);
         }
         socket.emit('me', { username: user.username, mmr: user.mmr });
+        measureRtt(socket);
+        const measuring = setInterval(() => measureRtt(socket), RTT_EVERY_MS);
 
         socket.on('find', () => {
             if (socket.data.room || queue.some(q => q.socket === socket)) return;
@@ -51,18 +64,39 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
             if (!socket.data.room) socket.emit('idle');
         });
         socket.on('pick', char => { if (socket.data.room) pick(socket.data.room, socket.data.player, char); });
+        socket.on('skins', skins => {
+            const room = socket.data.room;
+            if (room && !room.session) room.skins[socket.data.player] = cleanSkins(skins);
+        });
+        socket.on('unpick', () => { if (socket.data.room) unpick(socket.data.room, socket.data.player); });
         socket.on('input', data => {
             const room = socket.data.room;
             if (room && room.session) room.session.input(socket.data.player, data);
         });
         socket.on('leave', () => leave(socket));
-        socket.on('rtt', reply => { if (typeof reply === 'function') reply(); });
         socket.on('disconnect', () => {
+            clearInterval(measuring);
             dequeue(socket);
             leave(socket);
             if (online.get(user.userId) === socket) online.delete(user.userId);
         });
     });
+
+    /** 왕복 시간은 서버가 잽니다. 클라이언트가 보낸 값은 속일 수 있습니다. */
+    function measureRtt(socket) {
+        const sent = performance.now();
+        socket.emit('rtt', () => {
+            const ms = performance.now() - sent;
+            const { data } = socket;
+            data.rtt = data.rtt === undefined ? ms : data.rtt + (ms - data.rtt) * 0.25;
+            if (data.room && data.room.session) sendLag(data.room);
+        });
+    }
+
+    /** 두 사람 모두 느린 쪽에 맞춰야 상대의 공격을 똑같이 일찍 봅니다. */
+    function sendLag(room) {
+        broadcast(room, 'lag', Math.max(...['p1', 'p2'].map(player => room.sockets[player].data.rtt || 0)));
+    }
 
     function dequeue(socket) { queue = queue.filter(q => q.socket !== socket); }
 
@@ -79,13 +113,16 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
             }
             if (!best) continue;
             queue = queue.filter(q => q !== a && q !== best.b);
-            openRoom(a.socket, best.b.socket);
+            // 먼저 줄을 선 사람이 늘 P1이 되지 않도록 무작위로 정합니다
+            const pair = [a.socket, best.b.socket];
+            if (Math.random() < 0.5) pair.reverse();
+            openRoom(...pair);
             i--;
         }
     }
 
     function openRoom(p1, p2) {
-        const room = { sockets: { p1, p2 }, chars: {}, session: null, timer: null };
+        const room = { sockets: { p1, p2 }, chars: {}, skins: {}, session: null, timer: null };
         rooms.add(room);
         for (const player of ['p1', 'p2']) {
             const socket = room.sockets[player];
@@ -117,6 +154,13 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
         if (room.chars.p1 && room.chars.p2) startMatch(room);
     }
 
+    /** 둘 다 고르기 전까지는 고른 것을 물릴 수 있습니다 */
+    function unpick(room, player) {
+        if (room.session || !room.chars[player]) return;
+        delete room.chars[player];
+        broadcast(room, 'unpick', { player });
+    }
+
     function startMatch(room) {
         clearTimeout(room.timer);
         room.startedAt = performance.now();
@@ -125,7 +169,8 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
             onSnapshot: snapshot => broadcast(room, 'snapshot', snapshot),
             onFinish: match => finishMatch(room, match)
         });
-        broadcast(room, 'start', { chars: room.chars });
+        broadcast(room, 'start', { chars: room.chars, skins: room.skins });
+        sendLag(room);
         room.session.sendSnapshot();
     }
 

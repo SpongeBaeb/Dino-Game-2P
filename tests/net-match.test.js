@@ -6,10 +6,10 @@ const GameSession = require('../server/multiplayer/gameSession.js');
 const TICK = 1000 / 60;
 
 /** 왕복 지연과 흔들림이 있는 통신을 흉내 내 경기를 돌립니다. script(시각ms) → [player, action] 목록 */
-function simulate({ rtt, jitter = 0, ms, script }) {
+function simulate({ rtt, otherRtt = rtt, jitter = 0, ms, script }) {
     let seed = 3;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const delay = () => rtt / 2 + random() * jitter;
+    const delay = id => (id === 'p1' ? rtt : otherRtt) / 2 + random() * jitter;
     const mail = [];
     const post = (at, run, line) => { // 소켓처럼 보낸 순서를 지킵니다
         at = Math.max(at, line.last || 0);
@@ -22,14 +22,13 @@ function simulate({ rtt, jitter = 0, ms, script }) {
     const session = new GameSession({
         onSnapshot(s) {
             const copy = JSON.stringify(s);
-            for (const id of ['p1', 'p2']) post(now + delay(), () => clients[id].receive(JSON.parse(copy), now), downLine[id]);
+            for (const id of ['p1', 'p2']) post(now + delay(id), () => clients[id].receive(JSON.parse(copy), now), downLine[id]);
         },
         onFinish() {}
     });
     for (const id of ['p1', 'p2']) {
-        clients[id] = NetMatch.create({ player: id, send: input => post(now + delay(), () => session.input(id, input), up[id]) });
-        clients[id].measured(rtt + jitter);
-        for (let i = 0; i < 30; i++) clients[id].measured(rtt + jitter);
+        clients[id] = NetMatch.create({ player: id, send: input => post(now + delay(id), () => session.input(id, input), up[id]) });
+        clients[id].setRtt(Math.max(rtt, otherRtt) + jitter);
     }
     session.sendSnapshot();
     const shown = { p1: [], p2: [] };
@@ -82,6 +81,16 @@ test('누른 순간 바로 화면에 반영된다', () => {
     assert.ok(shown.p1[first].phase === 'playing');
     const started = shown.p1.length - (Math.ceil(4000 / TICK) - 220);
     assert.ok(first - started <= 2, `${first - started}틱 늦음`);
+});
+
+test('통신 속도가 달라도 상대의 공격을 똑같이 일찍 본다', () => {
+    // 주자(p1)의 화면에 불덩이가 처음 보일 때 남은 거리
+    const firstSeen = (rtt, otherRtt) => {
+        const { shown } = simulate({ rtt, otherRtt, ms: 5000, script: s => s === 220 ? [['p2', 'up']] : [] });
+        return shown.p1.find(v => v.obstacles.length).obstacles[0].x;
+    };
+    const fast = firstSeen(20, 200), slow = firstSeen(200, 20);
+    assert.ok(Math.abs(fast - slow) <= 30, `빠른 쪽 ${fast}, 느린 쪽 ${slow}`);
 });
 
 test('이상한 입력은 버린다', () => {

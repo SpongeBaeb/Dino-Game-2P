@@ -4,7 +4,7 @@
  * 판정은 서버만 합니다. 이 파일은 서버가 보낸 마지막 장면에서 같은 규칙(GameRules)으로
  * 조금 앞까지 진행해, 내 키가 통신 시간을 기다리지 않고 바로 화면에 나타나게 합니다.
  *
- * 입력에는 "몇 번째 틱에 눌렀는지"를 붙여 보냅니다. 화면이 서버보다 통신 왕복 시간만큼 앞서 있으므로
+ * 입력에는 "몇 번째 틱에 눌렀는지"를 붙여 보냅니다. 화면이 서버보다 (두 사람 중 느린 쪽의) 통신 왕복 시간만큼 앞서 있으므로
  * 서버는 입력을 제때 받아 같은 틱에 적용하고, 화면과 서버의 결과가 어긋나지 않습니다.
  */
 (function (root, factory) {
@@ -36,7 +36,11 @@
             pending = pending.filter(p => p.seq > next.ack[player]);
         }
 
-        function measured(ms) { rtt += (ms - rtt) * 0.25; }
+        /**
+         * 두 사람 중 느린 쪽의 왕복 시간(ms). 서버가 재서 두 사람에게 같은 값을 보냅니다.
+         * 둘이 같은 만큼 앞서 그려야 상대의 공격이 두 사람에게 똑같이 일찍 보입니다.
+         */
+        function setRtt(ms) { rtt = ms; }
 
         function targetTick(now) {
             const lead = Math.min(MAX_LEAD_TICKS, rtt / TICK_MS + SAFETY_TICKS);
@@ -82,7 +86,7 @@
             return match;
         }
 
-        return { receive, measured, press, view };
+        return { receive, setRtt, press, view };
     }
 
     return { create };
