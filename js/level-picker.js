@@ -2,7 +2,7 @@
  * 싱글 플레이의 난이도 고르기. 상대 공룡의 배고픔으로 고릅니다.
  * 만화 컷처럼 가로로 갈라진 세 칸에서 고른 칸이 벌어지며 얼굴이 드러납니다. 좌표는 게임 좌표(800x450)입니다.
  *
- *   LevelPicker.open(view, { char: 'vita', level: 'normal', onPick(level) { ... } });
+ *   LevelPicker.open(view, { char: 'vita', level: 'normal', onPick(level) { ... }, back: { label, onClick } });
  */
 const LevelPicker = (() => {
     'use strict';
@@ -162,7 +162,7 @@ const LevelPicker = (() => {
         return 0;
     }
 
-    function open(view, { char, level = 'normal', onPick }) {
+    function open(view, { char, level = 'normal', onPick, back }) {
         const s = { t: 0, index: LEVELS.findIndex(l => l.id === level), since: 60, picked: -1, pressed: {}, spots: [] };
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
@@ -176,7 +176,12 @@ const LevelPicker = (() => {
             s.index = i;
             s.since = 0;
         }
-        function confirm() { if (s.picked < 0) s.picked = 0; }
+        function confirm() {
+            if (s.picked >= 0) return;
+            s.picked = 0;
+            if (leave) leave.remove(); // 경기가 곧 시작됩니다
+        }
+        const leave = back && GameView.backButton(back.label, () => { close(); back.onClick(); });
 
         // 마우스, 터치, 화면 읽기 프로그램은 캔버스 위의 진짜 버튼을 씁니다
         s.spots = LEVELS.map((l, i) => {
@@ -206,6 +211,7 @@ const LevelPicker = (() => {
 
         function close() {
             loop.stop();
+            if (leave) leave.remove();
             window.removeEventListener('keydown', onKey);
             view.hideOverlay();
         }
@@ -298,7 +304,7 @@ const LevelPicker = (() => {
             }
         });
         window.addEventListener('keydown', onKey);
-        view.showOverlay('levels', canvas, ...s.spots);
+        view.showOverlay('levels', canvas, ...s.spots, ...(leave ? [leave.node] : []));
         loop.start();
         return { close };
     }

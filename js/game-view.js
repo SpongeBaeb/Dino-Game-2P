@@ -1001,7 +1001,7 @@ const GameView = (() => {
          * canCancel(id): false를 돌려주면 취소를 보류합니다. 서버 응답 뒤 setUnready로 취소합니다.
          * onDone(chars, skins): 모두 고르면 { p1: 'mort', p2: 'doux' }, { p1: { wall, meat } } 모양으로 부릅니다.
          */
-        function pickCharacters({ title = '캐릭터를 골라 주세요', players, canPick, canCancel, onSkins, onDone }) {
+        function pickCharacters({ title = '캐릭터를 골라 주세요', players, canPick, canCancel, onSkins, onDone, back }) {
             const state = {};
             players.forEach((p, i) => { state[p.id] = { index: i, ready: false }; });
             const heading = el('h1', '', title);
@@ -1144,6 +1144,7 @@ const GameView = (() => {
                 burst(body, [COLORS[id], '#ffd23f', '#ffffff']);
                 if (!allReady()) return;
                 window.removeEventListener('keydown', onKey);
+                if (leave) leave.remove(); // 경기가 곧 시작됩니다
                 const chars = {};
                 for (const p of players) chars[p.id] = CHARACTERS[state[p.id].index];
                 if (onDone) setTimeout(() => { if (!closed) { close(); onDone(chars, skins); } }, PICK_SHOW_MS);
@@ -1194,6 +1195,7 @@ const GameView = (() => {
                 }
             }
 
+            const leave = back && backButton(back.label, () => { close(); back.onClick(); });
             let closed = false;
             function close() {
                 if (closed) return;
@@ -1202,6 +1204,7 @@ const GameView = (() => {
                 window.removeEventListener('keydown', press);
                 window.removeEventListener('keyup', press);
                 window.removeEventListener('blur', releaseAll);
+                if (leave) leave.remove();
                 hideOverlay();
             }
 
@@ -1209,7 +1212,7 @@ const GameView = (() => {
             window.addEventListener('keydown', press);
             window.addEventListener('keyup', press);
             window.addEventListener('blur', releaseAll);
-            showOverlay('picker', heading, cards, pads, ...notes);
+            showOverlay('picker', heading, cards, pads, ...notes, ...(leave ? [leave.node] : []));
             render();
             return { setReady, setUnready, close, setTitle(value) { heading.textContent = value; } };
         }
@@ -1286,6 +1289,22 @@ const GameView = (() => {
         return { draw, drawBackdrop, pickCharacters, play, showPanel, showResult, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; } };
     }
 
+    /** 화면 구석의 돌아가기 버튼. Esc를 눌러도 됩니다. 화면을 닫을 때 remove()를 부릅니다. */
+    function backButton(label, onClick) {
+        const node = document.createElement('button');
+        node.type = 'button';
+        node.className = 'dot-button back';
+        node.textContent = label;
+        node.addEventListener('click', onClick);
+        const onKey = e => {
+            if (e.code !== 'Escape' || e.repeat) return;
+            e.preventDefault();
+            onClick();
+        };
+        window.addEventListener('keydown', onKey);
+        return { node, remove() { window.removeEventListener('keydown', onKey); node.remove(); } };
+    }
+
     /** 키보드를 up / down / release 입력으로 바꿉니다. 돌려준 함수를 부르면 연결을 끊습니다. */
     function bindControls(controls, onInput) {
         const down = new Set();
@@ -1346,5 +1365,5 @@ const GameView = (() => {
         };
     }
 
-    return { mount, bindControls, createLoop, CHARACTERS, PICK_SHOW_MS };
+    return { mount, backButton, bindControls, createLoop, CHARACTERS, PICK_SHOW_MS };
 })();
