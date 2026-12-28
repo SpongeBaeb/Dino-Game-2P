@@ -883,6 +883,7 @@ const GameView = (() => {
         /**
          * 결과 창. 밤의 모닥불 장면 왼쪽에 이긴 쪽 색의 판을 세우고 점수와 메뉴를 놓습니다.
          * winner: 'p1' | 'p2' | 'draw', notes: 점수 아래에 붙일 말들
+         * 창이 열린 채로 말과 버튼을 바꾸는 update({ notes, buttons })를 돌려줍니다
          */
         function showResult({ winner, title, notes = [], chars, skins, names, scores, buttons }) {
             const card = el('div', 'result-card');
@@ -902,12 +903,11 @@ const GameView = (() => {
                 best.append(who, el('span', 'score', String(scores[winner])));
                 card.append(best, line('', winner === 'p1' ? 'p2' : 'p1'));
             }
-            card.append(...notes.map(note => el('p', 'result-note', note)));
 
             const night = Object.assign(GameRules.createMatch(), { round: 2, phase: 'finished', roundTick: R.ROUND_TICKS });
             const meat = skinsOf({ skins }, GameRules.attackerId(night)).meat; // 마지막까지 다툰 고기
             const menu = el('div', 'result-menu');
-            for (const b of buttons) { // 고기가 고른 줄을 가리킵니다. 마우스를 올리거나 위아래 키로 옮깁니다
+            const itemFor = b => { // 고기가 고른 줄을 가리킵니다. 마우스를 올리거나 위아래 키로 옮깁니다
                 const item = el('button', b.primary ? 'go' : '');
                 item.type = 'button';
                 const icon = el('canvas');
@@ -915,7 +915,14 @@ const GameView = (() => {
                 item.append(icon, b.label);
                 item.addEventListener('click', b.onClick);
                 item.addEventListener('pointerenter', () => item.focus());
-                menu.append(item);
+                return item;
+            };
+            function update({ notes, buttons }) {
+                const focused = [...menu.children].indexOf(document.activeElement); // 고르던 줄을 그대로 가리킵니다
+                card.querySelectorAll('.result-note').forEach(note => note.remove());
+                menu.before(...notes.map(note => el('p', 'result-note', note)));
+                menu.replaceChildren(...buttons.map(itemFor));
+                if (focused >= 0) menu.children[Math.min(focused, buttons.length - 1)].focus();
             }
             menu.addEventListener('keydown', e => {
                 const step = { ArrowUp: -1, ArrowDown: 1 }[e.code];
@@ -925,6 +932,7 @@ const GameView = (() => {
                 items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus();
             });
             card.append(menu);
+            update({ notes, buttons });
             showOverlay('result', card);
             menu.querySelector('.go').focus();
 
@@ -941,6 +949,7 @@ const GameView = (() => {
                 Campfire.drawPanel(ctx, night.tick, winner);
             };
             sceneId = requestAnimationFrame(paint);
+            return { update };
         }
 
         /**
