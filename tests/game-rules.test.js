@@ -143,3 +143,90 @@ test('복사본은 원본과 똑같이 진행된다', () => {
     run(m, 100); run(c, 100);
     assert.deepEqual(c, m);
 });
+
+/** 1라운드를 score점에서 맞고 끝낸 뒤 2라운드가 시작된 경기 */
+function secondRound(score) {
+    const m = playing();
+    run(m, score * 6 - 1);
+    m.obstacles.push({ id: 99, type: 'wall', x: R.RUNNER_X, y: R.GROUND_Y, w: 20, h: 40, passed: false });
+    G.step(m);
+    assert.equal(m.scores.p1, score);
+    while (m.round === 1 || m.phase !== 'playing') G.step(m);
+    return m;
+}
+
+test('2라운드 주자가 1라운드 기록을 넘는 순간 경기가 끝나고 이긴다', () => {
+    const m = secondRound(50);
+    run(m, 50 * 6 + 5);
+    assert.equal(m.phase, 'playing'); // 같은 점수로는 끝나지 않습니다
+    G.step(m);
+    assert.equal(m.endReason, 'passed');
+    assert.equal(m.scores.p2, 51);
+    run(m, R.ROUND_OVER_TICKS);
+    assert.equal(G.winner(m), 'p2');
+});
+
+test('같은 점수에서 맞으면 비긴다', () => {
+    const m = secondRound(50);
+    run(m, 50 * 6);
+    m.obstacles.push({ id: 99, type: 'wall', x: R.RUNNER_X, y: R.GROUND_Y, w: 20, h: 40, passed: false });
+    G.step(m);
+    assert.equal(m.endReason, 'hit');
+    run(m, R.ROUND_OVER_TICKS + R.HIT_SHOW_TICKS);
+    assert.equal(G.winner(m), 'draw');
+});
+
+test('화면이 서버보다 앞서 그릴 때는 기록을 넘어도 스스로 끝내지 않는다', () => {
+    const m = secondRound(10);
+    for (let i = 0; i < 100; i++) G.step(m, { judge: false });
+    assert.equal(m.phase, 'playing');
+});
+
+test('착지 직전에 누른 점프는 착지하자마자 나가고, 너무 일찍 누른 점프는 잊는다', () => {
+    const pressBefore = ticks => {
+        const m = playing();
+        G.input(m, 'p1', 'up'); run(m, 15); G.input(m, 'p1', 'up');
+        const left = c => { c = G.clone(c); let n = 0; while (c.runner.y > R.GROUND_Y) { G.step(c); n++; } return n; };
+        while (left(m) > ticks) G.step(m);
+        assert.equal(G.input(m, 'p1', 'up'), false);
+        run(m, ticks);
+        assert.equal(m.runner.y, R.GROUND_Y);
+        run(m, 3);
+        return m.runner.y > R.GROUND_Y;
+    };
+    assert.equal(pressBefore(3), true);
+    assert.equal(pressBefore(R.EARLY_PRESS_TICKS), true);
+    assert.equal(pressBefore(R.EARLY_PRESS_TICKS + 3), false);
+});
+
+test('쿨다운 직전에 누른 파이어볼은 쿨다운이 끝나면 한 발만 나간다', () => {
+    const m = playing();
+    fire(m);
+    while (m.attacker.fireCooldown > 3) G.step(m);
+    assert.equal(fire(m), false);
+    run(m, 10);
+    assert.equal(m.obstacles.length, 2);
+});
+
+test('일찍 누른 입력은 가능해진 순간에 정확히 누른 것과 똑같다', () => {
+    const early = playing(), exact = playing();
+    fire(early); fire(exact);
+    while (early.attacker.fireCooldown > 4) { G.step(early); G.step(exact); }
+    fire(early);
+    while (exact.attacker.fireCooldown > 0) { G.step(early); G.step(exact); }
+    fire(exact);
+    assert.deepEqual(early, exact);
+});
+
+test('스태미나가 모자랄 때 누른 벽은 계속 누르고 있으면 충전되고, 떼면 사라진다', () => {
+    const empty = () => { const m = playing(); m.attacker.stamina = 0; m.attacker.idleTicks = 0; G.input(m, 'p2', 'down'); return m; };
+    const held = empty();
+    run(held, 150);
+    G.input(held, 'p2', 'release');
+    assert.equal(held.obstacles[0].h, R.BIG_WALL_H);
+    const tapped = empty();
+    G.input(tapped, 'p2', 'release');
+    run(tapped, 150);
+    assert.equal(tapped.obstacles.length, 0);
+    assert.equal(tapped.attacker.charging, false);
+});

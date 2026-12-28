@@ -26,6 +26,7 @@ const GameView = (() => {
     const FACE_ORDER = ['mort', 'doux', 'tard', 'vita'];
     // 맞는 순간: 잠깐 멈췄다가(HIT_STOP) SLOW_END까지 느리게 보여 주고, HIT_SHOW_TICKS에 원래 속도로 돌아옵니다
     const HIT_STOP_TICKS = 6, SLOW_END = 62, SLOW_SPEED = .16, FADE_TICKS = 24;
+    const FULL_SCORE = R.SURVIVE_POINTS_PER_SECOND * R.ROUND_TICKS / R.TICKS_PER_SECOND; // 한 라운드에서 얻을 수 있는 가장 높은 점수
     const COLORS = { p1: '#1c6fd1', p2: '#c93a26', ink: '#14283f' };
     const DISPLAY = "'Supply Center', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif";
     const PIXEL = "Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif";
@@ -736,14 +737,18 @@ const GameView = (() => {
                 portrait(info.chars[id], face, 17, 3, { flip: !left });
                 const size = nameSize(info.names[id], 16, 72);
                 text(shorten(info.names[id], size, 73), edge, 32, size, { color: '#fff', align });
-                text((running === id ? '추격' : '도망') + (info.you === id ? ' (나)' : ''), edge, 51, 14, { color: CREAM, align });
+                text((running === id ? '피하기' : '맞히기') + (info.you === id ? ' (나)' : ''), edge, 51, 14, { color: CREAM, align });
                 text(String(match.scores[id]), other, 42, 26, { color: '#fff', font: DISPLAY, align: left ? 'right' : 'left' });
             }
             if (Scenery.busy(match)) return; // 화산이 솟는 자리라 시계를 잠깐 숨깁니다
             const seconds = GameRules.secondsLeft(match);
             const hurry = match.phase === 'playing' && seconds <= 10;
             text(String(seconds), W / 2, 34, 40, { font: DISPLAY, color: hurry ? '#ffd23f' : '#fff', outline: COLORS.ink });
-            text(`라운드 ${match.round} / 2`, W / 2, 68, 14, { color: '#fff', outline: COLORS.ink, outlineWidth: 5 });
+            // 2라운드에는 라운드 번호 대신 넘어야 할 기록을 보여 줍니다. 더 아래에 두면 분화구를 가립니다
+            const chasing = match.round === 2 && match.phase === 'playing';
+            const goal = !chasing ? `라운드 ${match.round} / 2`
+                : match.scores.p1 < FULL_SCORE ? `${match.scores.p1}점 넘으면 역전!` : '끝까지 버티면 무승부!';
+            text(goal, W / 2, chasing ? 70 : 68, chasing ? 18 : 14, { color: chasing ? YELLOW : '#fff', outline: COLORS.ink, outlineWidth: chasing ? 6 : 5 });
         }
 
         function drawCountdown(match, info) {
@@ -786,7 +791,7 @@ const GameView = (() => {
             ctx.fillStyle = COLORS[id];
             ctx.fillRect(x, y, h, h);
             portrait(info.chars[id], x, y, 4, hit ? { frame: 14 + Math.floor(t / 8) % 2 * 2 } : { row: SMUG });
-            text(hit ? '맞았다!' : '60초 버텼다!', x + h + 16, y + h / 2 + 1, 34, { color: YELLOW, font: PIXEL_TITLE, align: 'left' });
+            text({ hit: '맞았다!', passed: '역전!' }[match.endReason] || '60초 버텼다!', x + h + 16, y + h / 2 + 1, 34, { color: YELLOW, font: PIXEL_TITLE, align: 'left' });
             text(String(match.scores[id]), x + w - 14, y + h / 2 + 2, 42, { color: '#fff', font: DISPLAY, align: 'right' });
             ctx.restore();
         }
