@@ -26,6 +26,8 @@
         'All fields are required': '빈칸을 모두 채워 주세요',
         'Email and password are required': '이메일과 비밀번호를 모두 적어 주세요',
         'Password must be at least 6 characters': '비밀번호는 여섯 글자부터예요',
+        'Invalid username': '쓸 수 없는 닉네임이에요',
+        'Invalid email': '이메일 주소를 다시 확인해 주세요',
         'Email already registered': '이미 가입한 이메일이에요',
         'Username already taken': '이미 있는 닉네임이에요',
         'Invalid credentials': '이메일이나 비밀번호가 맞지 않아요',

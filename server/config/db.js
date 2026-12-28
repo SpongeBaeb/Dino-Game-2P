@@ -16,8 +16,8 @@ pool.on('connect', () => {
 });
 
 pool.on('error', (err) => {
+    // 끊긴 연결은 pg가 버리고 다음 요청 때 새로 만듭니다. 서버를 끄면 하던 경기가 모두 사라집니다
     console.error('❌ Unexpected database error:', err);
-    process.exit(-1);
 });
 
 module.exports = {

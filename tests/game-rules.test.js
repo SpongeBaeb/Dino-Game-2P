@@ -138,6 +138,14 @@ test('나간 쪽이 진다', () => {
     assert.equal(G.winner(m), 'p2');
 });
 
+test('두 라운드가 끝난 뒤의 장면에서 나가면 이미 정해진 결과대로 끝난다', () => {
+    const m = playing();
+    Object.assign(m, { round: 2, phase: 'roundOver', endReason: 'hit', scores: { p1: 200, p2: 100 } });
+    G.forfeit(m, 'p1');
+    assert.equal(G.winner(m), 'p1');
+    assert.equal(m.endReason, 'hit');
+});
+
 test('복사본은 원본과 똑같이 진행된다', () => {
     const m = playing();
     fire(m); wall(20)(m);

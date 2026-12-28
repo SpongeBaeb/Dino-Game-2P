@@ -326,3 +326,18 @@ test('랭크에서 고르다 나간 사람만, 거듭할수록 오래 기다린�
     quitter.say('host'); // 기다리는 동안에도 친구 방은 됩니다
     assert.ok(quitter.last('hosting'));
 });
+
+test('한 경기의 고기는 두 사람 모두에게 같다', async t => {
+    const { connect } = await lobby(t);
+    const host = await connect('host'), guest = await connect('guest');
+    host.say('host');
+    guest.say('join', host.last('hosting').code);
+    host.say('skins', { meat: 'steak' });
+    guest.say('skins', { meat: 'fish' });
+    host.say('pick', 'mort');
+    guest.say('pick', 'doux');
+    const { skins } = host.last('start');
+    assert.deepStrictEqual(skins.p1, skins.p2);
+    assert.ok(['steak', 'fish'].includes(skins.p1.meat));
+    assert.deepStrictEqual(guest.last('start').skins, skins);
+});

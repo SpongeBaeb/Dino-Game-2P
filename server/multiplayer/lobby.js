@@ -274,6 +274,9 @@ function attachLobby(io, {
 
     function startMatch(room) {
         clearTimeout(room.timer);
+        // 두 사람이 고른 고기 중 하나로 겨룹니다. 고기가 넘어가도 모양이 바뀌지 않게 합니다
+        const { meat } = room.skins[randomInt(2) ? 'p1' : 'p2'] || {};
+        for (const player of ['p1', 'p2']) room.skins[player] = cleanSkins({ meat });
         room.startedAt = performance.now();
         room.ticks = 0;
         room.session = new GameSession({
@@ -348,6 +351,7 @@ function attachLobby(io, {
         const player = socket.data.player;
         if (room.session) { // 경기 중에 나가면 집니다
             room.session.forfeit(player);
+            endAgain(socket); // 승부가 난 뒤의 장면에서 나갔으면 한 판 더를 물어보던 중입니다
             return;
         }
         const { userId } = socket.data.user;
