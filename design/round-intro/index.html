@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>경기 시작 설명 시안</title>
+<meta name="claude:search" content="DinoJam 경기 시작 전 3초 카운트다운에 나오는 조작 설명 화면 시안. 나무 표지판, 시범 경기, 대결 화면 세 가지를 실제 경기 화면 위에서 움직이는 모습으로 비교합니다. 낮과 밤 라운드, 느리게 보기를 고를 수 있습니다.">
+<link rel="stylesheet" href="css/game-view.css">
+<style>
+@font-face { font-family: Galmuri; src: url('img/Galmuri11-Bold.woff2') format('woff2'); font-weight: 700; }
+:root { color-scheme: dark; }
+body { margin: 0; background: #14283f; color: #fff6dc; font: 16px/1.6 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; word-break: keep-all; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
+h1 { font: 700 26px/1.2 Galmuri, sans-serif; margin: 0 0 14px; }
+.stage { width: 100%; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+button { font: 700 16px/1.2 Galmuri, sans-serif; min-height: 46px; padding: 8px 16px; border: 0; border-radius: 6px; background: #294766; color: #fff6dc; cursor: pointer; }
+button[aria-pressed=true] { background: #ffd23f; color: #14283f; }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#about { margin: 18px 0 0; max-width: 44em; min-height: 8em; }
+#about h2 { font: 700 20px/1.3 Galmuri, sans-serif; margin: 0 0 6px; color: #ffd23f; }
+#about p { margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<main>
+<h1>경기 시작 설명 시안</h1>
+<div class="row" id="designs"></div>
+<div id="stage"></div>
+<div class="row" id="views"></div>
+<section id="about" aria-live="polite"></section>
+</main>
+<script src="js/game-rules.js"></script>
+<script src="js/fireball.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/game-view.js"></script>
+<script src="guides.js"></script>
+<script>
+{
+    const DESIGNS = {
+        demo: ['가. 시범 경기', '카운트다운 3초 동안 공룡들이 직접 시범을 보여요. 불덩이가 날아오면 슬라이드, 벽이 오면 점프. 그 순간 눌러야 할 키가 노랗게 눌려요.',
+            '참고: 와리오웨어처럼 짧은 명령 한마디와 조작 그림만 보여 주기, 브레이드처럼 키와 그 결과 동작을 나란히 보여 주기'],
+        sign: ['나. 나무 표지판', '땅에서 표지판이 솟아올라 키와 동작 그림을 보여 줘요. 2라운드에는 판이 뒤집히면서 바뀐 역할이 나와요.',
+            '참고: 별의 커비, 피자 타워처럼 배경 속 표지판으로 조작 알려 주기'],
+        versus: ['다. 대결 화면', '두 선수 색으로 화면이 갈라지고 큰 공룡이 마주 봐요. 2라운드에는 고기가 새 주인에게 날아가요. 가장 화려하지만 그동안 배경은 가려져요.',
+            '참고: 스매시브라더스처럼 선수 색과 큰 캐릭터를 맞세우는 경기 전 화면'],
+        now: ['지금 화면', '비교용으로 둔 지금의 설명이에요.', '']
+    };
+    const state = { design: 'demo', round: 1, slow: false, loop: true };
+    const view = GameView.mount(document.getElementById('stage'));
+    let match;
+
+    function restart() {
+        match = GameRules.createMatch();
+        view.resetEffects();
+        if (state.round === 1) return;
+        // 1라운드가 끝나고 밤이 되는 순간부터
+        match.phase = 'playing';
+        match.roundTick = 2400;
+        match.scores.p1 = 400;
+        match.phase = 'roundOver';
+        match.endReason = 'time';
+        match.phaseTick = GameRules.RULES.ROUND_OVER_TICKS - 30;
+    }
+
+    function info() {
+        return { chars: { p1: 'doux', p2: 'mort' }, names: { p1: 'P1', p2: 'P2' },
+            keys: { p1: { up: 'W', down: 'S' }, p2: { up: '↑', down: '↓' } }, guide: Guides[state.design] };
+    }
+
+    function step() {
+        GameRules.step(match);
+        if (match.phase === 'playing' && match.roundTick > 50) restart();
+    }
+
+    function button(host, label, pressed, onClick) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        b.id = 'b-' + label.replace(/[^가-힣0-9]/g, '');
+        b.setAttribute('aria-pressed', pressed);
+        b.onclick = () => { onClick(); render(b.id); };
+        host.append(b);
+    }
+
+    function render(focus) {
+        const designs = document.getElementById('designs'), views = document.getElementById('views');
+        designs.replaceChildren();
+        views.replaceChildren();
+        for (const [id, [label]] of Object.entries(DESIGNS)) button(designs, label, state.design === id, () => { state.design = id; restart(); });
+        button(views, '1라운드, 낮', state.round === 1, () => { state.round = 1; restart(); });
+        button(views, '2라운드, 밤', state.round === 2, () => { state.round = 2; restart(); });
+        button(views, '느리게 보기', state.slow, () => { state.slow = !state.slow; });
+        const [title, body, from] = DESIGNS[state.design];
+        const about = document.getElementById('about');
+        about.replaceChildren(...[['h2', title], ['p', body], ['p', from]].filter(v => v[1]).map(([tag, value]) => Object.assign(document.createElement(tag), { textContent: value })));
+        if (focus) document.getElementById(focus).focus();
+    }
+
+    restart();
+    render();
+    let half = false;
+    const loop = GameView.createLoop({ tick() { half = !half; if (!state.slow || half) step(); }, frame() { view.draw(match, info()); } });
+    // 시안 확인용: 원하는 순간을 멈춰서 그립니다
+    window.preview = (design, round, tick) => {
+        loop.stop();
+        Object.assign(state, { design, round });
+        restart();
+        render();
+        while (match.phase !== 'countdown' || match.phaseTick < tick) GameRules.step(match);
+        view.draw(match, info());
+    };
+    Promise.all([Scenery.loaded, document.fonts.load("700 20px Galmuri", '가'), document.fonts.load("20px 'Supply Center'")]).finally(() => { loop.start(); window.loaded = true; });
+}
+</script>
+</body>
+</html>
