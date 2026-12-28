@@ -9,7 +9,8 @@ from pathlib import Path
 here, game, out = Path(__file__).parent, Path(sys.argv[1]), Path(sys.argv[2])
 files = [(game, f) for f in [
     *(f'js/{n}.js' for n in ('game-rules', 'fireball', 'walls', 'meats', 'skins', 'scenery', 'game-view')),
-    'css/game-view.css', 'assets/guide/Galmuri11-Bold.woff2', 'assets/fonts/supply-center.regular.ttf',
+    'css/game-view.css', *(f'assets/guide/{n}' for n in ('Galmuri11-Bold.woff2', 'Galmuri14.woff2', 'keys.png', 'key-wide.png')),
+    'assets/fonts/supply-center.regular.ttf',
     *(f'assets/{n}.png' for n in ('mort', 'doux', 'tard', 'vita', 'explosion')),
     *(f'assets/scenery/{n}.webp' for n in ('day', 'dusk', 'eruption', 'night', 'lava'))]]
 files += [(here, f) for f in ('index.html', 'faces.js', 'levels.js', 'img/keys.png', 'img/meat.png', 'img/names.png',

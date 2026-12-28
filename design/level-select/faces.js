@@ -7,7 +7,7 @@
  *   const face = Faces.create(이름);          // 오른쪽을 보는 얼굴. canvas 크기는 Faces.W x Faces.H 도트
  *   face.render(기분, { t, open, eager, burst });
  *     기분: 'easy' | 'normal' | 'hard'
- *     bubble 콧방울 크기 배율
+ *     bubble 콧방울 크기 배율, body 목과 몸통을 그릴지, tilt 고개를 든 각도(음수면 위로)
  *     t 흐르는 시간(1/60초), open 입을 벌린 정도 0~1, eager 골라서 흥분한 정도 0~1, burst 콧방울이 터진 뒤 지난 시간
  */
 const Faces = (() => {
@@ -76,13 +76,14 @@ const Faces = (() => {
             g.putImageData(image, 0, 0);
         }
 
-        function render(mood, { t = 0, open = 0, eager = 0, burst = -1, bubble = 1 } = {}) {
+        function render(mood, { t = 0, open = 0, eager = 0, burst = -1, bubble = 1, body: hasBody = true, tilt = 0 } = {}) {
             const easy = mood === 'easy', hard = mood === 'hard';
             const breath = Math.sin(t / 24);
             g.setTransform(1, 0, 0, 1, 0, 0);
             g.clearRect(0, 0, W, H);
             g.lineJoin = g.lineCap = 'round';
             g.translate(OX, OY + (easy ? 3 + breath * 2 : 0));
+            if (tilt) { g.translate(22 - tilt * 24, 44); g.rotate(tilt); g.translate(-22, -44); }
 
             const turn = open * .62;
             const jawPoint = (x, y) => [34 + x * Math.cos(turn) - y * Math.sin(turn), 28 + x * Math.sin(turn) + y * Math.cos(turn)];
@@ -94,17 +95,19 @@ const Faces = (() => {
             const spikes = [[8, 0], [20, 1], [32, 2]].map(([y, d]) => poly([[3, y - 5], [-9 + d, y - 1], [3, y + 7]]));
 
             // 스티커처럼 두른 밝은 테두리
-            for (const p of [body, cave, jaw, upper, ...spikes]) stroke(p, CREAM, 11);
+            for (const p of [...(hasBody ? [body] : []), cave, jaw, upper, ...spikes]) stroke(p, CREAM, 11);
 
-            stroke(body, ink, 5);
-            fill(body, light);
-            inside(body, () => {
-                fill(poly([[-20, 30], [18, 30], [14, 110], [-20, 110]]), dark);
-                const from = hard ? 24 : 26;
-                fill(poly([[from, 52], [90, 52], [90, 110], [from - 4, 110]]), BELLY);
-                if (easy) fill(poly([[20, 100], [90, 94], [90, 120], [20, 120]]), BELLY_DARK);
-                if (hard) for (const y of [62, 71, 80]) line([[26, y], [38, y + 2]], BELLY_DARK, 3); // 갈비뼈
-            });
+            if (hasBody) {
+                stroke(body, ink, 5);
+                fill(body, light);
+                inside(body, () => {
+                    fill(poly([[-20, 30], [18, 30], [14, 110], [-20, 110]]), dark);
+                    const from = hard ? 24 : 26;
+                    fill(poly([[from, 52], [90, 52], [90, 110], [from - 4, 110]]), BELLY);
+                    if (easy) fill(poly([[20, 100], [90, 94], [90, 120], [20, 120]]), BELLY_DARK);
+                    if (hard) for (const y of [62, 71, 80]) line([[26, y], [38, y + 2]], BELLY_DARK, 3); // 갈비뼈
+                });
+            }
 
             if (open > .04) {
                 stroke(cave, ink, 5);
@@ -217,5 +220,5 @@ const Faces = (() => {
         return { canvas, render };
     }
 
-    return { create, W, H, OX, OY };
+    return { create, W, H, OX, OY, COLORS };
 })();

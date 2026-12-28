@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>난이도 고르기 시안</title>
-<meta name="claude:search" content="DinoJam 싱글 플레이의 난이도 고르기 화면 시안. 상대 공룡의 배고픔을 큰 도트 얼굴로 보여 줍니다. 배부른 얼굴, 배고픈 얼굴, 굶주린 얼굴 가운데 고르는 두 가지 안을 마우스와 키보드로 직접 움직여 비교합니다.">
+<meta name="claude:search" content="DinoJam 싱글 플레이의 난이도 고르기 화면 시안. 상대 공룡의 배고픔을 큰 도트 얼굴로 보여 줍니다. 배부른 얼굴, 배고픈 얼굴, 굶주린 얼굴 가운데 고르는 네 가지 안을 마우스와 키보드로 직접 움직여 비교합니다.">
 <link rel="stylesheet" href="css/game-view.css">
 <style>
 @font-face { font-family: Galmuri; src: url('img/Galmuri11-Bold.woff2') format('woff2'); font-weight: 700; }
@@ -46,8 +46,10 @@ h1 { font: 700 26px/1.2 Galmuri, sans-serif; margin: 0 0 14px; }
 <script>
 {
     const DESIGNS = {
-        faces: ['가. 세 얼굴', '배부른 얼굴, 배고픈 얼굴, 굶주린 얼굴이 화면을 셋으로 갈라 차지해요. 마우스를 올리거나 키로 옮기면 그 얼굴이 확 커지면서 졸고, 침 흘리고, 물어뜯어요.'],
-        maw: ['나. 커다란 입', '거대한 상대가 고기를 문 내 공룡 뒤를 덮쳐요. 배고플수록 입이 크게 벌어지고 화면 색도 바뀌어요.']
+        faces: ['가. 세 칸', '지금 안이에요. 비스듬한 세 칸에서 고른 얼굴이 옆으로 확 펼쳐져요.'],
+        cuts: ['나. 눈빛 컷', '만화 컷처럼 가로로 갈라져요. 안 고른 얼굴은 눈만 보이고, 고르면 컷이 위아래로 벌어지면서 얼굴이 드러나요.'],
+        hydra: ['다. 머리 셋', '한 몸에 머리가 셋 달린 공룡이에요. 고른 머리가 커지면서 앞으로 나오고, 결정하면 나머지 머리는 숨어요.'],
+        bait: ['라. 고기 낚시', '줄에 매단 고기를 움직여요. 고기가 간 얼굴이 고개를 들고, 고르면 고기를 덥석 물어요. 배부른 얼굴은 고기를 본 체도 안 해요.']
     };
     const CHARS = { mort: '모트', doux: '두', tard: '타드', vita: '비타' };
     const host = document.getElementById('stage');
@@ -62,7 +64,7 @@ h1 { font: 700 26px/1.2 Galmuri, sans-serif; margin: 0 0 14px; }
     function open() {
         if (picker) picker.destroy();
         result = null;
-        picker = LevelPickers[state.design](host, { char: state.char, me: state.char === 'mort' ? 'doux' : 'mort', onPick(level) { result = { level, t: 0 }; } });
+        picker = LevelPickers[state.design](host, { char: state.char, onPick(level) { result = { level, t: 0 }; } });
     }
 
     function row(id, options, current, pick) {
