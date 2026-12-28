@@ -66,8 +66,27 @@ const Versus = (() => {
     }
 
     const CAP_W = 15 * DOT * 1.12, CAP_H = 16 * DOT * 1.12;
+    const TOUCH_KEYS = { up: '화면 왼쪽', down: '화면 오른쪽' }; // 터치로 할 때 keys 대신 넣으면 휴대폰 그림이 나옵니다
+
+    /** 누를 쪽 절반이 노란 휴대폰 */
+    function phone(ctx, right, x, y, down) {
+        const w = CAP_W + 8, h = 32;
+        x -= 8;
+        y += 6;
+        ctx.fillStyle = INK;
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = CREAM;
+        ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+        ctx.fillStyle = down ? '#ff9d1f' : YELLOW;
+        ctx.fillRect(right ? x + w / 2 : x + 3, y + 3, w / 2 - 3, h - 6);
+        ctx.fillStyle = INK;
+        ctx.fillRect(x + w / 2 - 1.5, y, 3, h);
+        const dot = down ? 12 : 8;
+        ctx.fillRect(x + w * (right ? .74 : .26) - dot / 2, y + h / 2 - dot / 2, dot, dot);
+    }
 
     function cap(ctx, label, x, y, down) {
+        if (label === TOUCH_KEYS.up || label === TOUCH_KEYS.down) return phone(ctx, label === TOUCH_KEYS.down, x, y, down);
         const known = KEY_ORDER.indexOf(label);
         ctx.imageSmoothingEnabled = false;
         if (caps.complete && caps.naturalWidth) {
@@ -171,5 +190,5 @@ const Versus = (() => {
         count(ctx, tick);
     }
 
-    return { draw };
+    return { draw, TOUCH_KEYS };
 })();

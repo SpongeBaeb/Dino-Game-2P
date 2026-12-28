@@ -131,7 +131,7 @@ const Campfire = (() => {
     function draw(ctx, time, { winner, chars, meat, walk = null }) {
         const arriving = walk && time < ARRIVE;
         const t = calm.matches ? DONE : walk && !arriving ? time - ARRIVE : time;
-        const box = (color, x, y, w, h) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+        const box = (color, x, y, w, h) => Pixels.rect(ctx, color, x, y, w, h);
 
         /** face는 표정, asleep은 자는 중, bite는 { width, chew }: 입 밖에 남은 고기의 칸 수와 턱을 내렸는지 */
         function dino(id, x, face, { left = false, still = false, hop = 0, asleep = false, bite = null } = {}) {
@@ -139,7 +139,7 @@ const Campfire = (() => {
             const { ink, flesh, eye, nose } = LOOK[id];
             const frame = still || calm.matches ? 0 : Math.floor((t + (left ? 9 : 0)) / (asleep ? 18 : 11)) % 4;
             const sx = ORDER.indexOf(id) * 96 + frame * 24, sy = face * 24;
-            const dots = (color, a, b, w = 1, h = 1) => { ctx.fillStyle = color; ctx.fillRect(a, b, w, h); };
+            const dots = (color, a, b, w = 1, h = 1) => Pixels.rect(ctx, color, a, b, w, h);
             ctx.save();
             ctx.imageSmoothingEnabled = false;
             ctx.translate(x, FLOOR - hop);
