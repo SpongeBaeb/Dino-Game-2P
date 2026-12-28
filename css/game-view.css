@@ -198,26 +198,3 @@ body.game-page {
     .picker .face { transition: none; }
     .picker-card.active .face, .picker-card:active .face { transform: none; }
 }
-
-/* 온라인 로비 */
-.stage .lobby { display: flex; align-items: stretch; gap: 2cqw; }
-.stage .lobby .panel { justify-content: center; padding: 2.6cqw 3.4cqw; }
-.stage .lobby .me { width: 40cqw; }
-.stage .lobby .ranking { width: 32cqw; justify-content: flex-start; gap: 1.2cqw; }
-.stage .lobby ol { width: 100%; margin: 0; padding: 0; list-style: none; font-size: 1.7cqw; }
-
-.stage .lobby li {
-    display: grid;
-    grid-template-columns: 3cqw 1fr auto;
-    gap: .8cqw;
-    padding: .45cqw .8cqw;
-    border-radius: .6cqw;
-    text-align: left;
-    font-variant-numeric: tabular-nums;
-}
-
-.stage .lobby li.mine { background: #fff0b8; font-weight: 700; }
-.stage .lobby li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stage .lobby .rating { font-weight: 700; font-size: 2.2cqw; }
-/* 상태가 바뀌어도 버튼이 움직이지 않도록 자리를 미리 둡니다 */
-.stage .lobby .status { min-height: 5.8cqw; display: grid; place-items: center; }
