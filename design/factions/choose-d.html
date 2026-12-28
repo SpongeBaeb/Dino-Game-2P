@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<!-- 시안 D: 내 공룡이 가운데에 서 있고, 방향키나 클릭으로 걸어간 쪽이 내 진영이 됩니다. -->
+<head>
+<meta charset="UTF-8">
+<title>진영 고르기 시안 D</title>
+<link rel="stylesheet" href="common.css">
+<style>
+body { background: url('../leaderboard/img/meadow.jpg') 50% 100% / 1500px auto; }
+.dusk { position: absolute; inset: 0; background: linear-gradient(90deg, #ff7a1a88, #ff7a1a00 45%); }
+.ground { position: absolute; inset: auto 0 0; height: 70px; background: url('../../assets/ground_strip.png') 0 0 / 1280px 100%; image-rendering: pixelated; }
+h1 { position: absolute; top: 48px; width: 100%; text-align: center; font-size: 58px; letter-spacing: 2px; -webkit-text-stroke: 14px #14283f; paint-order: stroke fill; }
+.food { bottom: 64px; }
+.fire { left: 70px; }
+.raw { right: 70px; }
+.sign { position: absolute; top: 214px; width: 312px; height: 128px; padding: 24px 0 0; border-radius: 14px; text-align: center; border: 6px solid #14283f; }
+.sign h2 { font-size: 50px; }
+.sign p { margin-top: 12px; font-size: 21px; }
+.sign.f { left: 70px; background: #cf4a14; }
+.sign.r { right: 70px; background: #12798f; }
+.me { left: 568px; bottom: 52px; }
+.name { position: absolute; bottom: 184px; width: 100%; text-align: center; font-size: 24px; -webkit-text-stroke: 8px #14283f; paint-order: stroke fill; }
+.keys { position: absolute; bottom: 226px; left: 0; right: 0; display: flex; justify-content: center; gap: 16px; }
+.keys button { width: 72px; height: 66px; border-radius: 12px; background: #fff; box-shadow: 0 7px 0 #a9bccb; }
+.keys svg { width: 32px; height: 32px; vertical-align: middle; fill: #14283f; }
+</style>
+</head>
+<body>
+<div class="dusk"></div>
+<h1>어느 쪽 고기로 갈래?</h1>
+<div class="sign f"><h2>직화파</h2><p>불맛 모르면 고기 먹지 마</p></div>
+<div class="sign r"><h2>육회파</h2><p>신선한 걸 왜 태워?</p></div>
+<div class="ground"></div><div class="food fire"></div><div class="food raw"></div>
+<div class="keys"><button aria-label="왼쪽"><svg viewBox="0 0 8 8"><path d="M5 0h1v8H5V7H4V6H3V5H2V3h1V2h1V1h1z"/></svg></button><button aria-label="오른쪽"><svg viewBox="0 0 8 8"><path d="M3 0H2v8h1V7h1V6h1V5h1V3H5V2H4V1H3z"/></svg></button></div>
+<div class="name">Steve</div><div class="dino tard me"></div>
+</body>
+</html>

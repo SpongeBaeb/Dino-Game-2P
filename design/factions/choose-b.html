@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<!-- 시안 B: 대결 포스터. 두 공룡이 비스듬한 선을 사이에 두고 노려봅니다. -->
+<head>
+<meta charset="UTF-8">
+<title>진영 고르기 시안 B</title>
+<link rel="stylesheet" href="common.css">
+<style>
+body { background: #fff; }
+.side { position: absolute; inset: 0; }
+.fire-side { background: radial-gradient(circle at 330px 330px, #ffb03a, #ef6418 46%, #b52f0c); clip-path: polygon(0 0, 731px 0, 535px 100%, 0 100%); }
+.raw-side { background: radial-gradient(circle at 950px 330px, #8fe3e6, #1f9fb0 46%, #0b566b); clip-path: polygon(745px 0, 100% 0, 100% 100%, 549px 100%); }
+.big { width: 432px; height: 432px; bottom: 156px; }
+.fire-side .big { left: 100px; }
+.raw-side .big { right: 100px; transform: scaleX(-1); }
+.foot { position: absolute; left: 0; right: 0; bottom: 0; height: 172px; }
+.fire-side .foot { background: #3b1410; }
+.raw-side .foot { background: #08303d; }
+h2 { position: absolute; bottom: 72px; font-size: 76px; letter-spacing: 3px; }
+p { position: absolute; bottom: 30px; font-size: 24px; }
+.fire-side :is(h2, p) { left: 48px; }
+.raw-side :is(h2, p) { right: 48px; }
+.fire-side h2 { color: #ffb648; }
+.raw-side h2 { color: #ffc4cb; }
+.dish { width: 156px; height: 132px; bottom: 20px; }
+.fire-side .dish { left: 372px; }
+.raw-side .dish { right: 372px; }
+.key { position: absolute; top: 32px; height: 56px; padding: 0 26px; border-radius: 12px; font-size: 26px; background: #fff; }
+.fire-side .key { left: 48px; color: #a8300b; box-shadow: 0 5px 0 #8d260a; }
+.raw-side .key { right: 48px; color: #0b566b; box-shadow: 0 5px 0 #073f4f; }
+</style>
+</head>
+<body>
+<section class="side fire-side"><button class="key">구워 먹을래</button><div class="dino mort big"></div><div class="foot"><h2>직화파</h2><p>불맛 모르면 고기 먹지 마</p><div class="food fire dish"></div></div></section>
+<section class="side raw-side"><button class="key">그냥 먹을래</button><div class="dino doux big"></div><div class="foot"><h2>육회파</h2><p>신선한 걸 왜 태워?</p><div class="food raw dish"></div></div></section>
+</body>
+</html>
