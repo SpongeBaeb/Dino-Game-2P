@@ -95,6 +95,9 @@
     box-shadow: 0 calc(var(--u) * -8) 0 #fff6dc, 0 calc(var(--u) * 8) 0 #fff6dc, calc(var(--u) * -8) 0 0 #fff6dc, calc(var(--u) * 8) 0 0 #fff6dc;
 }
 
+/* 소리를 꺼 둔 동안에는 왼쪽에 한 줄만 있으므로 좁힙니다 */
+.settings-panel:has(.options > :only-child) { grid-template-columns: calc(var(--u) * 300) calc(var(--u) * 450); }
+
 .settings-window .settings-panel h2 {
     grid-column: 1 / -1;
     margin: 0;
