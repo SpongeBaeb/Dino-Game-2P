@@ -20,10 +20,11 @@
 - `black_long.png`: 메뉴의 AI 훈련 버튼
 - `ground.png`: 기존 땅. 새 경기 화면은 도트 땅을 코드로 그림
 
-## 쓰는 곳 없음
+## 삭제함 (2026-12-28)
 
-- `run_sheet.png`, `fall_sheet.png`, `bomb.png`, `black_short.png`
-- `ground_tile.png`: `single.html`이 미리 불러오기만 함. 지울 때 그 목록에서도 빼야 함
+화면에 그리는 곳이 없던 `run_sheet.png`, `fall_sheet.png`, `bomb.png`, `black_short.png`, `ground_tile.png`. 필요하면 git 기록에서 되살릴 수 있습니다.
+
+기존 `single.html`의 미리 불러오기 목록에 `ground_tile.png`가 한 줄 남아 있지만 화면에는 영향이 없고, 새 싱글 화면에는 없습니다.
 
 ## 출처
 
