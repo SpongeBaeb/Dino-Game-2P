@@ -6,6 +6,7 @@
  *
  * 1라운드 동안 서서히 노을이 지고, 라운드가 끝나 고기가 새 주인에게 넘어갈 때 화산이 터지고,
  * 2라운드는 밤입니다. 맞고 끝난 라운드는 맞는 장면(HIT_SHOW_TICKS)이 지나간 뒤에 터집니다.
+ * 고기를 놓치는 까닭이 폭발이므로, 2라운드도 고기의 주인이 바뀌며 끝나면 한 번 더 터집니다.
  *
  *   Scenery.draw(ctx, match)              하늘, 화산, 언덕. 게임 좌표(800x450)로 그립니다.
  *                                         화면을 확대할 때를 위해 양옆으로 조금 넘치게 그립니다
@@ -25,6 +26,12 @@ const Scenery = (() => {
     const CRATER = { x: 405, y: 108 };
     // 분화구 윤곽. 연기와 불기둥은 이 선 위로만 보여서 화산 뒤에서 솟는 것처럼 보입니다
     const RIM = [[330, 120], [336, 108], [344, 102], [364, 101], [386, 102], [400, 104], [414, 106], [428, 101], [448, 99], [470, 101], [476, 110]];
+    // 화산과 언덕의 윗선. 0부터 20px 간격이고, 메테오는 이 선 너머로 떨어집니다 (bake-scenery.py가 출력)
+    const SKYLINE = [267, 268, 268, 268, 269, 270, 271, 272, 258, 250, 244, 232, 220, 198, 183, 174, 134, 106, 102, 102, 104,
+        104, 102, 101, 116, 144, 168, 191, 212, 221, 240, 261, 279, 279, 280, 280, 280, 280, 281, 250, 248];
+    // 메테오: 폭발 뒤 나타나는 틱, 떨어지는 자리 x, 크기. 양옆에 번갈아 하나씩만 보이게 합니다
+    const METEORS = [[44, 118, 1], [72, 716, .8], [100, 52, .7], [122, 662, 1], [152, 142, .75], [178, 742, .9]];
+    const METEOR_TICKS = 58;
     const TINT = { day: [255, 255, 255], dusk: [255, 222, 190], eruption: [222, 150, 150], night: [146, 160, 214] };
 
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -49,13 +56,23 @@ const Scenery = (() => {
         return R.ROUND_OVER_TICKS + (match.phase === 'countdown' ? match.phaseTick : R.COUNTDOWN_TICKS + match.roundTick);
     }
 
+    /** 가장 가까운 폭발이 시작된 뒤 지난 틱. 2라운드 끝에 한 번 더 터지면 그때부터 다시 셉니다. */
+    function sinceBlast(match) {
+        if (match.round === 2 && match.phase === 'roundOver' && match.scores.p2 >= match.scores.p1) {
+            const again = match.phaseTick - (match.endReason === 'hit' ? R.HIT_SHOW_TICKS : 0);
+            if (again >= 0) return again;
+        }
+        return sinceEruption(match);
+    }
+
     /** 지금의 하늘. 겹쳐 그릴 [그림 이름, 진하기]를 아래부터 돌려줍니다. */
     function layers(match) {
         if (match.round === 2) {
             const night = ease((sinceEruption(match) - R.ROUND_OVER_TICKS) / 165);
-            return night < 1 ? [['eruption', 1], ['night', night]] : [['night', 1]];
+            if (night < 1) return [['eruption', 1], ['night', night]];
+            return match.phase === 'roundOver' ? [['night', 1], ['eruption', .5 * power(sinceBlast(match))]] : [['night', 1]];
         }
-        return [['day', 1], ['dusk', ease(roundProgress(match) * 1.05)], ['eruption', ease(sinceEruption(match) / 60)]];
+        return [['day', 1], ['dusk', ease(roundProgress(match) * 1.05)], ['eruption', ease(sinceEruption(match) / 45)]];
     }
 
     function roundProgress(match) { return match.roundTick / R.ROUND_TICKS; }
@@ -63,7 +80,8 @@ const Scenery = (() => {
     /** 폭발의 세기. 솟기 시작해 고기가 새 주인에게 닿을 때 가장 크고, 밤이 오면 잔불만 남습니다. */
     function power(since) {
         if (since < 0) return 0;
-        return (.6 * ease(since / 22) + .4 * ease((since - 45) / 35)) * (1 - ease((since - 120) / 80));
+        // 첫 폭발은 공룡이 놀라기 전에 뚜렷이 보여야 해서 빠르게 솟았다가, 잠깐 잦아든 뒤 크게 터집니다
+        return (.85 * ease(since / 11) - .25 * ease((since - 16) / 20) + .4 * ease((since - 45) / 35)) * (1 - ease((since - 120) / 80));
     }
 
     function picture(ctx, name, alpha) {
@@ -189,9 +207,58 @@ const Scenery = (() => {
         ctx.globalAlpha = 1;
     }
 
+    /**
+     * 폭발에 튕겨 나간 돌이 먼 산 너머로 떨어지는 모습. 경기 중의 불덩이와 헷갈리지 않게
+     * 작고 흐리게 그리고, 언덕 앞으로 나오지 않으며, 다음 라운드가 시작되기 전에 모두 사라집니다.
+     */
+    function meteors(ctx, since) {
+        if (since < METEORS[0][0] || since > METEORS[METEORS.length - 1][0] + METEOR_TICKS + 30) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0, -20);
+        SKYLINE.forEach((y, i) => ctx.lineTo(i * 20, y + 2));
+        ctx.lineTo(W, -20);
+        ctx.clip();
+        for (const [start, landX, size] of METEORS) {
+            const age = since - start;
+            if (age < 0 || age > METEOR_TICKS + 30) continue;
+            const side = landX < CRATER.x ? -1 : 1;
+            const landY = SKYLINE[Math.round(landX / 20)];
+            if (age > METEOR_TICKS) { // 산 너머가 잠깐 은은하게 밝아집니다
+                const t = (age - METEOR_TICKS) / 30, r = 26 * size;
+                const g = ctx.createRadialGradient(landX, landY, 0, landX, landY, r);
+                g.addColorStop(0, `rgba(255,170,120,${.4 * (1 - t) * (1 - t)})`);
+                g.addColorStop(1, 'rgba(255,170,120,0)');
+                ctx.fillStyle = g;
+                ctx.fillRect(landX - r, landY - r, r * 2, r * 2);
+                continue;
+            }
+            const t = age / METEOR_TICKS, left = 1 - t * (.7 + .3 * t); // 끝으로 갈수록 조금 빨라집니다
+            const x = landX - side * 74 * left, y = landY + 4 - (landY - 74) * left;
+            const slope = Math.hypot(74, landY - 74), ux = -side * 74 / slope, uy = -(landY - 74) / slope;
+            const long = 34 * size * Math.min(1, t * 3), half = 1.9 * size;
+            const fade = .75 * ease(t * 4);
+            const tail = ctx.createLinearGradient(x, y, x + ux * long, y + uy * long);
+            tail.addColorStop(0, `rgba(255,150,110,${.8 * fade})`);
+            tail.addColorStop(1, 'rgba(255,120,100,0)');
+            ctx.fillStyle = tail;
+            ctx.beginPath();
+            ctx.moveTo(x - uy * half, y + ux * half);
+            ctx.lineTo(x + ux * long, y + uy * long);
+            ctx.lineTo(x + uy * half, y - ux * half);
+            ctx.fill();
+            ctx.fillStyle = `rgba(255,205,165,${fade})`;
+            ctx.beginPath();
+            ctx.arc(x, y, half * 1.1, 0, 7);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
     function draw(ctx, match) {
         const since = sinceEruption(match);
-        const strength = power(since);
+        const blast = sinceBlast(match);
+        const strength = power(blast);
         const warm = match.round === 1 ? ease((roundProgress(match) - .55) / .45) : 1; // 폭발 전에 분화구가 달아오른 정도
         ctx.save();
         ctx.fillStyle = '#3f9df5';
@@ -201,12 +268,13 @@ const Scenery = (() => {
         lava(ctx, match, since);
         glow(ctx, Math.max(strength, since < 0 ? warm * .3 : .35));
         if (!calm.matches) {
+            meteors(ctx, blast);
             ctx.save();
             aboveRim(ctx);
-            smoke(ctx, match.tick, since, warm);
+            smoke(ctx, match.tick, blast, warm);
             jet(ctx, match.tick, strength);
             ctx.restore();
-            shards(ctx, match.tick, since);
+            shards(ctx, match.tick, blast);
         }
         ctx.restore();
     }
@@ -228,7 +296,7 @@ const Scenery = (() => {
     }
 
     function busy(match) {
-        const since = sinceEruption(match);
+        const since = sinceBlast(match);
         return since >= 0 && since < R.ROUND_OVER_TICKS + 110;
     }
 
