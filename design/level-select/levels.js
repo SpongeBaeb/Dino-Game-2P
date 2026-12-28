@@ -248,7 +248,7 @@ const LevelPickers = (() => {
                     frame = Math.floor(s.t / 3);
                     heads.forEach((h, i) => {
                         const on = i === s.index;
-                        h.render(LEVELS[i].id, { t: calm.matches ? 40 : s.t + i * 50, open: mouthOf(i, s, on), eager: clamp(eager[i].value), burst: on ? (s.picked >= 0 ? 20 : s.since) : -1 });
+                        h.render(LEVELS[i].id, { t: calm.matches ? 40 : s.t + i * 50, open: mouthOf(i, s, on), eager: clamp(eager[i].value), burst: on ? (s.picked >= 0 ? 20 : s.since) : -1, bubble: .8 });
                     });
                 }
                 LEVELS.forEach((l, i) => {
@@ -267,7 +267,7 @@ const LevelPickers = (() => {
                     const shake = i === 2 && on && !calm.matches ? [-1, 1][Math.floor(s.t / 3) % 2] * 1.5 : 0;
                     const lunge = s.picked >= 0 && on ? 1 + .25 * smooth(s.picked / 20) : 1;
                     const dot = DOT * lunge;
-                    drawFace(ctx, heads[i], mid + (flip ? 1 : -1) * focus * dot + shake, 48 - 18 * (dot - DOT), dot, flip);
+                    drawFace(ctx, heads[i], mid + (flip ? 1 : -1) * focus * dot + shake, 100 - 9.5 * dot, dot, flip);
                     if (!on) { ctx.fillStyle = 'rgba(12,20,44,.42)'; ctx.fillRect(-60, -10, W + 120, H); }
                     ctx.restore();
                 });
@@ -357,7 +357,7 @@ const LevelPickers = (() => {
                     }
                     // 안 고른 컷은 눈만, 고르면 얼굴 전체
                     const dot = 3.8 - .5 * e + (s.picked >= 0 && on ? smooth(s.picked / 20) : 0);
-                    drawFace(ctx, heads[i], 560 + (44 + 18 * e) * dot + jitter(s, i, 1.5), mid - (37 + 11 * e) * dot, dot, true);
+                    drawFace(ctx, heads[i], 560 + (44 + 18 * e) * dot + jitter(s, i, 1.5), mid - (37 + (i ? 0 : 6 * (1 - e)) + 10 * e) * dot, dot, true);
                     if (!on) { ctx.fillStyle = 'rgba(12,20,44,.42)'; ctx.fillRect(0, 0, W, H); }
                     ctx.restore();
                 });

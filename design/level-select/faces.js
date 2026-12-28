@@ -87,12 +87,16 @@ const Faces = (() => {
 
             const turn = open * .62;
             const jawPoint = (x, y) => [34 + x * Math.cos(turn) - y * Math.sin(turn), 28 + x * Math.sin(turn) + y * Math.cos(turn)];
-            const upper = poly([[4, 46], [1, 38], [1, 11], [7, 3], [17, 0], [76, 0], [83, 5], [84, 21], [79, 27], [44, 27], [39, 32], [38, 46]]);
-            const jaw = poly([[-4, -2], [40, 0], [45, 4], [42, 11], [2, 15], [-8, 12]].map(p => jawPoint(...p)));
+            const upper = new Path2D('M4 46 L1 38 V13 Q1 -5 19 -5 H42 Q53 -5 57 5 H69 Q80 6 80 16 Q80 27 70 27 H46 Q38 27 38 35 V46 Z');
+            const jaw = new Path2D();
+            {
+                const at = (x, y) => jawPoint(x, y).join(' ');
+                jaw.addPath(new Path2D(`M${at(-4, -2)} L${at(34, 0)} Q${at(43, 1)} ${at(41, 7)} Q${at(39, 13)} ${at(30, 13)} L${at(2, 15)} L${at(-8, 12)} Z`));
+            }
             const front = easy ? [[44, 56], [66, 72], [74, 90], [72, 110]] : hard ? [[36, 60], [35, 78], [40, 110]] : [[40, 60], [48, 80], [50, 110]];
             const body = poly([[8, 38], [36, 38], ...front, [-4, 110], [4, 80]]);
-            const cave = poly([[36, 25], [80, 25], jawPoint(43, 3), jawPoint(0, 3)]);
-            const spikes = [[8, 0], [20, 1], [32, 2]].map(([y, d]) => poly([[3, y - 5], [-9 + d, y - 1], [3, y + 7]]));
+            const cave = poly([[36, 25], [74, 25], jawPoint(38, 3), jawPoint(0, 3)]);
+            const spikes = [[8, 0], [20, 1], [32, 2]].map(([y, d]) => new Path2D(`M4 ${y - 6} Q${-10 + d} ${y - 6} ${-8 + d} ${y + 1} Q${-7 + d} ${y + 6} 4 ${y + 6} Z`));
 
             // 스티커처럼 두른 밝은 테두리
             for (const p of [...(hasBody ? [body] : []), cave, jaw, upper, ...spikes]) stroke(p, CREAM, 11);
@@ -105,7 +109,6 @@ const Faces = (() => {
                     const from = hard ? 24 : 26;
                     fill(poly([[from, 52], [90, 52], [90, 110], [from - 4, 110]]), BELLY);
                     if (easy) fill(poly([[20, 100], [90, 94], [90, 120], [20, 120]]), BELLY_DARK);
-                    if (hard) for (const y of [62, 71, 80]) line([[26, y], [38, y + 2]], BELLY_DARK, 3); // 갈비뼈
                 });
             }
 
@@ -124,39 +127,28 @@ const Faces = (() => {
             stroke(jaw, ink, 5);
             fill(jaw, light);
             inside(jaw, () => line([jawPoint(-8, 13), jawPoint(2, 14), jawPoint(42, 10)], dark, 5));
-            if (open > .15) for (let x = 14; x <= 38; x += 8) {
-                const h = hard ? 8 : 5;
-                fill(poly([jawPoint(x - 3, 1), jawPoint(x, -h), jawPoint(x + 3, 1)]), WHITE);
-            }
-
             for (const s of spikes) { stroke(s, ink, 5); fill(s, crest); }
             stroke(upper, ink, 5);
             fill(upper, light);
             inside(upper, () => {
-                fill(poly([[-5, -5], [34, -5], [38, 12], [34, 50], [-5, 50]]), dark);
-                fill(poly([[46, 5], [66, 5], [66, 10], [46, 10]]), dark);
-                line([[46, 27], [80, 27]], dark, 4);
+                fill(poly([[-5, -8], [8, -8], [12, 20], [12, 50], [-5, 50]]), dark);
+                line([[46, 28], [72, 28]], dark, 4);
             });
-            fill(poly([[72, 9], [77, 9], [77, 14], [72, 14]]), ink);
-            if (open > .15) for (let x = 48; x <= 78; x += 10) {
-                const h = hard ? 11 : 7;
-                fill(poly([[x - 4, 27], [x, 27 + h], [x + 4, 27]]), WHITE);
-            }
+            fill(poly([[69, 11], [73, 11], [73, 15], [69, 15]]), ink);
+            // 이빨은 뭉툭하게 몇 개만. 배고픈 얼굴은 덧니 하나, 굶주린 얼굴은 두 개
+            if (!easy) for (const x of hard ? [52, 67] : [66]) fill(new Path2D(`M${x - 4} 27 V31 Q${x} 38 ${x + 4} 31 V27 Z`), WHITE);
 
-            // 눈
-            const ex = 20, ey = 17;
+            // 눈. 눈동자를 크게 그려야 순해 보입니다
+            const ex = 26, ey = 17;
+            fill(oval(easy ? 32 : 30, 36, 6, 3.5), BLUSH);
             if (easy) {
-                fill(oval(31, 29, 6, 3.5), BLUSH);
-                const lid = burst >= 0 && burst < 50;
-                if (lid) {                        // 방울이 터져서 한쪽 눈만 게슴츠레 뜹니다
-                    const eye = oval(ex, ey, 10, 8);
+                if (burst >= 0 && burst < 50) {   // 방울이 터져서 게슴츠레 뜹니다
+                    const eye = oval(ex, ey, 12, 11);
                     stroke(eye, ink, 4);
                     fill(eye, WHITE);
-                    inside(eye, () => { fill(oval(ex + 4, ey + 4, 3, 5), ink); fill(poly([[5, 0], [36, 0], [36, ey + 1], [5, ey + 1]]), dark); });
-                    line([[ex - 10, ey + 1], [ex + 10, ey + 1]], ink, 3);
-                } else {
-                    { const lid = new Path2D(`M${ex - 10} ${ey} Q${ex} ${ey + 11} ${ex + 10} ${ey}`); stroke(lid, ink, 4); }
-                }
+                    inside(eye, () => { fill(oval(ex + 3, ey + 5, 7, 8), ink); fill(oval(ex + 6, ey + 5, 2, 2), WHITE); fill(poly([[5, -5], [45, -5], [45, ey + 1], [5, ey + 1]]), light); });
+                    line([[ex - 12, ey + 1], [ex + 12, ey + 1]], ink, 3);
+                } else stroke(new Path2D(`M${ex - 11} ${ey + 1} Q${ex} ${ey + 13} ${ex + 11} ${ey + 1}`), ink, 4);
                 if (burst < 0 || burst > 60) {
                     const r = (5 + (breath + 1) * 5.5) * bubble, bx = 85 + r, by = 13;
                     stroke(oval(bx, by, r, r), WATER_EDGE, 3);
@@ -169,42 +161,34 @@ const Faces = (() => {
                     }
                 }
             } else {
-                const r = hard ? 12 : 10;
-                const eye = oval(ex, ey, r, r);
-                if (hard) line([[ex - 9, ey + 17], [ex, ey + 20], [ex + 9, ey + 17]], ink, 2); // 다크서클
-                const blink = !hard && t % 190 < 8;
-                if (blink) line([[ex - 9, ey + 1], [ex + 9, ey + 1]], ink, 4);
+                const eye = oval(ex, ey, 12, 13);
+                const look = 1 + eager * 2;
+                if (t % 190 < 8) stroke(new Path2D(`M${ex - 11} ${ey + 2} Q${ex} ${ey + 8} ${ex + 11} ${ey + 2}`), ink, 4);
                 else {
                     stroke(eye, ink, 4);
                     fill(eye, WHITE);
                     inside(eye, () => {
-                        if (!hard) {
-                            const look = 3 + eager * 2;
-                            fill(oval(ex + look, ey, 4, 7), ink);
-                            fill(oval(ex + look + 1, ey - 3, 1.6, 1.6), WHITE);
-                            return;
-                        }
-                        for (const [a, b, c] of [[[-12, -5], [-6, -4], [-4, -6]], [[-12, 6], [-7, 4], [-5, 6]], [[0, 12], [1, 7], [-1, 6]], [[12, 6], [7, 5], [6, 7]]]) {
-                            line([a, b, c].map(([x, y]) => [ex + x, ey + y]), RED, 1.6);
-                        }
-                        const jump = Math.floor(t / 5) % 4;
-                        fill(oval(ex + 3 + [0, 1.4, 0, -1.4][jump], ey + 1 + [1, 0, -1, 0][jump], 2.8, 2.8), ink);
+                        // 굶주리면 먹을 생각에 눈이 커지고 초롱초롱 떨립니다
+                        const jump = hard ? [0, 1, 0, -1][Math.floor(t / 5) % 4] : 0, big = hard ? 1.5 : 0;
+                        fill(oval(ex + look, ey + 1, 8 + big, 10 + big), ink);
+                        fill(oval(ex + look + 3 + jump, ey - 4, 3.6, 3.6), WHITE);
+                        fill(oval(ex + look - 3 + jump, ey + 5, 2, 2), WHITE);
+                        if (hard) fill(oval(ex + look + 4 + jump, ey + 5, 1.6, 1.6), WHITE);
                     });
                 }
-                if (hard) line([[ex - 11, ey - 15], [ex + 15, ey - 6]], ink, 5);              // 치켜뜬 눈썹
-                else line([[ex - 9, ey - 13], [ex + 9, ey - 15 + eager * -1]], ink, 3);
+                if (hard) line([[ex - 6, ey - 16], [ex + 12, ey - 11]], ink, 4);   // 잔뜩 힘준 짧은 눈썹
             }
 
             // 침
             if (!easy && open > .08) {
-                const [jx, jy] = jawPoint(40, 6);
+                const [jx, jy] = jawPoint(35, 6);
                 const drop = (x, y, long, w) => {
                     line([[x, y], [x, y + long]], WATER_EDGE, w + 2);
                     line([[x, y], [x, y + long]], WATER, w);
                 };
                 const beat = t % 80 / 80;
                 drop(jx, jy, 5 + beat * (hard ? 18 : 12) * (.5 + eager / 2), 3);
-                if (hard) drop(66, 30, 8 + Math.sin(t / 13) * 4, 2);
+                if (hard) drop(59, 30, 8 + Math.sin(t / 13) * 4, 2);
             }
             // 콧김
             if (hard) {
