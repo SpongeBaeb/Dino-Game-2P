@@ -36,22 +36,6 @@ const GameView = (() => {
     for (const name of [...CHARACTERS, 'explosion']) images[name] = loadImage(name);
     const ready = img => img.complete && img.naturalWidth > 0;
 
-    /** 그림의 모양 그대로 달빛 색으로 채운 것. 밤에 공룡 둘레를 밝히는 데 씁니다. */
-    const outlines = new Map();
-    function outline(img) {
-        if (outlines.has(img)) return outlines.get(img);
-        const canvas = el('canvas');
-        canvas.width = img.naturalWidth;
-        canvas.height = img.naturalHeight;
-        const c = canvas.getContext('2d');
-        c.drawImage(img, 0, 0);
-        c.globalCompositeOperation = 'source-in';
-        c.fillStyle = '#e4ecff';
-        c.fillRect(0, 0, canvas.width, canvas.height);
-        outlines.set(img, canvas);
-        return canvas;
-    }
-
     /** 잠깐 재생하는 움직임. 움직임 줄이기 설정에서는 재생하지 않습니다. */
     function bounce(node, frames, duration) {
         if (calm.matches) return;
@@ -171,7 +155,7 @@ const GameView = (() => {
             ctx.fill();
         }
 
-        function sprite(img, frame, size, cx, bottom, flip, angle, squash = 1, rim = 0) {
+        function sprite(img, frame, size, cx, bottom, flip, angle, squash = 1) {
             if (!ready(img)) return;
             const cell = img.naturalHeight;
             ctx.save();
@@ -180,13 +164,6 @@ const GameView = (() => {
             if (squash !== 1) ctx.scale(1, squash);
             if (flip) ctx.scale(-1, 1);
             if (angle) ctx.rotate(angle);
-            if (rim > 0) {
-                ctx.globalAlpha = rim;
-                for (const [dx, dy] of [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]]) {
-                    ctx.drawImage(outline(img), frame * cell, 0, cell, cell, dx - size / 2, dy - size / 2, size, size);
-                }
-                ctx.globalAlpha = 1;
-            }
             ctx.drawImage(img, frame * cell, 0, cell, cell, -size / 2, -size / 2, size, size);
             ctx.restore();
         }
@@ -204,9 +181,21 @@ const GameView = (() => {
             Scenery.tintGround(ctx, match, H - R.GROUND_Y, R.GROUND_Y);
         }
 
-        function drawDinos(match, info) {
+        /**
+         * 공룡 뒤로 번지는 화산빛. 언덕이 어두워진 만큼 공룡이 도드라지게 합니다.
+         * 장애물보다 먼저 그리므로 불덩이나 벽을 가리지 않습니다.
+         */
+        function halo(cx, bottom, strength) {
+            const y = H - bottom - 30, radius = 60;
+            const light = ctx.createRadialGradient(cx, y, 8, cx, y, radius);
+            for (const [at, alpha] of [[0, .52], [.4, .43], [.7, .17], [1, 0]]) light.addColorStop(at, `rgba(255,190,112,${alpha * strength})`);
+            ctx.fillStyle = light;
+            ctx.fillRect(cx - radius, y - radius, radius * 2, radius * 2);
+        }
+
+        /** light를 주면 공룡 대신 그 자리의 후광만 그립니다 */
+        function drawDinos(match, info, light = 0) {
             const mirrored = match.round === 2;
-            const rim = Scenery.darkness(match) * .75;
             const running = match.phase === 'playing';
             const runFrame = 4 + Math.floor(distance(match) / 30) % 6;
             const idleFrame = Math.floor(match.tick / 10) % 4;
@@ -240,7 +229,8 @@ const GameView = (() => {
                 frame = 18 + Math.floor(distance(match) / 30) % 6;
                 flat = true; // 그림이 판정보다 커서, 납작하게 그려야 머리 위로 지나가는 불덩이와 겹치지 않습니다
             }
-            sprite(images[info.chars[GameRules.runnerId(match)]], frame, 64, runnerX, runnerY - (flat ? 8 : 10), mirrored, angle, flat ? .78 : 1, rim);
+            if (light) halo(runnerX, runnerY - 10, light);
+            else sprite(images[info.chars[GameRules.runnerId(match)]], frame, 64, runnerX, runnerY - (flat ? 8 : 10), mirrored, angle, flat ? .78 : 1);
 
             // 공격자는 앞서 달리다가, 공격할 때만 주자를 돌아봅니다
             const a = match.attacker;
@@ -249,8 +239,9 @@ const GameView = (() => {
             const attackerY = !over ? a.y : match.phase === 'finished' ? R.GROUND_Y : settle(a.y, blow ? slowTicks(match) : match.phaseTick);
             const attackerFrame = running ? runFrame : idleFrame;
             const attackerFlip = facingRunner !== mirrored;
+            if (light) return halo(center(a), attackerY - 10, light);
             sprite(images[info.chars[GameRules.attackerId(match)]], attackerFrame, 64,
-                center(a) + shake, attackerY - 10, attackerFlip, 0, 1, rim);
+                center(a) + shake, attackerY - 10, attackerFlip, 0);
 
             drawMeat(match,
                 { img: images[info.chars[GameRules.attackerId(match)]], x: center(a) + shake, y: attackerY, frame: attackerFrame, flip: attackerFlip, meat: skinsOf(info, GameRules.attackerId(match)).meat },
@@ -523,6 +514,8 @@ const owner = meatOwner(match);
             ctx.scale(view.scale, view.scale);
             ctx.translate(-view.x, -view.y);
             drawScenery(match);
+            const lavaLight = Scenery.lavaLight(match);
+            if (lavaLight > 0) drawDinos(match, info, lavaLight);
             // 라운드가 끝나면 장애물은 고기가 날아가기 전에 사라집니다
             const fade = match.phase === 'roundOver' ? 1 - match.phaseTick / FADE_TICKS : match.phase === 'finished' ? 0 : 1;
             if (fade > 0) {
