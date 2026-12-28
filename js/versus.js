@@ -7,6 +7,8 @@
  *     stage  { dino(id, x, floor, scale, frame, bite), meat(id, x, y, scale, angle), mouth(id, frame) }
  *            공룡과 고기를 그리는 도구. mouth는 발밑에서 잰 입의 자리
  *
+ *   Versus.keyRow(ctx, labels, x, y, down)   같은 키캡을 튜토리얼에서도 씁니다. 너비는 Versus.rowWidth(labels)
+ *
  * 왼쪽은 항상 P1, 오른쪽은 항상 P2입니다. match만 보고 그리므로 온라인에서 장면이 건너뛰어도 이어집니다.
  * 키캡은 js/keycap.js가 그립니다.
  */
@@ -85,21 +87,25 @@ const Versus = (() => {
     }
 
 
+    const rowWidth = row => row.reduce((sum, label) => sum + labelWidth(label) + CAP_GAP, 0);
+
+    /** 같은 동작을 하는 키캡(터치로 할 때는 휴대폰 그림)들을 한 줄로 그립니다. 너비는 rowWidth */
+    function keyRow(ctx, labels, x, y, down) {
+        for (const label of labels) {
+            if (isPhone(label)) phone(ctx, label === TOUCH_KEYS.down[0], x, y, down);
+            else Keycap.draw(ctx, label, x, y, CAP, down, (value, tx, ty, maxWidth) => text(ctx, value, tx, ty, 18, INK, { maxWidth }));
+            x += labelWidth(label) + CAP_GAP;
+        }
+    }
+
     function actions(ctx, list, keys, cx, tick) {
         const labels = list.map(action => keys[action.key]);
-        const rowWidth = row => row.reduce((sum, label) => sum + labelWidth(label) + CAP_GAP, 0);
         const capsWidth = Math.max(...labels.map(rowWidth));
         const left = cx - (capsWidth + 104) / 2;
-        const write = (label, x, y, maxWidth) => text(ctx, label, x, y, 18, INK, { maxWidth });
         list.forEach((action, i) => {
             const y = 140 + i * 54;
             const down = !calm.matches && action.pressed.some(([from, to]) => tick >= from && tick < to);
-            let x = left + capsWidth - rowWidth(labels[i]); // 설명과 떨어지지 않게 오른쪽을 맞춥니다
-            for (const label of labels[i]) {
-                if (isPhone(label)) phone(ctx, label === TOUCH_KEYS.down[0], x, y, down);
-                else Keycap.draw(ctx, label, x, y, CAP, down, write);
-                x += labelWidth(label) + CAP_GAP;
-            }
+            keyRow(ctx, labels[i], left + capsWidth - rowWidth(labels[i]), y, down); // 설명과 떨어지지 않게 오른쪽을 맞춥니다
             text(ctx, action.word, left + capsWidth + 8, y + 14, 22, '#fff', { align: 'left' });
             text(ctx, action.more, left + capsWidth + 8, y + 37, 15, CREAM, { align: 'left' });
             if (action.extra) text(ctx, action.extra, left + capsWidth + 8, y + 56, 15, YELLOW, { align: 'left' });
@@ -213,5 +219,5 @@ const Versus = (() => {
         count(ctx, tick);
     }
 
-    return { draw, TOUCH_KEYS };
+    return { draw, TOUCH_KEYS, keyRow, rowWidth };
 })();

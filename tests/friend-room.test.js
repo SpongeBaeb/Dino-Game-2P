@@ -270,7 +270,7 @@ test('손님이 끊겼다가 다시 들어오면 기다리던 친구에게 바�
 test('손님은 친구 방에서만 놀 수 있다', async t => {
     const { connect, saved } = await lobby(t);
     const guest = await connect('guest', { guest: ' a ', key: KEY }), other = await connect('a');
-    assert.deepStrictEqual(guest.last('me'), { username: '손님 a', mmr: null, guest: true });
+    assert.deepStrictEqual(guest.last('me'), { username: '손님 a', mmr: null, guest: true, needsTutorial: false });
     other.say('find');
     guest.say('find');
     assert.strictEqual(guest.last('waiting'), undefined);
@@ -325,4 +325,21 @@ test('랭크에서 고르다 나간 사람만, 거듭할수록 오래 기다린�
     assert.strictEqual(other.last('mustWait'), undefined);
     quitter.say('host'); // 기다리는 동안에도 친구 방은 됩니다
     assert.ok(quitter.last('hosting'));
+});
+
+test('튜토리얼을 마치지 않은 사람은 랭크 상대를 찾을 수 없고 친구 방은 쓸 수 있다', async t => {
+    const { connect } = await lobby(t, {
+        authenticate: async ({ token }) => ({ userId: token, username: token, mmr: 1000, needsTutorial: token === 'newbie' })
+    });
+    const newbie = await connect('newbie'), other = await connect('other');
+    assert.strictEqual(newbie.last('me').needsTutorial, true);
+    assert.strictEqual(other.last('me').needsTutorial, false);
+    other.say('find');
+    newbie.say('find');
+    assert.strictEqual(newbie.last('waiting'), undefined);
+    assert.strictEqual(other.last('found'), undefined);
+    other.say('cancel');
+    newbie.say('host');
+    other.say('join', newbie.last('hosting').code);
+    assert.strictEqual(newbie.last('found').friendly, true);
 });

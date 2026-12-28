@@ -36,6 +36,7 @@
     <script src="js/tiers.js"></script>
     <script src="js/net-match.js"></script>
     <script src="js/online-lobby.js"></script>
+    <script src="js/tutorial-record.js"></script>
 </head>
 
 <body class="game-page">
@@ -48,7 +49,7 @@
         // 끊겼다가 다시 들어온 손님을 서버가 알아보게 합니다. 창마다 다릅니다
         const guestKey = [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');
         let socket = null;
-        let me = null;       // { username, mmr, guest }. 손님은 mmr이 null입니다
+        let me = null;       // { username, mmr, guest, needsTutorial }. 손님은 mmr이 null입니다
         let room = null;     // { you, names, rated, friendly, picks, picker, net, loop, unbind, timer }
         let again = null;    // 친구와의 결과 창이 열려 있을 때만 있는 { asked(), gone() }
 
@@ -61,6 +62,7 @@
                 localStorage.setItem('guestName', name);
                 connect({ guest: name, key: guestKey });
             },
+            onPractice: () => { location.href = 'tutorial.html'; },
             onCancel: () => socket.emit('cancel'),
             onMenu: toMenu.onClick,
             onLeave: exitRoom
@@ -70,7 +72,7 @@
 
         function showLobby(status) {
             again = null;
-            lobby.home({ name: me.username, rating: me.guest ? '' : `${tierOf(me.mmr)} ${me.mmr}`, guest: me.guest, status });
+            lobby.home({ name: me.username, rating: me.guest ? '' : `${tierOf(me.mmr)} ${me.mmr}`, guest: me.guest, locked: me.needsTutorial, status });
         }
 
         /** 로그인하지 않은 사람에게 손님 닉네임을 묻습니다. */
@@ -289,7 +291,7 @@
 
         const token = localStorage.getItem('authToken');
         if (typeof io === 'undefined') view.showOffline({ title: '서버에 연결할 수 없습니다', lines: ['게임 서버가 켜져 있는지 확인해 주세요.'], buttons: [toMenu] });
-        else if (token) connect({ token });
+        else if (token) TutorialRecord.claim().then(() => connect({ token }));
         else askName();
     </script>
 </body>

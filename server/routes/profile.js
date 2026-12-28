@@ -38,4 +38,15 @@ router.put('/look', authMiddleware, async (req, res) => {
     }
 });
 
+// 랭크 튜토리얼을 마쳤습니다
+router.post('/tutorial', authMiddleware, async (req, res) => {
+    try {
+        if (!await User.finishTutorial(req.userId)) return res.status(404).json({ error: 'User not found' });
+        res.json({ done: true });
+    } catch (error) {
+        console.error('Profile error:', error);
+        res.status(500).json({ error: 'Server error saving tutorial' });
+    }
+});
+
 module.exports = router;
