@@ -21,10 +21,10 @@ const SLOTS = {
 };
 
 /**
- * 스킨 슬롯과 기본값. 스킨 목록은 그림을 그리는 js/walls.js와 js/meats.js가 갖고 있으므로,
+ * 스킨 슬롯과 기본값. 스킨 목록은 그림을 그리는 js/meats.js가 갖고 있으므로,
  * 여기서는 id 모양만 검사합니다. 목록에 없는 id는 그리는 쪽에서 기본값으로 바꿉니다.
  */
-const SKINS = { wall: 'totem', meat: 'classic' };
+const SKINS = { meat: 'classic' };
 const isSkinId = id => typeof id === 'string' && /^[a-z0-9-]{1,20}$/.test(id);
 
 const unlocked = (option, stats) => !option.ok || option.ok(stats);

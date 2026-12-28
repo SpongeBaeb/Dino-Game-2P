@@ -106,7 +106,7 @@
             view.drawBackdrop(); // 앞 경기의 결과 장면이 뒤에 남지 않게 합니다
             const { you, names } = room;
             const other = you === 'p1' ? 'p2' : 'p1';
-            const keys = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], ok: ['Space', 'Enter', 'NumpadEnter'], wall: ['KeyW', 'ArrowUp'], meat: ['KeyS', 'ArrowDown'] };
+            const keys = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], ok: ['Space', 'Enter', 'NumpadEnter'], meat: ['KeyS', 'ArrowDown'] };
             let left = pickSeconds;
             const title = () => `캐릭터를 골라 주세요 (${left})`;
             const players = [

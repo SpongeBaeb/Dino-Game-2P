@@ -479,11 +479,11 @@ const GameView = (() => {
             const toward = match.round === 1 ? -1 : 1; // 장애물이 날아가던 방향
             const x = GameRules.screenX(match, o.x, o.w);
             if (o.type === 'bullet') {
-                Fireball.burst(ctx, s * 1.2, GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2 - toward * 16, H - o.y - o.h / 2);
+                Fireball.burst(ctx, info.chars[GameRules.attackerId(match)], s * 1.2, GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2 - toward * 16, H - o.y - o.h / 2);
                 return;
             }
             const alpha = Math.max(0, Math.min(1, (R.HIT_SHOW_TICKS - match.phaseTick) / 14));
-            Walls.shatter(ctx, skinsOf(info, GameRules.attackerId(match)).wall,
+            Walls.shatter(ctx, info.chars[GameRules.attackerId(match)],
                 { x, base: H - o.y, w: o.w, h: o.h, flip: match.round === 2 }, s, toward, alpha);
         }
 
@@ -671,17 +671,17 @@ const GameView = (() => {
                 const x = GameRules.screenX(match, o.x - GameRules.obstacleSpeed(match, o) * drift, o.w);
                 if (o.type === 'bullet') {
                     const flip = match.round === 2;
-                    Fireball.draw(ctx, match.tick, flip ? x + o.w : x, H - o.y, flip);
+                    Fireball.draw(ctx, info.chars[GameRules.attackerId(match)], match.tick, flip ? x + o.w : x, H - o.y, flip);
                     continue;
                 }
                 // 솟은 뒤 지난 시간을 움직인 거리로 셈해, 온라인에서 장면이 건너뛰어도 이어집니다
                 const age = calm.matches ? 99 : (R.ATTACKER_X - o.w - o.x) / GameRules.obstacleSpeed(match, o);
-                Walls.draw(ctx, skinsOf(info, GameRules.attackerId(match)).wall, { x, base: H - o.y, w: o.w, h: o.h, age, flip: match.round === 2 });
+                Walls.draw(ctx, info.chars[GameRules.attackerId(match)], { x, base: H - o.y, w: o.w, h: o.h, age, flip: match.round === 2 });
             }
         }
 
         /** 상태가 바뀐 순간을 보고 효과를 붙입니다. 온라인에서 장면이 건너뛰어도 안전합니다. */
-        function updateEffects(match) {
+        function updateEffects(match, info) {
             const now = { round: match.round, phase: match.phase, jumps: match.runner.jumps };
             if (previous && previous.round === now.round) {
                 const x = GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2;
@@ -696,7 +696,7 @@ const GameView = (() => {
             if (match.phase === 'playing' && a.recoil > 0) {
                 const flip = match.round === 2;
                 const mouth = GameRules.screenX(match, a.x, R.BODY) + (flip ? R.BODY + 18 : -18);
-                Fireball.launch(ctx, R.RECOIL_TICKS - a.recoil, mouth, H - R.FIRE_Y - R.FIRE_H, flip);
+                Fireball.launch(ctx, info.chars[GameRules.attackerId(match)], R.RECOIL_TICKS - a.recoil, mouth, H - R.FIRE_Y - R.FIRE_H, flip);
             }
         }
 
@@ -814,7 +814,7 @@ const GameView = (() => {
             }
             drawDinos(match, info);
             drawImpact(match, info);
-            updateEffects(match);
+            updateEffects(match, info);
             drawStamina(match);
             ctx.restore();
             drawHud(match, info);
@@ -992,14 +992,14 @@ const GameView = (() => {
 
         /**
          * 캐릭터 선택.
-         * players: [{ id: 'p1', label: 'P1', keys: { left, right, ok, wall, meat }, note: '덧붙일 말', slot: 'p1' }]
+         * players: [{ id: 'p1', label: 'P1', keys: { left, right, ok, meat }, note: '덧붙일 말', slot: 'p1' }]
          *          keys가 없는 사람은 다른 컴퓨터에 있거나 AI입니다. 조작 안내의 키캡은 keys를 보고 저절로 만듭니다.
-         *          keys.wall, keys.meat는 스킨을 다음 것으로 바꾸는 키이고, slot은 고른 스킨을 저장할 자리입니다(없으면 id).
+         *          keys.meat는 고기 스킨을 다음 것으로 바꾸는 키이고, slot은 고른 스킨을 저장할 자리입니다(없으면 id).
          * onSkins(id, skins): 스킨을 바꿀 때마다 부릅니다.
          * canPick(id, char): false를 돌려주면 확정을 보류합니다. 서버 응답 뒤 setReady로 확정합니다.
          * 모두 고르기 전에는 자기 카드를 다시 누르거나 결정 키를 다시 눌러 취소할 수 있습니다.
          * canCancel(id): false를 돌려주면 취소를 보류합니다. 서버 응답 뒤 setUnready로 취소합니다.
-         * onDone(chars, skins): 모두 고르면 { p1: 'mort', p2: 'doux' }, { p1: { wall, meat } } 모양으로 부릅니다.
+         * onDone(chars, skins): 모두 고르면 { p1: 'mort', p2: 'doux' }, { p1: { meat } } 모양으로 부릅니다.
          */
         function pickCharacters({ title = '캐릭터를 골라 주세요', players, canPick, canCancel, onSkins, onDone, back }) {
             const state = {};
@@ -1049,7 +1049,7 @@ const GameView = (() => {
                 return { card, face, body, tags, active: false, shown: null };
             });
             // 스킨은 준비를 마친 뒤에도 경기가 시작되기 전까지 바꿀 수 있습니다
-            const skins = {}, pads = el('div', 'pads'), nextSkin = {}, guides = {};
+            const skins = {}, pads = el('div', 'pads'), nextSkin = {}, guides = {}, attacks = {};
             for (const p of locals) {
                 const slot = p.slot || p.id;
                 skins[p.id] = Skins.load(slot);
@@ -1067,6 +1067,13 @@ const GameView = (() => {
                 if (locals.length > 1) steps.append(el('span', 'who', p.label));
                 steps.append(pick, decide);
                 pad.append(steps, group);
+                // 벽과 불은 고르는 것이 아니라 공룡을 따라갑니다
+                const attack = el('div', 'attack'), wall = el('canvas', 'wall'), fire = el('canvas', 'fire');
+                const wallName = el('strong'), fireName = el('strong'), attackWords = el('span', 'words');
+                attackWords.append(wallName, fireName);
+                attack.append(wall, fire, attackWords);
+                group.append(attack);
+                attacks[p.id] = { wall, fire, wallName, fireName, shown: null };
                 nextSkin[p.id] = {};
                 for (const kind in Skins.KINDS) {
                     const { label, art } = Skins.KINDS[kind];
@@ -1100,6 +1107,17 @@ const GameView = (() => {
             }
             const notes = players.filter(p => p.note).map(p => el('p', 'note', p.note));
 
+            function showAttack(attack, char) {
+                if (attack.shown === char) return;
+                const { wall, fire, wallName, fireName } = attack;
+                Walls.paint(wall, char);
+                Fireball.paint(fire, char);
+                wallName.textContent = Walls.NAMES[char];
+                fireName.textContent = Fireball.NAMES[char];
+                if (attack.shown) [wall, fire].forEach(picture => bounce(picture, HOP, 420));
+                attack.shown = char;
+            }
+
             const takenBy = (index, except) => players.find(p => p.id !== except && state[p.id].ready && state[p.id].index === index);
 
             function render() {
@@ -1107,6 +1125,7 @@ const GameView = (() => {
                     const { pick, decideWord } = guides[p.id];
                     pick.classList.toggle('off', state[p.id].ready);
                     decideWord.textContent = !state[p.id].ready ? '결정' : allReady() ? '준비!' : '취소';
+                    showAttack(attacks[p.id], CHARACTERS[state[p.id].index]);
                 }
                 nodes.forEach((node, index) => {
                     const { card, body, tags } = node;

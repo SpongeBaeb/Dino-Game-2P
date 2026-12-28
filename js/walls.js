@@ -1,101 +1,22 @@
 /**
- * 벽 스킨
+ * 공룡마다 다른 벽
  *
- * 규칙의 벽 크기(20x40, 20x140)는 어느 스킨이나 같고 모습만 다릅니다. 도트 크기는 공룡, 불덩이와 같습니다.
- * 어떤 스킨이든 몸통이 판정보다 좁지 않고, 좌우로 넓어도 3px쯤입니다. 스킨에 따라 유불리가 생기지 않게 지켜 주세요.
+ * 규칙의 벽 크기(20x40, 20x140)는 어느 공룡이나 같고 모습만 다릅니다. 도트 크기는 공룡, 불덩이와 같습니다.
+ * 어떤 벽이든 몸통이 판정보다 좁지 않고, 좌우로 넓어도 3px쯤입니다. 공룡에 따라 유불리가 생기지 않게 지켜 주세요.
+ * char는 벽을 세우는 공룡입니다: 'mort' | 'doux' | 'tard' | 'vita'
  *
- *   Walls.SKINS                         [{ id, name }]. 고를 수 있는 스킨. 첫 번째가 기본값
- *   Walls.known(id)                     아는 id면 그대로, 아니면 기본값
- *   Walls.draw(ctx, id, { x, base, w, h, age, flip })   벽 하나. base = 땅의 y, age = 솟은 뒤 지난 틱
- *   Walls.shatter(ctx, id, { x, base, w, h, flip }, s, toward, alpha)   부서지는 모습. s = 지난 시간
- *   Walls.paint(canvas, id)             작은 벽 미리보기. 캔버스 크기는 도트 수에 맞게 바뀝니다
+ *   Walls.NAMES[char]                   벽 이름
+ *   Walls.draw(ctx, char, { x, base, w, h, age, flip })   벽 하나. base = 땅의 y, age = 솟은 뒤 지난 틱
+ *   Walls.shatter(ctx, char, { x, base, w, h, flip }, s, toward, alpha)   부서지는 모습. s = 지난 시간
+ *   Walls.paint(canvas, char)           작은 벽 미리보기. 캔버스 크기는 도트 수에 맞게 바뀝니다
  */
 const Walls = (() => {
     'use strict';
 
-    const SKINS = [{ id: 'totem', name: '토템' }, { id: 'bone', name: '뼈' }, { id: 'rock', name: '바위' }];
-    const known = id => SKINS.some(s => s.id === id) ? id : SKINS[0].id;
+    const NAMES = { mort: '용암 바위', doux: '얼음 기둥', tard: '뼈 기둥', vita: '가시덩굴' };
 
     const DOT = 64 / 24;
     const COLS = 10;
-
-    const TOTEM = {
-        colors: { o: '#3b1f2b', l: '#ffe2a8', s: '#eebb74', d: '#c08347', k: '#7a4330', w: '#fffdf0', p: '#1d1420', t: '#22b3a6', T: '#15776f', r: '#8e2430', c: '#7fdcf5' },
-        chips: ['#eebb74', '#c08347', '#22b3a6'],
-        small: [
-            '.oooooooo.',
-            'otttttttTo',
-            'otTttTttTo',
-            'olllssssdo',
-            'okkssssdko',
-            'olkkssdkko',
-            'owwkslkwwo',
-            'owpkslkpwo',
-            'olssslsddo',
-            'olsslllddo',
-            'olssssssdo',
-            'olkkkkkkdo',
-            'okkwkwkkko',
-            'olsssssddo',
-            'odddddddko'],
-        big: [
-            // 위: 소리 지르는 얼굴
-            '.oo.oo.oo.',
-            'otTotTotTo',
-            'otttttttTo',
-            'otttttttTo',
-            'oooooooooo',
-            'okkssssdko',
-            'olkkssdkko',
-            'owwkslkwwo',
-            'owpkslkpwo',
-            'olssslsddo',
-            'olkkkkkkdo',
-            'okwwwwwwko',
-            'okrrrrrrko',
-            'okrrrrrrko',
-            'okwwwwwwko',
-            'olkkkkkkdo',
-            'olssssdddo',
-            'oooooooooo',
-            // 가운데: 비웃는 얼굴
-            'otTtttTtTo',
-            'olllssssdo',
-            'olkkssskko',
-            'okkksskkko',
-            'owppslwppo',
-            'olkksskkdo',
-            'olssllsddo',
-            'olsslllddo',
-            'olsssssdko',
-            'okssssskko',
-            'okkkkkkwko',
-            'olkwkwkkdo',
-            'olskkkkddo',
-            'olssssdddo',
-            'odddddddko',
-            'oooooooooo',
-            // 아래: 무거워서 우는 얼굴
-            'otTtttTtTo',
-            'olllssssdo',
-            'olsksskddo',
-            'olkssssddo',
-            'okwwsswwko',
-            'olwpsswpdo',
-            'olccssccdo',
-            'olcsllscdo',
-            'olcslllcdo',
-            'olcsssscdo',
-            'olskkkkddo',
-            'olkrrrrkdo',
-            'olkwkwkkdo',
-            'okkssdskko',
-            'olssssdddo',
-            'olssssdddo',
-            'olsssddddo',
-            'odddddddko',
-            'odddddddko']
-    };
 
     const VERTEBRA = [
         'oolllssdoo',
@@ -142,18 +63,44 @@ const Walls = (() => {
             ...VERTEBRA, ...VERTEBRA, ...VERTEBRA, ...VERTEBRA, ...VERTEBRA]
     };
 
-    const ROCK = {
-        colors: { o: '#262b46', l: '#f1f5fb', s: '#b9c4d8', d: '#7f8bab', k: '#4d577a', g: '#a4e85a', G: '#58ad30' },
-        chips: ['#f1f5fb', '#b9c4d8', '#7f8bab'],
+    const LAVA_ROCK = {
+        colors: { o: '#33141c', l: '#f0b596', s: '#c07a62', d: '#8f4c44', k: '#642f35', y: '#ffe07a', f: '#ff9a2e', r: '#e2461c' },
+        chips: ['#c07a62', '#ff9a2e', '#642f35'],
         small: crag(15, 3),
         big: crag(53, 11)
     };
 
-    /** 비스듬히 갈라진 바위 기둥. 꼭대기에 뜯겨 올라온 잔디가 얹혀 있습니다. */
+    const ICE = {
+        colors: { o: '#16305c', w: '#ffffff', l: '#d4f6ff', s: '#8fdcfb', d: '#4aa3e0', k: '#2a6bb4' },
+        chips: ['#ffffff', '#8fdcfb', '#4aa3e0'],
+        small: crystals([15]),
+        big: crystals([15, 13, 13, 12])
+    };
+
+    // 꼭대기의 이빨 달린 꽃
+    const BLOOM = [
+        '.oo....oo.',
+        'oppo..oppo',
+        'opPpoopPpo',
+        'oppPppPppo',
+        'opwpwpwpPo',
+        'orrrrrrrro',
+        'orrrrrrrro',
+        'oPwPwPwPwo',
+        'oPPPPPPPPo',
+        '.oPPPPPPo.'];
+    const VINE = {
+        colors: { o: '#17261f', p: '#ff7db8', P: '#cf3f86', w: '#fffdf0', r: '#6d1440', l: '#eeff94', s: '#a9e63f', d: '#3f8a34', k: '#17402f', t: '#ffd9ea' },
+        chips: ['#a9e63f', '#ff7db8', '#3f8a34'],
+        small: [...BLOOM, ...braid(5)],
+        big: [...BLOOM, ...braid(43)]
+    };
+
+    /** 비스듬히 갈라진 바위 기둥. 꼭대기에서 용암이 흘러내리고, 갈라진 틈이 달아올라 있습니다. */
     function crag(rows, seed) {
         const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
         for (let i = 0; i < 5; i++) random();
-        const out = ['.oo.oo.oo.', 'oggoggoggo', 'oggggggGGo', 'oGgGGgGoGo'];
+        const out = ['.oo.oo.oo.', 'oyyoyyoyyo', 'oyyyyyyffo', 'offyffrfro', 'orffrorfdo'];
         for (let slab = 0; out.length < rows; slab++) {
             const tall = Math.min(rows - out.length, 8 + Math.floor(random() * 5));
             const left = slab % 3 === 1 ? 1 : 0, right = slab % 3 === 2 ? 8 : 9;
@@ -166,9 +113,62 @@ const Walls = (() => {
                         : y === 0 ? (x < edge + 1 ? 'l' : 's')
                         : x < edge ? (x === left + 1 && y < tall * .6 ? 'l' : 's') : x > edge + 2 + (y < 3) ? 'k' : 'd';
                 }
-                if (y === tall - 1) for (let x = left + 1; x < right; x++) row[x] = x === ridge - 1 ? 'k' : 'o'; // 갈라진 틈
+                if (y >= tall - 4 && y < tall - 1) row[edge] = y === tall - 2 ? 'f' : 'r'; // 틈에서 위로 갈라져 오르는 금
+                if (y === tall - 1) for (let x = left + 1; x < right; x++) row[x] = x === edge ? 'y' : Math.abs(x - edge) < 3 ? 'f' : 'r'; // 달아오른 틈
                 out.push(row.join(''));
             }
+        }
+        return out;
+    }
+
+    /** 뾰족한 얼음 결정을 층층이 쌓은 기둥. heights는 위에서부터 층마다의 줄 수 */
+    function crystals(heights) {
+        const out = [];
+        heights.forEach((tall, tier) => {
+            // 결정 셋의 끝이 저마다 다른 높이에서 시작합니다. 아래층은 위층에 박혀 있어 빈칸이 없습니다
+            const tips = tier % 2 ? [{ at: 6.3, from: 0 }, { at: 2.2, from: 1 }] : [{ at: 3, from: 0 }, { at: 7, from: 1 }];
+            for (let y = 0; y < tall; y++) {
+                const row = new Array(COLS).fill(tier ? 'k' : '.');
+                if (tier) row[0] = row[COLS - 1] = 'o';
+                for (const { at, from } of [...tips].reverse()) {
+                    const half = Math.min((y - from) * .9 + 1.2, at === tips[0].at ? 3.4 : 2.6);
+                    if (y < from) continue;
+                    const left = Math.max(0, Math.round(at - half)), right = Math.min(COLS - 1, Math.round(at + half));
+                    for (let x = left; x <= right; x++) {
+                        row[x] = x === left || x === right ? 'o' : x < at - .8 ? 'l' : x < at + .8 ? 's' : 'd';
+                    }
+                }
+                if (y > 6) { // 밑동은 층마다 꽉 찹니다
+                    row[0] = row[COLS - 1] = 'o';
+                    if (row[1] === '.' || row[1] === 'k') row[1] = 's';
+                    for (let x = 1; x < COLS - 1; x++) if (row[x] === '.' || row[x] === 'k') row[x] = 'd';
+                }
+                const glint = (y + tier * 3) % 11; // 비스듬히 스치는 빛
+                if (y > 4) for (const x of [glint, glint - 1]) if (row[x] === 'l' || row[x] === 's') row[x] = 'w';
+                out.push(row.join(''));
+            }
+        });
+        return out;
+    }
+
+    /** 두 줄기가 서로 감고 오르는 가시덩굴 */
+    function braid(rows) {
+        const out = [];
+        for (let y = 0; y < rows; y++) {
+            const row = ['o', ...new Array(COLS - 2).fill('k'), 'o'];
+            const turn = (y + 3) / 14 * Math.PI * 2;
+            const strands = [turn, turn + Math.PI].sort((a, b) => Math.cos(a) - Math.cos(b)); // 뒤에 있는 줄기부터
+            for (const angle of strands) {
+                const middle = 4.5 + Math.sin(angle) * 2.1, front = Math.cos(angle) > 0;
+                for (let x = 1; x < COLS - 1; x++) {
+                    const off = x - middle;
+                    if (Math.abs(off) > 2.4) continue;
+                    row[x] = Math.abs(off) > 1.7 && front ? 'o' : off < -.6 ? (front ? 'l' : 's') : off < .8 ? 's' : 'd';
+                }
+            }
+            if (y % 7 === 2) { row[0] = 't'; row[1] = 'p'; } // 가시
+            if (y % 7 === 5) { row[9] = 't'; row[8] = 'p'; }
+            out.push(row.join(''));
         }
         return out;
     }
@@ -191,8 +191,8 @@ const Walls = (() => {
     }
 
     const ART = {};
-    for (const [name, art] of Object.entries({ totem: TOTEM, bone: BONE, rock: ROCK })) {
-        ART[name] = { small: bake(art.small, art.colors), big: bake(art.big, art.colors), chips: art.chips };
+    for (const [char, art] of Object.entries({ mort: LAVA_ROCK, doux: ICE, tard: BONE, vita: VINE })) {
+        ART[char] = { small: bake(art.small, art.colors), big: bake(art.big, art.colors), chips: art.chips };
     }
     const wild = (i, n) => { const v = Math.sin((i + 1) * n) * 43758.5; return v - Math.floor(v); };
 
@@ -204,9 +204,9 @@ const Walls = (() => {
         return 1 - Math.pow(1 - t, 3) * Math.cos(t * 8);
     }
 
-    function draw(ctx, id, wall) {
+    function draw(ctx, char, wall) {
         const { x, base, w, h, age, flip } = wall;
-        const art = ART[known(id)], img = h > 60 ? art.big : art.small;
+        const art = ART[char], img = h > 60 ? art.big : art.small;
         const tall = rise(age), wide = 1 + (1 - tall) * .35;
         ctx.save();
         ctx.imageSmoothingEnabled = false;
@@ -231,9 +231,9 @@ const Walls = (() => {
         ctx.restore();
     }
 
-    function shatter(ctx, id, wall, s, toward, alpha) {
+    function shatter(ctx, char, wall, s, toward, alpha) {
         const { x, base, w, h, flip } = wall;
-        const art = ART[known(id)], img = h > 60 ? art.big : art.small;
+        const art = ART[char], img = h > 60 ? art.big : art.small;
         const n = 5;
         ctx.save();
         ctx.imageSmoothingEnabled = false;
@@ -260,12 +260,12 @@ const Walls = (() => {
         ctx.restore();
     }
 
-    function paint(canvas, id) {
-        const img = ART[known(id)].small;
+    function paint(canvas, char) {
+        const img = ART[char].small;
         canvas.width = img.width;
         canvas.height = img.height;
         canvas.getContext('2d').drawImage(img, 0, 0);
     }
 
-    return { SKINS, known, draw, shatter, paint };
+    return { NAMES, draw, shatter, paint };
 })();

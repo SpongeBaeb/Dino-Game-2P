@@ -2,7 +2,7 @@
  * 온라인 대전의 흐름: 상대 찾기 또는 친구 방 → 캐릭터 선택 → 경기 → 결과
  * 친구 방은 4글자 코드로 만나며, 결과를 저장하지 않아 MMR이 바뀌지 않습니다.
  *
- * 받는 이벤트: find, host, join(code), cancel, pick(char), unpick, skins({ wall, meat }), input({ action, tick, seq }), leave
+ * 받는 이벤트: find, host, join(code), cancel, pick(char), unpick, skins({ meat }), input({ action, tick, seq }), leave
  * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, unpick, pickRejected, start, snapshot, over, opponentLeft, replaced, banned
  */
 const { performance } = require('perf_hooks');
@@ -21,7 +21,7 @@ const RTT_EVERY_MS = 1000;
 /** 스킨은 모습일 뿐이라 이름의 모양만 확인합니다. 모르는 이름은 화면이 기본 스킨으로 그립니다. */
 function cleanSkins(skins) {
     const out = {};
-    for (const kind of ['wall', 'meat']) {
+    for (const kind of ['meat']) {
         const id = skins && skins[kind];
         if (typeof id === 'string' && /^[a-z0-9-]{1,20}$/.test(id)) out[kind] = id;
     }
