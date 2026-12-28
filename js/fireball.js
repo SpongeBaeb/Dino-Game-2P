@@ -1,16 +1,16 @@
 /**
- * 공룡마다 다른 불덩이 도트 애니메이션: 구르는 용암, 얼음 혜성, 번개, 독
+ * 공룡마다 다른 투사체 도트 애니메이션. 모양만 다르고 맞는 범위, 속도, 비용은 모두 같습니다.
+ *   mort 불덩이(구르는 용암 바위)   doux 얼음 창   tard 번개 구슬   vita 독 방울
  *
  * 그림 파일 없이 코드로 도트를 찍습니다. 공룡과 같은 도트 크기(DOT)를 써서 한 게임의 그림처럼 보입니다.
  * 모든 프레임은 왼쪽으로 날아가는 모습이고, 오른쪽으로 날아갈 때는 flip을 씁니다.
- * 넷 다 맨 앞, 맨 아래, 길이가 같습니다. 판정(48 x 12)과 속도도 같으니 모습 때문에 유불리가 생기지 않게 지켜 주세요.
- * char는 쏘는 공룡입니다: 'mort' | 'doux' | 'tard' | 'vita'
  *
- *   Fireball.NAMES[char]                                  불덩이 이름
- *   Fireball.draw(ctx, char, tick, frontX, baseY, flip)   날아가는 불덩이. frontX = 맨 앞, baseY = 맨 아래
- *   Fireball.launch(ctx, char, age, x, y, flip)           쏘는 순간의 불꽃. age = 쏜 뒤 지난 틱
- *   Fireball.burst(ctx, char, age, x, y)                  맞은 순간의 폭발. age = 맞은 뒤 지난 틱
+ *   Fireball.draw(ctx, tick, frontX, baseY, flip, char)   날아가는 투사체. frontX = 맨 앞, baseY = 맨 아래
+ *   Fireball.launch(ctx, age, x, y, flip, char)           쏘는 순간의 불꽃. age = 쏜 뒤 지난 틱
+ *   Fireball.burst(ctx, age, x, y, char)                  맞은 순간의 폭발. age = 맞은 뒤 지난 틱
+ *   Fireball.NAMES[char]                                  투사체 이름
  *   Fireball.paint(canvas, char)                          멈춰 있는 미리보기. 캔버스 크기는 도트 수에 맞게 바뀝니다
+ * char가 없거나 모르는 공룡이면 불덩이를 그립니다.
  * 좌표는 캔버스 좌표(아래로 갈수록 커짐)이고, 시간은 60Hz 틱입니다.
  */
 const Fireball = (() => {
@@ -18,18 +18,15 @@ const Fireball = (() => {
 
     const DOT = 64 / 24; // 공룡 그림은 24칸을 64px로 그립니다
     const TAU = Math.PI * 2;
-    const NAMES = { mort: '용암 불', doux: '얼음 불', tard: '번개', vita: '독 불' };
-
-    /**
-     * heat: 불꽃 색. 바깥부터 안쪽 순서. chunk: 맞았을 때 튀는 조각의 [밝은 색, 어두운 색]
-     * spikes: 폭발의 뾰족한 갈래 수. round: 폭발이 둥근 정도(1이면 동그라미)
-     */
+    const NAMES = { mort: '불덩이', doux: '얼음 창', tard: '번개 구슬', vita: '독 방울' };
+    // glow는 바깥부터 안쪽 순서, chunk는 터질 때 튀는 조각의 [밝은 쪽, 어두운 쪽]
     const KINDS = {
-        mort: { heat: ['#d8341a', '#f9771c', '#ffc02e', '#fff2b0'], edge: '#7c1a14', chunk: ['#8a5648', '#3a1d1c'], spikes: 7, round: 0, head: rock, tail: flame },
-        doux: { heat: ['#2f7fd6', '#58b8f2', '#b4ecff', '#ffffff'], edge: '#16305c', chunk: ['#d4f6ff', '#2a6bb4'], spikes: 6, round: 0, head: crystal, tail: frost },
-        tard: { heat: ['#f08a12', '#ffc21f', '#ffe968', '#ffffff'], edge: '#5c2c10', chunk: ['#ffe968', '#f08a12'], spikes: 9, round: 0, head: spark, tail: lightning },
-        vita: { heat: ['#7a2bb8', '#b04be6', '#dc8cff', '#eaff8a'], edge: '#2f0f4a', chunk: ['#c6f04a', '#7a2bb8'], spikes: 5, round: .6, head: goo, tail: drips }
+        mort: { glow: ['#d8341a', '#f9771c', '#ffc02e', '#fff2b0'], edge: '#7c1a14', chunk: ['#8a5648', '#3a1d1c'] },
+        doux: { glow: ['#2f7fd6', '#58b9f2', '#a5e6ff', '#ffffff'], edge: '#173a75', chunk: ['#e2f8ff', '#4a9fe0'] },
+        tard: { glow: ['#f08a00', '#ffc400', '#ffec5c', '#ffffff'], edge: '#5a3500', chunk: ['#fff6a8', '#ffb300'] },
+        vita: { glow: ['#7a2bb8', '#a644e0', '#cf7bff', '#e9ff7a'], edge: '#35104f', chunk: ['#d6ff4a', '#8a33c9'] }
     };
+    const FIRE = KINDS.mort.glow;
     const ROCK = { light: '#8a5648', base: '#5a3029', dark: '#3a1d1c' };
 
     // 보이는 크기를 맞는 범위(48 x 12)와 비슷하게 유지합니다. 바꾸면 GameRules의 FIRE_W, FIRE_H와 비교해 주세요.
@@ -67,152 +64,158 @@ const Fireball = (() => {
         return canvas;
     }
 
-    function shade({ heat }, hot) {
-        return hot > .74 ? heat[3] : hot > .46 ? heat[2] : hot > .22 ? heat[1] : hot > 0 ? heat[0] : null;
+    function shade(heat, glow = FIRE) {
+        return heat > .74 ? glow[3] : heat > .46 ? glow[2] : heat > .22 ? glow[1] : heat > 0 ? glow[0] : null;
     }
 
-    function flyingFrame(kind, frame) {
+    function fireFrame(frame) {
         const g = grid(W, H), phase = frame / FRAMES * TAU;
-        kind.tail(g, kind, phase, frame);
-        kind.head(g, kind, phase, frame);
-        const canvas = bake(g, kind.edge);
+        for (let y = 0; y < H; y++) for (let x = CX; x < CX + TAIL; x++) {
+            const dx = x - CX, dy = y - CY, t = dx / TAIL;
+            const middle = Math.sin(dx * .6 - phase) * t * .9;
+            const half = Math.min(2.4, HEAD * Math.pow(1 - t, .75) + Math.sin(dx * 1.15 - phase * 2) * .4 * (1 - t)); // 바위보다 두껍지 않게
+            g.set(x, y, shade((1 - Math.abs(dy - middle) / Math.max(half, .1)) * (1.15 - t * .8)));
+        }
+        drawRock(g, phase);
+        const canvas = bake(g, KINDS.mort.edge);
         const c = canvas.getContext('2d');
-        // 꼬리 뒤로 떨어져 나가는 조각
+        // 꼬리 뒤로 떨어져 나가는 불똥
         [-2, 2, -1].forEach((drift, i) => {
             const t = (frame / FRAMES + i / 3) % 1;
-            c.fillStyle = t < .5 ? kind.heat[1] : kind.heat[0];
+            c.fillStyle = t < .5 ? FIRE[1] : FIRE[0];
             c.fillRect(Math.round(CX + TAIL * .72 + t * 7), Math.round(CY + drift * (.6 + t * .5)), 1, 1);
         });
         return canvas;
     }
 
-    /** 꼬리의 바탕: 뒤로 갈수록 가늘어지는 띠. half(dx, t)는 dx칸 뒤의 두께 절반, middle(dx, t)은 가운데 높이 */
-    function streak(g, kind, middle, half) {
-        for (let y = 0; y < H; y++) for (let x = CX; x < CX + TAIL; x++) {
-            const dx = x - CX, t = dx / TAIL;
-            const thick = Math.max(Math.min(2.4, half(dx, t)), .1); // 머리보다 두껍지 않게
-            g.set(x, y, shade(kind, (1 - Math.abs(y - CY - middle(dx, t)) / thick) * (1.15 - t * .8)));
-        }
-    }
-
-    // ---- 모르트: 불꽃 꼬리를 끌며 구르는 용암 바위 ----
-    function flame(g, kind, phase) {
-        streak(g, kind, (dx, t) => Math.sin(dx * .6 - phase) * t * .9,
-            (dx, t) => HEAD * Math.pow(1 - t, .75) + Math.sin(dx * 1.15 - phase * 2) * .4 * (1 - t));
-    }
-
-    /** 달아오른 금만 돌고, 빛은 항상 왼쪽 위에서 옵니다. */
-    function rock(g, kind, phase) {
+    /** 구르는 바위: 달아오른 금만 돌고, 빛은 항상 왼쪽 위에서 옵니다. */
+    function drawRock(g, phase) {
         const cos = Math.cos(phase), sin = Math.sin(phase);
         for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
             const d = Math.hypot(x, y);
             if (d > HEAD) continue;
-            const u = x * cos - y * sin;
-            const color = Math.abs(u - .3) < .55 ? (d < 1.2 ? kind.heat[2] : kind.heat[1])
+            const u = x * cos - y * sin, v = x * sin + y * cos;
+            const crack = Math.abs(u - .3);
+            const color = crack < .55 ? (d < 1.2 ? FIRE[2] : FIRE[1])
                 : x + y < -1 ? ROCK.light : x + y > 1 ? ROCK.dark : ROCK.base;
             g.set(CX + x, CY + y, color);
         }
     }
 
-    // ---- 두: 눈보라를 끄는 얼음 결정 ----
-    function frost(g, kind, phase) {
-        // 곧게 뻗은 세 갈래 서릿발
-        streak(g, kind, () => 0, (dx, t) => (2.3 - t * 2) + (dx % 3 === 0 ? .5 : 0));
-        for (const [row, from, to] of [[-2, 1, 9], [2, 2, 11]]) for (let dx = from; dx < to; dx++) {
-            const lit = (dx * 2 + Math.round(phase / TAU * FRAMES)) % 8 < 2;
-            g.set(CX + dx, CY + row, kind.heat[lit ? 3 : dx < to - 3 ? 1 : 0]);
+    /** 테두리 없이 떠다니는 조각을 얹습니다 */
+    function bits(canvas, list) {
+        const c = canvas.getContext('2d');
+        for (const [x, y, color, w = 1, h = 1] of list) {
+            c.fillStyle = color;
+            c.fillRect(Math.round(x), Math.round(y), w, h);
         }
+        return canvas;
     }
 
-    const CRYSTAL = ['..w..', '.wwl.', 'wwlls', '.lsd.', '..d..'];
-    function crystal(g, kind, phase, frame) {
-        const colors = { w: '#ffffff', l: '#d4f6ff', s: '#8fdcfb', d: '#2f7fd6' };
-        CRYSTAL.forEach((row, y) => [...row].forEach((key, x) => { if (key !== '.') g.set(CX - 2 + x, CY - 2 + y, colors[key]); }));
-        const glint = [[-1, 0], [0, -1], [0, 0], [1, 0]][frame >> 1]; // 구르지 않고 반짝임만 흐릅니다
-        g.set(CX + glint[0], CY + glint[1], '#ffffff');
-        g.set(CX - glint[0], CY + 1, '#58b8f2');
+    /** 얼음 창: 곧고 뾰족한 결정. 빛줄기가 몸을 훑고 뒤로 서리가 떨어집니다. */
+    function iceFrame(frame) {
+        const g = grid(W, H), { glow, edge } = KINDS.doux;
+        for (let dx = -2; dx < TAIL; dx++) {
+            const half = dx < 1 ? dx + 2 : dx < 4 ? 2 : dx < 9 ? 1 : 0;
+            for (let dy = -half; dy <= half; dy++) g.set(CX + dx, CY + dy, dy < 0 ? glow[2] : dy === 0 ? glow[3] : glow[1]);
+        }
+        for (const [dx, side] of [[5, -1], [10, 1]]) for (let i = 0; i < 3; i++) g.set(CX + dx + i, CY + side * (1 + (i >> 1)), side < 0 ? glow[2] : glow[0]); // 곁가지 결정
+        const shine = frame * 2 - 1;
+        for (let dy = -2; dy <= 2; dy++) if (g.get(CX + shine - dy, CY + dy)) g.set(CX + shine - dy, CY + dy, '#ffffff');
+        return bits(bake(g, edge), [-3, 2, -1, 3].map((drift, i) => {
+            const t = (frame / FRAMES + i / 4) % 1;
+            return [CX + 9 + t * 15, CY + drift + t, t < .5 ? '#ffffff' : glow[2]];
+        }));
     }
 
-    // ---- 타르: 지그재그 번개 ----
-    function lightning(g, kind, phase, frame) {
-        const zig = dx => { // 네 칸마다 꺾이고, 두 프레임마다 모양이 바뀝니다
-            const at = dx + (frame >> 1) * 2, side = at % 8;
-            return (side < 4 ? side : 8 - side) - 2;
+    /** 번개 구슬: 하얗게 타는 구슬 뒤로 번개 두 줄기가 매 장면 다르게 꺾입니다. */
+    function boltFrame(frame) {
+        const g = grid(W, H), { glow, edge } = KINDS.tard;
+        for (const side of [-1, 1]) {
+            let y = side;
+            for (let dx = 2; dx < TAIL - (frame + side + 1) % 3 * 2; dx++) {
+                const turn = Math.floor(dx / 3) + frame + (side > 0 ? 1 : 0);
+                y = Math.max(-3, Math.min(3, y + (turn % 2 ? 1 : -1)));
+                g.set(CX + dx, CY + y, dx < 7 ? glow[3] : glow[2]);
+                if (dx < 9) g.set(CX + dx, CY + y + 1, glow[1]);
+            }
+        }
+        for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
+            const d = Math.hypot(x, y);
+            if (d <= HEAD) g.set(CX + x, CY + y, d < 1.5 ? glow[3] : (x + y + frame) % 2 ? glow[1] : glow[2]);
+        }
+        const a = frame / FRAMES * TAU;
+        return bits(bake(g, edge), [0, 2.1, 4.2].map(o => [CX + 1 + Math.cos(a + o) * 4.6 + 1, CY + Math.sin(a + o) * 4.6, glow[2]]));
+    }
+
+    /** 독 방울: 출렁이는 끈적한 덩어리가 방울을 흘리며 날아갑니다. */
+    function poisonFrame(frame) {
+        const g = grid(W, H), phase = frame / FRAMES * TAU, { glow, edge } = KINDS.vita;
+        const blob = (cx, cy, rx, ry) => {
+            for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
+                const d = Math.hypot(x / rx, y / ry);
+                if (d <= 1) g.set(cx + x, cy + y, x + y > rx * .6 ? glow[0] : x + y < -rx * .5 ? glow[2] : glow[1]);
+            }
         };
-        for (let dx = 0; dx < TAIL; dx++) {
-            const y = Math.round(zig(dx) * (dx < 2 ? .5 : 1)), end = dx > TAIL - 5;
-            const inner = y > 0 ? y - 1 : y + 1; // 다른 불덩이보다 위아래로 튀어나오지 않게 안쪽으로만 두껍게 합니다
-            g.set(CX + dx, CY + inner, kind.heat[end ? 0 : dx < 7 ? 2 : 1]);
-            g.set(CX + dx, CY + y, kind.heat[end ? 1 : 3]);
-        }
+        blob(CX + 14, CY - Math.sin(phase + 4), 1.1, 1.1);
+        blob(CX + 9.5, CY - Math.sin(phase + 2) * .9, 1.7, 1.6);
+        for (let dx = 1; dx < 9; dx++) g.set(CX + dx, CY + Math.sin(phase + dx * .5) * .8, glow[1]); // 끈적하게 이어진 줄
+        blob(CX + 1, CY, 3.1 + .35 * Math.sin(phase), 2.6 - .35 * Math.sin(phase));
+        g.set(CX, CY - 1, glow[3]);
+        g.set(CX - 1, CY, glow[3]);
+        g.set(CX + 2, CY + 1, glow[3]); // 연둣빛 거품
+        return bits(bake(g, edge), [3, 10, 15].map((x, i) => {
+            const t = (frame / FRAMES + i / 3) % 1;
+            return [CX + x + t * 5, CY + 2 + t * 4, t < .6 ? '#d6ff4a' : glow[1]];
+        }));
     }
 
-    function spark(g, kind, phase, frame) {
-        for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
-            const d = Math.abs(x) + Math.abs(y);
-            const ray = frame % 4 < 2 ? x === 0 || y === 0 : Math.abs(x) === Math.abs(y);
-            if (d < 3 || ray) g.set(CX + x, CY + y, kind.heat[d < 2 ? 3 : d < 3 ? 2 : 1]);
-        }
-        g.set(CX - 2, CY, kind.heat[2]); // 맨 앞은 어느 프레임에나 있습니다
-    }
-
-    // ---- 비타: 출렁이는 독 방울 ----
-    function drips(g, kind, phase) {
-        streak(g, kind, (dx, t) => Math.sin(dx * .5 - phase) * t * 1.2,
-            (dx, t) => 2.1 * (1 - t) + .9 * Math.sin(dx * .9 - phase) * (1 - t * .4));
-        // 뒤에 따라오는 동그란 방울
-        const bob = Math.round(Math.sin(phase));
-        for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) g.set(CX + 12 + x, CY - 1 + bob + y, kind.heat[x + y ? 1 : 2]);
-    }
-
-    function goo(g, kind, phase, frame) {
-        for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
-            if (Math.hypot(x, y) > HEAD) continue;
-            g.set(CX + x, CY + y, x + y < -1 ? kind.heat[2] : x + y > 1 ? kind.heat[0] : kind.heat[1]);
-        }
-        const rise = 1 - (frame >> 1); // 속에서 떠오르는 거품
-        g.set(CX, CY + rise, '#c6f04a');
-        g.set(CX + 1, CY - rise, '#eaff8a');
-        g.set(CX - 1, CY - 1, '#ffffff');
-    }
-
-    function burstFrame(kind, frame) {
-        const n = BURST_SIZE, mid = (n - 1) / 2, g = grid(n, n), t = frame / 7, { spikes, round } = kind;
+    function burstFrame(frame, { glow, edge, chunk: pieces }) {
+        const n = BURST_SIZE, mid = (n - 1) / 2, g = grid(n, n), t = frame / 7, spikes = 7;
         const reach = 4 + 8 * (1 - Math.pow(1 - t, 2.2));
         for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
             const dx = x - mid, dy = y - mid, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
-            const rim = reach * (.76 + (1 - round) * (.14 * Math.cos(a * spikes + .6) + .1 * Math.sin(a * 3 + 1))); // 꽃처럼 고르지 않게
+            const rim = reach * (.76 + .14 * Math.cos(a * spikes + .6) + .1 * Math.sin(a * 3 + 1)); // 꽃처럼 고르지 않게
             const hole = t < .3 ? -1 : reach * (t - .3) * 1.5; // 가운데부터 비면서 사라집니다
             if (d > rim || d < hole) continue;
             // 뒤로 갈수록 덩어리가 끊어집니다
             if (t > .4 && Math.cos(a * spikes + .6) + .7 * Math.sin(a * 2 + d * .35) < (t - .4) * 2.6 - .7) continue;
-            const color = shade(kind, 1.15 - d / rim - t * .55 + (d > hole + 2 ? .12 : 0));
-            g.set(x, y, color || kind.heat[0]);
+            const color = shade(1.15 - d / rim - t * .55 + (d > hole + 2 ? .12 : 0), glow);
+            g.set(x, y, color || glow[0]);
         }
-        if (frame > 1) for (let i = 0; i < 6; i++) { // 튀는 조각. 처음에는 불꽃을 가려서 그리지 않습니다
+        if (frame > 1) for (let i = 0; i < 6; i++) { // 튀는 바위 조각. 처음에는 불꽃을 가려서 그리지 않습니다
             const a = i / 6 * TAU + .4, r = 2.5 + t * 11;
             const px = mid + Math.cos(a) * r, py = mid + Math.sin(a) * r + t * t * 4;
             const chunk = t < .7 ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]];
-            for (const [x, y] of chunk) g.set(px + x, py + y, kind.chunk[x + y ? 1 : 0]);
+            for (const [x, y] of chunk) g.set(px + x, py + y, pieces[x + y ? 1 : 0]);
         }
-        return bake(g, t < .95 ? kind.edge : null);
+        return bake(g, t < .95 ? edge : null);
     }
 
-    function launchFrame(kind, frame) {
+    function launchFrame(frame, { glow, edge }) {
         const g = grid(LAUNCH_SIZE, LAUNCH_SIZE), reach = [2.5, 4.5, 4, 2.5][frame];
         for (let y = 0; y < LAUNCH_SIZE; y++) for (let x = 0; x < LAUNCH_SIZE; x++) {
             const dx = x - 8, dy = y - 8, a = Math.atan2(dy, dx), d = Math.hypot(dx, dy);
             const rim = reach * (.62 + .38 * Math.cos(a * 5 + Math.PI)); // 왼쪽(날아가는 쪽)이 뾰족한 별
-            if (d <= rim && (frame < 2 || d > frame)) g.set(x, y, shade(kind, 1.1 - d / rim) || kind.heat[1]);
+            if (d <= rim && (frame < 2 || d > frame)) g.set(x, y, shade(1.1 - d / rim, glow) || glow[1]);
         }
-        return bake(g, kind.edge);
+        return bake(g, edge);
     }
 
     function lazy(make) {
-        const frames = {};
-        return (char, i) => frames[char + i] || (frames[char + i] = make(KINDS[char], i));
+        const frames = [];
+        return i => frames[i] || (frames[i] = make(i));
     }
-    const flying = lazy(flyingFrame), launching = lazy(launchFrame), bursting = lazy(burstFrame);
+    const FLYING = { mort: fireFrame, doux: iceFrame, tard: boltFrame, vita: poisonFrame };
+    const art = {};
+    for (const kind in KINDS) {
+        art[kind] = {
+            flying: lazy(FLYING[kind]),
+            launching: lazy(frame => launchFrame(frame, KINDS[kind])),
+            bursting: lazy(frame => burstFrame(frame, KINDS[kind]))
+        };
+    }
+    const artOf = char => art[char] || art.mort;
 
     function stamp(ctx, image, x, y, flip) {
         ctx.save();
@@ -223,28 +226,28 @@ const Fireball = (() => {
         ctx.restore();
     }
 
-    function draw(ctx, char, tick, frontX, baseY, flip) {
-        const image = flying(char, Math.floor(tick / TICKS_PER_FRAME) % FRAMES);
+    function draw(ctx, tick, frontX, baseY, flip, char) {
+        const image = artOf(char).flying(Math.floor(tick / TICKS_PER_FRAME) % FRAMES);
         stamp(ctx, image, frontX + (flip ? FRONT : -FRONT) * DOT, baseY - FLOOR * DOT, flip);
     }
 
-    function launch(ctx, char, age, x, y, flip) {
+    function launch(ctx, age, x, y, flip, char) {
         if (age < 0 || age >= LAUNCH_TICKS) return;
         const half = LAUNCH_SIZE / 2 * DOT;
-        stamp(ctx, launching(char, Math.floor(age / 4)), x + (flip ? half : -half), y - half, flip);
+        stamp(ctx, artOf(char).launching(Math.floor(age / 4)), x + (flip ? half : -half), y - half, flip);
     }
 
-    function burst(ctx, char, age, x, y) {
+    function burst(ctx, age, x, y, char) {
         if (age < 0 || age >= BURST_TICKS) return;
         const half = BURST_SIZE / 2 * DOT;
-        stamp(ctx, bursting(char, Math.floor(age / 4)), x - half, y - half, false);
+        stamp(ctx, artOf(char).bursting(Math.floor(age / 4)), x - half, y - half, false);
     }
 
+    /** 멈춰 있는 미리보기. 꼬리까지 딱 맞게 자릅니다 */
     function paint(canvas, char) {
-        const left = FRONT, top = CY - 4, w = TAIL + 5, h = 9; // 테두리까지 딱 맞게 자릅니다
-        canvas.width = w;
-        canvas.height = h;
-        canvas.getContext('2d').drawImage(flying(char, 0), -left, -top);
+        canvas.width = TAIL + 5;
+        canvas.height = 9;
+        canvas.getContext('2d').drawImage(artOf(char).flying(0), -FRONT, 1 - (CY - 3));
     }
 
     return { NAMES, BURST_TICKS, draw, launch, burst, paint };

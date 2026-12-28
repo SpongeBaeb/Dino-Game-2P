@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="css/online-lobby.css">
     <!-- 게임 서버가 직접 제공하는 파일입니다 -->
     <script src="/socket.io/socket.io.js"></script>
+    <script src="js/pixels.js"></script>
     <script src="js/game-rules.js"></script>
     <script src="js/settings.js"></script>
     <script src="js/keycap.js"></script>
@@ -164,6 +165,7 @@
             const info = { chars, skins, names, you, keys: Settings.labels({ [you]: ['p1', 'p2'] }) };
             const net = NetMatch.create({ player: you, send: input => socket.emit('input', input) });
             room.net = net;
+            room.info = info;
             room.unbind = GameView.bindControls(Settings.controls({ me: ['p1', 'p2'] }), (player, action) => net.press(action, performance.now()));
             room.loop = GameView.createLoop({
                 tick() {},
@@ -181,6 +183,8 @@
                 return showLobby();
             }
             const { you, names, chars, skins } = room;
+            const last = reason !== 'forfeit' && room.net && room.net.view(performance.now());
+            if (last) view.endMatch(last, room.info);
             leaveRoom();
             me.mmr = mmr.after;
             const change = mmr.after - mmr.before;

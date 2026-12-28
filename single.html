@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="css/sound.css">
     <link rel="stylesheet" href="css/settings.css">
     <link rel="stylesheet" href="css/level-picker.css">
+    <script src="js/pixels.js"></script>
     <script src="js/game-rules.js"></script>
     <script src="js/settings.js"></script>
     <script src="js/keycap.js"></script>
@@ -49,7 +50,7 @@
                 back: toMenu,
                 onDone({ p1 }, mine) {
                     const others = ['mort', 'doux', 'tard', 'vita'].filter(char => char !== p1);
-                    chooseLevel({ p1, p2: others[Math.floor(Math.random() * others.length)] }, { p1: mine.p1, p2: Skins.random() });
+                    chooseLevel({ p1, p2: others[Math.floor(Math.random() * others.length)] }, Skins.shareMeat({ p1: mine.p1, p2: Skins.random() }, 'p1')); // 내가 고른 고기로 겨룹니다
                 }
             });
         }
@@ -66,6 +67,7 @@
                 skins,
                 names,
                 hands: { p1: ['p1', 'p2'] },
+                touchPlayer: 'p1',
                 pauseButtons: [toMenu],
                 beforeTick(match) {
                     for (const action of ai.think(match)) GameRules.input(match, 'p2', action);

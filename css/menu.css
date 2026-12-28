@@ -8,7 +8,7 @@ body {
     height: 100%;
     margin: 0;
     overflow: hidden;
-    background: #3a93ee;
+    background: #3f9df5;
 }
 
 /* .menu는 배율을 적용하기 전 크기가 창보다 클 수 있어, body가 잘라 내지 않으면 휴대폰에서 화면이 축소됩니다. */
@@ -52,16 +52,14 @@ body {
     right: 0;
     width: calc(1500px * var(--k));
     height: calc(750px * var(--k));
-    background: url('../assets/menu/mountain.png') 0 0 / 100% 100%;
-    image-rendering: pixelated;
+    background: url('../assets/menu/mountain.jpg') 0 0 / 100% 100%;
 }
 
 .hills {
     left: calc(var(--w) - 1500px * var(--k));
     width: calc(var(--w) + 4500px * var(--k));
-    height: calc(330px * var(--k));
-    background: url('../assets/menu/hills.png') 0 0 / calc(3000px * var(--k)) 100% repeat-x;
-    image-rendering: pixelated;
+    height: calc(331.25px * var(--k));
+    background: url('../assets/menu/hills.webp') 0 0 / calc(3000px * var(--k)) 100% repeat-x;
     will-change: transform;
 }
 
@@ -121,9 +119,14 @@ body {
 .blue.bite { background-image: url('../assets/menu/doux-bite.png'); }
 .blue.gape { background-image: url('../assets/menu/doux-gape.png'); }
 
+/* 땅에 눌린 주둥이. 옆으로 90도 누운 자세로만 쓰는 한 장짜리 그림입니다. */
+.dino.flat { background-size: 240px 240px; }
+.red.flat { background-image: url('../assets/menu/mort-flat.png'); }
+.blue.flat { background-image: url('../assets/menu/doux-flat.png'); }
+
 /* 처음 입을 벌릴 때 깜빡이지 않게 미리 불러옵니다. */
 .chase::before {
-    content: url('../assets/menu/mort-bite.png') url('../assets/menu/mort-gape.png') url('../assets/menu/doux-bite.png') url('../assets/menu/doux-gape.png');
+    content: url('../assets/menu/mort-bite.png') url('../assets/menu/mort-gape.png') url('../assets/menu/doux-bite.png') url('../assets/menu/doux-gape.png') url('../assets/menu/mort-flat.png') url('../assets/menu/doux-flat.png');
     position: absolute;
     visibility: hidden;
 }
@@ -236,19 +239,129 @@ body {
     white-space: nowrap;
 }
 
+/* 크레딧 팻말. 아래에 붙어 있어 줄을 더 넣으면 위로 자랍니다. 알은 js/steve-egg.js가 그립니다. */
 .credit {
     position: absolute;
     left: 72px;
-    bottom: 8px;
-    margin: 0;
-    padding: 4px 10px 4px 0;
-    background: #7a4a2c; /* 흙색으로 흐르는 돌 무늬를 가립니다 */
-    color: #f0d3ae;
-    font-size: 14px;
+    bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    transform-origin: 0 100%;
 }
+
+.credit button {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation; /* 연달아 눌러도 휴대폰이 확대하지 않게 */
+}
+
+.egg {
+    position: relative;
+    z-index: 1;
+    width: 45px;
+    height: 55px;
+    margin-bottom: -5px;
+    image-rendering: pixelated;
+    transform-origin: 50% 100%;
+    animation: egg-stir 7s 3s infinite;
+}
+
+.egg.knock { animation: egg-knock .3s; }
+
+@keyframes egg-stir {
+    0%, 93%, 100% { transform: none; }
+    94.5%, 97.5% { transform: rotate(-9deg); }
+    96%, 99% { transform: rotate(9deg); }
+}
+
+@keyframes egg-knock {
+    25% { transform: rotate(-16deg); }
+    50% { transform: rotate(13deg); }
+    75% { transform: rotate(-7deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .egg, .egg.knock { animation: none; }
+}
+
+.plank {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 35px;
+    margin-left: -5px;
+    padding: 0 20px 0 18px;
+    background: #c98a4b;
+    color: #4a2a18;
+    font-size: 16px;
+    white-space: nowrap;
+    /* 안쪽은 나뭇결의 밝은 면과 그늘, 바깥쪽은 모서리가 빈 5px 외곽선 */
+    box-shadow: inset 0 5px #e0a865, inset 0 -5px #a5683a,
+        0 -5px #2b1a12, 0 5px #2b1a12, -5px 0 #2b1a12, 5px 0 #2b1a12;
+}
+
+.plank b {
+    font-size: 26px;
+    font-weight: 400;
+    letter-spacing: 1px;
+    color: #ffd23f;
+    text-shadow: 3px 0 #2b1a12, 2px 2px #2b1a12, 0 3px #2b1a12, -2px 2px #2b1a12,
+        -3px 0 #2b1a12, -2px -2px #2b1a12, 0 -3px #2b1a12, 2px -2px #2b1a12;
+}
+
+.credit button:hover .plank { background: #d69a5a; }
+
+/* 알에서 나온 스티브 */
+.steve {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 120px;
+    height: 120px;
+    will-change: transform;
+}
+
+.steve[hidden] { display: none; }
+
+.steve::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url('../assets/vita.png') var(--frame, 0) 0 / 2880px 120px no-repeat;
+    image-rendering: pixelated;
+    transform: scaleX(var(--dir, 1));
+}
+
+.steve::after {
+    content: 'Steve!';
+    position: absolute;
+    left: 50%;
+    bottom: 100px;
+    padding: 6px 12px;
+    background: #fff;
+    color: #1d3a5c;
+    font-size: 20px;
+    box-shadow: 0 -5px #14283f, 0 5px #14283f, -5px 0 #14283f, 5px 0 #14283f;
+    transform: translateX(-50%);
+    opacity: 0;
+    transition: opacity .2s;
+}
+
+.steve.named::after { opacity: 1; }
 
 /* 세로로 긴 창: 메뉴 아래에 추격 장면을 둡니다. */
 .menu.tall .chase { right: -63px; }
 .menu.tall .account { top: 16px; }
+.menu.tall .credit { transform: scale(1.25); }
 .menu.tall h1 { top: 104px; }
 .menu.tall .modes { top: 252px; }

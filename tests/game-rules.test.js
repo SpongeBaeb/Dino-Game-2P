@@ -72,12 +72,14 @@ test('쿨다운 중에 뗀 벽은 사라지지 않고 쿨다운이 끝나면 나
     assert.equal(m.obstacles.length, 2);
 });
 
-test('스태미나는 마지막 공격 1초 뒤부터 회복된다', () => {
+test('스태미나는 공격한 뒤 정해진 대기 시간이 지나면 매 틱 회복된다', () => {
     const m = playing();
     fire(m);
     run(m, R.REGEN_WAIT_TICKS);
     assert.equal(m.attacker.stamina, 80);
-    run(m, 4);
+    run(m, 3);
+    assert.ok(Math.abs(m.attacker.stamina - (80 + 3 * R.REGEN_PER_TICK)) < 1e-9);
+    run(m, Math.ceil(20 / R.REGEN_PER_TICK));
     assert.equal(m.attacker.stamina, 100);
 });
 
