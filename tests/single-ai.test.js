@@ -77,6 +77,29 @@ test('어려운 AI일수록 오래 버티고, 상대를 더 빨리 맞힌다', (
     assert.ok(results[0].human > results[1].human && results[1].human > results[2].human, JSON.stringify(results));
 });
 
+// 기력이나 비용이 바뀌면 AI가 갑자기 몰아치거나 뜸해진다. 이 시험이 깨지면 tools/measure-single-ai.js로 다시 잰다
+test('AI가 공격하는 빠르기는 정해 둔 난이도를 벗어나지 않는다', () => {
+    const expected = { easy: 6.4, normal: 8, hard: 8.7 };   // 10초 동안의 공격 횟수
+    for (const [level, pace] of Object.entries(expected)) {
+        let shots = 0, ticks = 0;
+        for (let seed = 1; seed <= 60; seed++) {
+            const rng = seeded(seed);
+            const match = GameRules.createMatch();
+            const human = SingleAI.create('normal', { player: 'p1', rng });
+            const ai = SingleAI.create(level, { rng });
+            while (match.phase !== 'roundOver') {
+                for (const a of human.think(match)) GameRules.input(match, 'p1', a);
+                for (const a of ai.think(match)) GameRules.input(match, 'p2', a);
+                GameRules.step(match);
+            }
+            shots += match.nextObstacleId - 1;
+            ticks += match.roundTick;
+        }
+        const measured = 600 * shots / ticks;
+        assert.ok(Math.abs(measured - pace) < 0.7, `${level}: ${measured.toFixed(2)}`);
+    }
+});
+
 test('없는 난이도는 바로 알려 준다', () => {
     assert.throws(() => SingleAI.create('없음'));
 });
