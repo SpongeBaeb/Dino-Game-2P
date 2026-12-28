@@ -6,7 +6,7 @@
  *   Settings.setKey('p1', 'up', 'KeyT')     // 결과는 아래 setKey 설명
  *   Settings.controls({ p1: ['p1', 'p2'] }) // 경기에 쓸 { KeyW: ['p1', 'up'], ... }
  *   Settings.labels({ p1: ['p1', 'p2'] })   // 대결 화면에 쓸 { p1: { up: ['W', '↑'], down: ['S', '↓'] } }
- *   Settings.pickKeys(['p1'])               // 캐릭터 선택에 쓸 { left, right, ok, wall, meat }
+ *   Settings.pickKeys(['p1'])               // 캐릭터 선택에 쓸 { left, right, ok, up, meat }
  *
  * controls와 labels가 받는 것은 "경기의 누가 어느 자리의 키를 쓰는지"입니다.
  * 혼자 할 때는 한 사람이 두 자리의 키를 모두 쓸 수 있습니다.
@@ -105,7 +105,7 @@
             return labels;
         },
         pickKeys(seats) {
-            return { left: codes(seats, 'left'), right: codes(seats, 'right'), ok: codes(seats, 'ok'), wall: codes(seats, 'up'), meat: codes(seats, 'down') };
+            return { left: codes(seats, 'left'), right: codes(seats, 'right'), ok: codes(seats, 'ok'), up: codes(seats, 'up'), meat: codes(seats, 'down') };
         }
     };
 });

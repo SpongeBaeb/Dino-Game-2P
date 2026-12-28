@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공룡별 벽 시안</title>
+<meta name="claude:search" content="DinoJam의 공룡별 벽 시안 세 가지를 나란히 보는 페이지입니다. 공룡 얼굴 탑, 움직이는 원소, 입체 기둥을 실제 경기 배경 위에서 낮과 밤으로 바꿔 가며 비교합니다.">
+<base href="../../">
+<style>
+@font-face { font-family: Galmuri; src: url(assets/guide/Galmuri11-Bold.woff2); }
+* { box-sizing: border-box; }
+:root { color-scheme: dark; }
+body { margin: 0; background: #14283f; color: #fff6dc; font: 16px/1.6 Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+header, section > div:first-child { max-width: 1240px; margin: auto; padding: 0 16px; }
+header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding-block: 22px 4px; }
+h1 { margin: 0; font-size: 32px; line-height: 1.1; color: #ffd23f; }
+h2 { margin: 28px 0 0; font-size: 24px; color: #ffd23f; }
+p { margin: 2px 0 12px; }
+button { min-height: 44px; padding: 0 18px; border: 0; background: #fff6dc; color: #14283f; font: inherit; box-shadow: 0 5px 0 #c98f4e; cursor: pointer; }
+button:active { transform: translateY(3px); box-shadow: 0 2px 0 #c98f4e; }
+button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 3px; }
+.row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 1600px; margin: auto; }
+.row canvas { display: block; width: 100%; }
+section:last-of-type { padding-bottom: 32px; }
+@media (max-width: 640px) { .row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+<script src="js/game-rules.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/fireball.js"></script>
+<script src="design/dino-walls/walls.js"></script>
+</head>
+<body>
+<header><h1>공룡별 벽 시안</h1><button id="time" type="button">밤으로 바꾸기</button></header>
+<section data-style="face"><div><h2>A. 공룡 얼굴 탑</h2><p>벽을 세운 공룡의 얼굴이 쌓여 올라와요. 위는 신났고, 맨 아래는 무거워서 힘들어해요.</p></div><div class="row"></div></section>
+<section data-style="element"><div><h2>B. 움직이는 원소</h2><p>용암이 솟고, 고기가 얼음에 갇히고, 번개가 치고, 독 거품이 올라와요.</p></div><div class="row"></div></section>
+<section data-style="solid"><div><h2>C. 입체 기둥</h2><p>배경의 3D 화산과 같은 각진 느낌이에요. 화산암, 얼음 수정, 번개 수정, 선인장이에요.</p></div><div class="row"></div></section>
+<script>
+{
+    const CHARS = ['mort', 'doux', 'tard', 'vita'], W = 200, H = 225, TOP = 225, SCALE = 2.5, LOOP = 260;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const image = src => Object.assign(new Image(), { src });
+    const dinos = Object.fromEntries(CHARS.map(c => [c, image(`assets/${c}.png`)]));
+    const ground = [image('design/dino-walls/img/ground-day.png'), image('design/dino-walls/img/ground-night.png')];
+    const panels = [];
+    for (const section of document.querySelectorAll('section')) CHARS.forEach((char, i) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = W * SCALE;
+        canvas.height = H * SCALE;
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', `${section.querySelector('h2').textContent}, ${char}`);
+        section.querySelector('.row').append(canvas);
+        panels.push({ ctx: canvas.getContext('2d'), style: section.dataset.style, char, i });
+    });
+    let night = 0, backs = [];
+
+    /** 배경은 한 번만 그려 두고 공룡마다 이어지는 자리를 잘라 씁니다 */
+    function paintBacks() {
+        backs = ground.map((strip, n) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 800 * SCALE;
+            canvas.height = 450 * SCALE;
+            const c = canvas.getContext('2d');
+            c.scale(SCALE, SCALE);
+            const match = GameRules.createMatch();
+            match.phase = 'playing';
+            match.round = n + 1;
+            match.roundTick = 1;
+            Scenery.draw(c, match);
+            c.imageSmoothingEnabled = false;
+            for (let x = 0; x < 800; x += 160) c.drawImage(strip, x, 408, 160, 42);
+            return canvas;
+        });
+    }
+
+    function frame(now) {
+        const tick = calm.matches ? 120 : now / 1000 * 60;
+        for (const { ctx, style, char, i } of panels) {
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(backs[night], i * W * SCALE, TOP * SCALE, W * SCALE, H * SCALE, 0, 0, W * SCALE, H * SCALE);
+            ctx.setTransform(SCALE, 0, 0, SCALE, 0, -TOP * SCALE);
+            const t = calm.matches ? 120 : (tick + LOOP - i * 12) % LOOP;
+            DinoWalls.draw(ctx, style, char, { x: 22, base: 410, w: 20, h: 140, age: t - 10 }, tick);
+            DinoWalls.draw(ctx, style, char, { x: 64, base: 410, w: 20, h: 40, age: t - 24 }, tick);
+            Fireball.draw(ctx, tick, 98, 380, false, char);
+            ctx.imageSmoothingEnabled = false;
+            ctx.save();
+            ctx.translate(174, 0);
+            ctx.scale(-1, 1);
+            const img = dinos[char], cell = img.width / 24;
+            ctx.drawImage(img, Math.floor(tick / 10) % 4 * cell, 0, cell, img.height, -32, 410 + 10 - 64, 64, 64);
+            ctx.restore();
+        }
+        requestAnimationFrame(frame);
+    }
+
+    const button = document.getElementById('time');
+    button.addEventListener('click', () => {
+        night = 1 - night;
+        button.textContent = night ? '낮으로 바꾸기' : '밤으로 바꾸기';
+    });
+    Promise.all([Scenery.loaded, ...[...Object.values(dinos), ...ground].map(img => img.decode())]).then(() => {
+        paintBacks();
+        requestAnimationFrame(frame);
+    });
+}
+</script>
+</body>
+</html>

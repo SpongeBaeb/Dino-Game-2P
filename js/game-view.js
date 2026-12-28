@@ -734,7 +734,7 @@ const GameView = (() => {
                 return;
             }
             const alpha = Math.max(0, Math.min(1, (R.HIT_SHOW_TICKS - match.phaseTick) / 14));
-            Walls.shatter(ctx, skinsOf(info, GameRules.attackerId(match)).wall,
+            Walls.shatter(ctx, shooter(match, info),
                 { x, base: H - o.y, w: o.w, h: o.h, flip: match.round === 2 }, s, toward, alpha);
         }
 
@@ -921,7 +921,7 @@ const GameView = (() => {
                 }
                 // 솟은 뒤 지난 시간을 움직인 거리로 셈해, 온라인에서 장면이 건너뛰어도 이어집니다
                 const age = calm.matches ? 99 : (R.ATTACKER_X - o.w - o.x) / GameRules.obstacleSpeed(match, o);
-                Walls.draw(ctx, skinsOf(info, GameRules.attackerId(match)).wall, { x, base: H - o.y, w: o.w, h: o.h, age, flip: match.round === 2 });
+                Walls.draw(ctx, shooter(match, info), { x, base: H - o.y, w: o.w, h: o.h, age });
             }
         }
 
@@ -1179,11 +1179,12 @@ const GameView = (() => {
             overlay.hidden = false;
         }
 
-        /** 도트 버튼 묶음. buttons: [{ label, onClick, primary }]이고, 만들어 둔 버튼을 넣어도 됩니다 */
+        /** 도트 버튼 묶음. buttons: [{ label, onClick, primary }]이고, toMenu나 만들어 둔 버튼을 넣어도 됩니다 */
         function dotButtons(buttons) {
             const row = el('div', 'dot-buttons');
             for (const b of buttons) {
                 if (b instanceof HTMLElement) { row.append(b); continue; }
+                if (b === toMenu) { row.append(menuButton('', b.onClick)); continue; }
                 const button = el('button', b.primary ? 'dot-button go' : 'dot-button', b.label);
                 button.type = 'button';
                 button.addEventListener('click', b.onClick);
@@ -1280,12 +1281,12 @@ const GameView = (() => {
             const meat = skinsOf({ skins }, GameRules.attackerId(night)).meat; // 마지막까지 다툰 고기
             const menu = el('div', 'result-menu');
             const itemFor = b => { // 고기가 고른 줄을 가리킵니다. 마우스를 올리거나 위아래 키로 옮깁니다
-                const item = el('button', b.primary ? 'go' : '');
+                const item = b === toMenu ? menuButton('', b.onClick) : el('button', b.primary ? 'go' : '', b.label);
                 item.type = 'button';
                 const icon = el('canvas');
                 Meats.paint(icon, meat);
-                item.append(icon, b.label);
-                item.addEventListener('click', b.onClick);
+                item.prepend(icon);
+                if (b !== toMenu) item.addEventListener('click', b.onClick);
                 item.addEventListener('pointerenter', () => item.focus());
                 return item;
             };
@@ -1423,7 +1424,7 @@ const GameView = (() => {
             showOverlay('notice', panel);
 
             const OVER_TICKS = 36; // 부딪힌 순간에 누르고 있던 키로 바로 다시 시작하지 않게 합니다
-            const skin = Walls.SKINS[Math.floor(Math.random() * Walls.SKINS.length)].id;
+            const wallOf = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)]; // 이번에는 누구의 벽이 나올지
             const scene = GameRules.createMatch();
             let run = DinoRun.create(), running = false, since = 0, best = loadBest(), record = false, onReady = null, leap = null;
 
@@ -1497,7 +1498,7 @@ const GameView = (() => {
                 for (const o of run.obstacles) {
                     const x = o.x - (run.speed + o.extra) * ahead;
                     if (o.type === 'bird') Pterosaur.draw(ctx, run.over ? 0 : scene.tick, x, H - o.y - o.h);
-                    else Walls.draw(ctx, skin, { x, base: H - o.y, w: o.w, h: o.h, age: 99, flip: false });
+                    else Walls.draw(ctx, wallOf, { x, base: H - o.y, w: o.w, h: o.h, age: 99 });
                 }
                 const r = run.runner, x = r.x + R.BODY / 2;
                 if (running) {
@@ -1538,14 +1539,14 @@ const GameView = (() => {
 
         /**
          * 캐릭터 선택.
-         * players: [{ id: 'p1', label: 'P1', keys: { left, right, ok, wall, meat }, note: '덧붙일 말', slot: 'p1' }]
+         * players: [{ id: 'p1', label: 'P1', keys: { left, right, ok, meat }, note: '덧붙일 말', slot: 'p1' }]
          *          keys가 없는 사람은 다른 컴퓨터에 있거나 AI입니다. 조작 안내의 키캡은 keys를 보고 저절로 만듭니다.
-         *          keys.wall, keys.meat는 스킨을 다음 것으로 바꾸는 키이고, slot은 고른 스킨을 저장할 자리입니다(없으면 id).
+         *          keys.meat는 고기 스킨을 다음 것으로 바꾸는 키이고, slot은 고른 스킨을 저장할 자리입니다(없으면 id).
          * onSkins(id, skins): 스킨을 바꿀 때마다 부릅니다.
          * canPick(id, char): false를 돌려주면 확정을 보류합니다. 서버 응답 뒤 setReady로 확정합니다.
          * 모두 고르기 전에는 자기 카드를 다시 누르거나 결정 키를 다시 눌러 취소할 수 있습니다.
          * canCancel(id): false를 돌려주면 취소를 보류합니다. 서버 응답 뒤 setUnready로 취소합니다.
-         * onDone(chars, skins): 모두 고르면 { p1: 'mort', p2: 'doux' }, { p1: { wall, meat } } 모양으로 부릅니다.
+         * onDone(chars, skins): 모두 고르면 { p1: 'mort', p2: 'doux' }, { p1: { meat } } 모양으로 부릅니다.
          */
         function pickCharacters({ title = '캐릭터를 골라 주세요', players, canPick, canCancel, onSkins, onDone, back }) {
             const state = {};
@@ -1595,7 +1596,7 @@ const GameView = (() => {
                 return { card, face, body, tags, active: false, shown: null };
             });
             // 스킨은 준비를 마친 뒤에도 경기가 시작되기 전까지 바꿀 수 있습니다
-            const skins = {}, pads = el('div', 'pads'), nextSkin = {}, guides = {};
+            const skins = {}, pads = el('div', 'pads'), nextSkin = {}, guides = {}, attacks = {};
             for (const p of locals) {
                 const slot = p.slot || p.id;
                 skins[p.id] = Skins.load(slot);
@@ -1613,6 +1614,13 @@ const GameView = (() => {
                 if (locals.length > 1) steps.append(el('span', 'who', p.label));
                 steps.append(pick, decide);
                 pad.append(steps, group);
+                // 벽과 투사체는 고르는 것이 아니라 공룡을 따라갑니다
+                const attack = el('div', 'attack'), wall = el('canvas', 'wall'), fire = el('canvas', 'fire');
+                const wallName = el('strong'), fireName = el('strong'), attackWords = el('span', 'words');
+                attackWords.append(wallName, fireName);
+                attack.append(wall, fire, attackWords);
+                group.append(attack);
+                attacks[p.id] = { wall, fire, wallName, fireName, shown: null };
                 nextSkin[p.id] = {};
                 for (const kind in Skins.KINDS) {
                     const { label, art } = Skins.KINDS[kind];
@@ -1646,6 +1654,17 @@ const GameView = (() => {
             }
             const notes = players.filter(p => p.note).map(p => el('p', 'note', p.note));
 
+            function showAttack(attack, char) {
+                if (attack.shown === char) return;
+                const { wall, fire, wallName, fireName } = attack;
+                Walls.paint(wall, char);
+                Fireball.paint(fire, char);
+                wallName.textContent = Walls.NAMES[char];
+                fireName.textContent = Fireball.NAMES[char];
+                if (attack.shown) [wall, fire].forEach(picture => bounce(picture, HOP, 420));
+                attack.shown = char;
+            }
+
             const takenBy = (index, except) => players.find(p => p.id !== except && state[p.id].ready && state[p.id].index === index);
 
             function render() {
@@ -1653,6 +1672,7 @@ const GameView = (() => {
                     const { pick, decideWord } = guides[p.id];
                     pick.classList.toggle('off', state[p.id].ready);
                     decideWord.textContent = !state[p.id].ready ? '결정' : allReady() ? '준비!' : '취소';
+                    showAttack(attacks[p.id], CHARACTERS[state[p.id].index]);
                 }
                 nodes.forEach((node, index) => {
                     const { card, body, tags } = node;
@@ -1750,7 +1770,7 @@ const GameView = (() => {
                 }
             }
 
-            const leave = back && backButton(back.label, () => { close(); back.onClick(); });
+            const leave = back && backButton(back.label, () => { close(); back.onClick(); }, back === toMenu);
             let closed = false;
             function close() {
                 if (closed) return;
@@ -1956,13 +1976,29 @@ const GameView = (() => {
         return { draw, drawBackdrop, pickCharacters, play, showPanel, showOffline, endMatch, showResult, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; dust = []; } };
     }
 
-    /** 화면 구석의 돌아가기 버튼. Esc를 눌러도 됩니다. 화면을 닫을 때 remove()를 부릅니다. */
-    function backButton(label, onClick) {
+    /** 메인 메뉴로 돌아가기. 버튼을 받는 곳에 이것을 그대로 넘기면 어디서나 css/to-menu.css의 모양으로 나옵니다. */
+    const toMenu = { label: '메인 메뉴', onClick: () => { location.href = 'index.html'; } };
+
+    function menuButton(className, onClick) {
         const node = document.createElement('button');
+        const face = document.createElement('span');
         node.type = 'button';
-        node.className = 'dot-button back';
-        node.textContent = label;
+        node.className = `to-menu ${className}`.trim();
+        face.textContent = toMenu.label;
+        node.append(face);
         node.addEventListener('click', onClick);
+        return node;
+    }
+
+    /** 화면 구석의 돌아가기 버튼. Esc를 눌러도 됩니다. 화면을 닫을 때 remove()를 부릅니다. */
+    function backButton(label, onClick, menu = false) {
+        const node = menu ? menuButton('back', onClick) : document.createElement('button');
+        if (!menu) {
+            node.type = 'button';
+            node.className = 'dot-button back';
+            node.textContent = label;
+            node.addEventListener('click', onClick);
+        }
         const onKey = e => {
             if (e.code !== 'Escape' || e.repeat) return;
             e.preventDefault();
@@ -2033,5 +2069,5 @@ const GameView = (() => {
         };
     }
 
-    return { mount, backButton, bindControls, createLoop, CHARACTERS, PICK_SHOW_MS };
+    return { mount, toMenu, menuButton, backButton, bindControls, createLoop, CHARACTERS, PICK_SHOW_MS };
 })();

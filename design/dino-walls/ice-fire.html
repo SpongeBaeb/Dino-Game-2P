@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>얼음과 불 새 시안</title>
+<meta name="claude:search" content="DinoJam의 불 벽 두 가지, 얼음 벽 세 가지, 얼음 투사체 두 가지 시안을 실제 경기 배경 위에서 낮과 밤으로 바꿔 가며 비교합니다.">
+<base href="../../">
+<style>
+@font-face { font-family: Galmuri; src: url(assets/guide/Galmuri11-Bold.woff2); }
+* { box-sizing: border-box; }
+:root { color-scheme: dark; }
+body { margin: 0; background: #14283f; color: #fff6dc; font: 16px/1.6 Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+header, section > div:first-child { max-width: 1240px; margin: auto; padding: 0 16px; }
+header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding-block: 22px 4px; }
+h1 { margin: 0; font-size: 32px; line-height: 1.1; color: #ffd23f; }
+h2 { margin: 28px 0 0; font-size: 24px; color: #ffd23f; }
+p { margin: 2px 0 12px; }
+button { min-height: 44px; padding: 0 18px; border: 0; background: #fff6dc; color: #14283f; font: inherit; box-shadow: 0 5px 0 #c98f4e; cursor: pointer; }
+button:active { transform: translateY(3px); box-shadow: 0 2px 0 #c98f4e; }
+button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 3px; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; max-width: 1240px; margin: auto; padding: 0 16px; }
+.row canvas { display: block; width: 100%; }
+section:last-of-type { padding-bottom: 32px; }
+figure { margin: 0; }
+figcaption { padding: 6px 0 0; }
+figcaption b { color: #ffd23f; }
+</style>
+<script src="js/game-rules.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/scenery.js"></script>
+<script src="design/dino-walls/ice-fire.js"></script>
+</head>
+<body>
+<header><h1>얼음과 불 새 시안</h1><button id="time" type="button">밤으로 바꾸기</button></header>
+<section><div><h2>불 벽</h2></div><div class="row">
+<figure data-wall="fire1"><figcaption><b>1. 불기둥</b> 바위 없이 불길만 활활 타올라요.</figcaption></figure>
+<figure data-wall="fire2"><figcaption><b>2. 마그마 바위</b> 녹은 속을 바위 조각이 감싸요.</figcaption></figure>
+</div></section>
+<section><div><h2>얼음 벽</h2></div><div class="row">
+<figure data-wall="ice1"><figcaption><b>1. 얼음 가시</b> 날카로운 얼음이 솟구쳐요.</figcaption></figure>
+<figure data-wall="ice2"><figcaption><b>2. 눈 덮인 빙벽</b> 눈이 쌓이고 고드름이 달렸어요.</figcaption></figure>
+<figure data-wall="ice3"><figcaption><b>3. 깎은 보석</b> 매끈하게 깎은 얼음 보석이에요.</figcaption></figure>
+</div></section>
+<section><div><h2>얼음 투사체</h2></div><div class="row">
+<figure data-shot="shot1"><figcaption><b>1. 얼음 송곳</b> 앞이 길고 뾰족해요.</figcaption></figure>
+<figure data-shot="shot2"><figcaption><b>2. 눈꽃</b> 빙글빙글 돌며 눈보라를 남겨요.</figcaption></figure>
+</div></section>
+<script>
+{
+    const W = 260, H = 210, TOP = 240, SCALE = 3, LOOP = 260, DOT = 64 / 24;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const image = src => Object.assign(new Image(), { src });
+    const dinos = { fire: image('assets/mort.png'), ice: image('assets/doux.png') };
+    const ground = [image('design/dino-walls/img/ground-day.png'), image('design/dino-walls/img/ground-night.png')];
+    const panels = [...document.querySelectorAll('figure')].map((figure, i) => {
+        const { wall, shot } = figure.dataset, high = shot ? 126 : H, zoom = shot ? 1.5 : 1; // 투사체는 작아서 크게 봅니다
+        const canvas = Object.assign(document.createElement('canvas'), { width: W * SCALE, height: high * SCALE });
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', figure.textContent.trim());
+        figure.prepend(canvas);
+        return { ctx: canvas.getContext('2d'), wall, shot, zoom, i };
+    });
+    let night = 0, backs = [];
+
+    /** 배경은 한 번만 그려 두고 공룡마다 이어지는 자리를 잘라 씁니다 */
+    function paintBacks() {
+        backs = ground.map((strip, n) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 800 * SCALE;
+            canvas.height = 450 * SCALE;
+            const c = canvas.getContext('2d');
+            c.scale(SCALE, SCALE);
+            const match = GameRules.createMatch();
+            match.phase = 'playing';
+            match.round = n + 1;
+            match.roundTick = 1;
+            Scenery.draw(c, match);
+            c.imageSmoothingEnabled = false;
+            for (let x = 0; x < 800; x += 160) c.drawImage(strip, x, 408, 160, 42);
+            return canvas;
+        });
+    }
+
+    /** 게임의 벽과 똑같이 솟아오릅니다 */
+    function rise(age) {
+        if (age >= 20) return 1;
+        if (age <= 0) return .05;
+        const t = age / 20;
+        return 1 - Math.pow(1 - t, 3) * Math.cos(t * 8);
+    }
+
+    function drawWall(ctx, name, x, h, age, tick) {
+        const { FINE } = Drafts, art = Drafts.wall(name, h, Math.floor(tick / 5) % 8), tall = rise(age), wide = 1 + (1 - tall) * .35;
+        const width = art.width / FINE * wide, height = art.height / FINE * tall;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(art, x - width / 2, 410 - height, width, height);
+        for (const [mx, my, mw, color] of [[-7, 0, 14, '#5a3a20'], [-6, -1, 2, '#8a5a32'], [4, -1, 3, '#8a5a32'], [-6, 0, 3, '#a8733f'], [2, 0, 3, '#8a5a32']]) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x + mx * DOT, 410 + my * DOT, mw * DOT, DOT);
+        }
+    }
+
+    function frame(now) {
+        const tick = calm.matches ? 120 : now / 1000 * 60;
+        for (const { ctx, wall, shot, zoom, i } of panels) {
+            const { width, height } = ctx.canvas, scale = SCALE * zoom, left = i % 3 * 180, top = shot ? 344 : 450 - height / scale;
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(backs[night], left * SCALE, top * SCALE, width / zoom, height / zoom, 0, 0, width, height);
+            ctx.setTransform(scale, 0, 0, scale, 0, -top * scale);
+            const fire = wall && wall.startsWith('fire'), img = fire ? dinos.fire : dinos.ice, cell = img.width / 24;
+            if (wall) {
+                const t = calm.matches ? 120 : (tick + LOOP - i * 12) % LOOP;
+                drawWall(ctx, wall, 50, 140, t - 10, tick);
+                drawWall(ctx, wall, 118, 40, t - 24, tick);
+            } else {
+                const x = calm.matches ? 50 : 120 - tick * 1.6 % 176;
+                ctx.imageSmoothingEnabled = false;
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(0, 0, 128, 450);
+                ctx.clip();
+                ctx.drawImage(Drafts.shot(shot, Math.floor(tick / 5)), x - 4 * DOT, 399 - 15 * DOT, 40 * DOT, 19 * DOT);
+                ctx.restore();
+            }
+            ctx.imageSmoothingEnabled = false;
+            ctx.save();
+            ctx.translate(wall ? 228 : 162, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(img, Math.floor(tick / 10) % 4 * cell, 0, cell, img.height, -32, 410 + 10 - 64, 64, 64);
+            ctx.restore();
+        }
+        requestAnimationFrame(frame);
+    }
+
+    const button = document.getElementById('time');
+    button.addEventListener('click', () => {
+        night = 1 - night;
+        button.textContent = night ? '낮으로 바꾸기' : '밤으로 바꾸기';
+    });
+    Promise.all([Scenery.loaded, ...[...Object.values(dinos), ...ground].map(img => img.decode())]).then(() => {
+        paintBacks();
+        requestAnimationFrame(frame);
+    });
+}
+</script>
+</body>
+</html>

@@ -202,7 +202,7 @@ const LevelPicker = (() => {
 
         function onKey(e) {
             if (e.ctrlKey || e.metaKey || e.altKey) return;
-            const step = keys.wall.includes(e.code) ? -1 : keys.meat.includes(e.code) ? 1 : 0; // 위아래 키
+            const step = keys.up.includes(e.code) ? -1 : keys.meat.includes(e.code) ? 1 : 0; // 위아래 키
             if (step) {
                 choose(Math.min(2, Math.max(0, s.index + step)));
                 s.pressed[step < 0 ? upName : downName] = 8;

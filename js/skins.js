@@ -1,13 +1,13 @@
 /**
- * 플레이어가 고른 스킨. { wall: 'totem', meat: 'classic' } 모양입니다.
+ * 플레이어가 고른 스킨. { meat: 'classic' } 모양입니다. 벽과 투사체는 스킨이 아니라 공룡을 따라갑니다.
  *
- * 브라우저에 자리(slot)별로 저장합니다: dinojam.wall.p1, dinojam.meat.p1, dinojam.wall.p2 ...
+ * 브라우저에 자리(slot)별로 저장합니다: dinojam.meat.p1, dinojam.meat.p2
  * 싱글과 온라인의 '나'는 p1 자리를 씁니다.
  */
 const Skins = (() => {
     'use strict';
 
-    const KINDS = { wall: { label: '벽', art: Walls }, meat: { label: '고기', art: Meats } };
+    const KINDS = { meat: { label: '고기', art: Meats } };
     const key = (slot, kind) => `dinojam.${kind}.${slot}`;
 
     /** 빠졌거나 모르는 값은 기본 스킨으로 채웁니다. */
@@ -48,7 +48,6 @@ const Skins = (() => {
 
     /**
      * 한 경기에서 다투는 고기는 하나입니다. owner가 고른 고기를 두 사람 모두에게 주어, 넘어가도 모양이 바뀌지 않게 합니다.
-     * 벽은 각자 고른 것을 그대로 씁니다.
      */
     function shareMeat(skins, owner) {
         const { meat } = clean(skins[owner]);

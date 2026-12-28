@@ -28,10 +28,10 @@ test('1위에서 내려오면 Volcano King이 사라지고, 다시 오르면 돌
 });
 
 test('스킨은 id 모양만 검사하고, 없거나 이상하면 기본값을 쓴다', () => {
-    assert.equal(checkChange({ wall: 'bone', meat: 'classic' }, NEW), null);
-    for (const bad of ['', 'A B', '<img>', 'x'.repeat(21), 3, null]) assert.ok(checkChange({ wall: bad }, NEW), String(bad));
-    assert.equal(resolveLook('a', { wall: 'bone' }, NEW).wall, 'bone');
-    assert.deepEqual([resolveLook('a', { wall: '<img>' }, NEW).wall, resolveLook('a', null, NEW).meat], ['totem', 'classic']);
+    assert.equal(checkChange({ meat: 'steak' }, NEW), null);
+    for (const bad of ['', 'A B', '<img>', 'x'.repeat(21), 3, null]) assert.ok(checkChange({ meat: bad }, NEW), String(bad));
+    assert.equal(resolveLook('a', { meat: 'steak' }, NEW).meat, 'steak');
+    assert.deepEqual([resolveLook('a', { meat: '<img>' }, NEW).meat, resolveLook('a', null, NEW).meat], ['classic', 'classic']);
 });
 
 test('목록에서 없어진 칭호가 저장돼 있으면 기본값을 쓴다', () => {
