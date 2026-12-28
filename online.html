@@ -50,7 +50,7 @@
         const guestKey = [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');
         let socket = null;
         let me = null;       // { username, mmr, guest, needsTutorial }. 손님은 mmr이 null입니다
-        let room = null;     // { you, names, rated, friendly, picks, picker, net, loop, unbind, timer }
+        let room = null;     // { you, names, rated, friendly, picks, picker, net, loop, unbind, touch, timer }
         let again = null;    // 친구와의 결과 창이 열려 있을 때만 있는 { asked(), gone() }
 
         const lobby = OnlineLobby.create(view, {
@@ -96,6 +96,7 @@
             if (room.picker) room.picker.close();
             if (room.loop) room.loop.stop();
             if (room.unbind) room.unbind();
+            if (room.touch) room.touch.remove();
             room = null;
         }
 
@@ -165,16 +166,22 @@
             view.resetEffects();
             Object.assign(room, { chars, skins, names }); // 랭크 상대의 이름은 여기서 처음 알게 됩니다
             const { you } = room;
-            const info = { chars, skins, names, you, keys: Settings.labels({ [you]: ['p1', 'p2'] }) };
+            const keyLabels = Settings.labels({ [you]: ['p1', 'p2'] });
+            const info = { chars, skins, names, you, keys: keyLabels };
             const net = NetMatch.create({ player: you, send: input => socket.emit('input', input) });
+            const press = action => net.press(action, performance.now());
             room.net = net;
             room.info = info;
-            room.unbind = GameView.bindControls(Settings.controls({ me: ['p1', 'p2'] }), (player, action) => net.press(action, performance.now()));
+            room.unbind = GameView.bindControls(Settings.controls({ me: ['p1', 'p2'] }), (player, action) => press(action));
+            const touch = room.touch = view.touchControls({ players: [you], onInput: (player, action) => press(action) });
             room.loop = GameView.createLoop({
                 tick() {},
                 frame() {
                     const match = net.view(performance.now());
-                    if (match) view.draw(match, info, net.part());
+                    if (!match) return;
+                    touch.sync(match, match.phase === 'finished');
+                    info.keys = touch.labels(keyLabels);
+                    view.draw(match, info, net.part());
                 }
             });
             room.loop.start();

@@ -40,7 +40,7 @@
         const toMenu = go('메인 메뉴', 'index.html');
         const chars = { p1: 'mort', p2: 'doux' };
         const skins = Skins.shareMeat({ p1: Skins.load('p1'), p2: Skins.random() }, 'p1');
-        const common = { chars, skins, hands: { p1: ['p1', 'p2'] }, touchPlayer: 'p1' };
+        const common = { chars, skins, hands: { p1: ['p1', 'p2'] }, touchPlayers: ['p1'] };
 
         function lessons() {
             view.play({
