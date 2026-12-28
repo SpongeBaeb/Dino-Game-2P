@@ -398,6 +398,10 @@ const LevelPickers = (() => {
         low.width = W / PX;
         low.height = Math.ceil(BAR / PX);
         const g = low.getContext('2d', { willReadFrequently: true });
+        const skin = document.createElement('canvas'); // 테두리 없는 목 살. 머리와 이을 때 한 번 더 덮습니다
+        skin.width = low.width;
+        skin.height = low.height;
+        const k = skin.getContext('2d', { willReadFrequently: true });
         s.spots.forEach((b, i) => place(b, i * W / 3, 0, W / 3, BAR));
 
         /** 머리마다 목이 붙는 자리. 고른 머리가 커지는 만큼 옆 머리가 비켜 서서 겹치지 않습니다 */
@@ -410,25 +414,43 @@ const LevelPickers = (() => {
                 const x = left + (i === 0 ? FRONT : BACK) * dot;
                 left += (BACK + FRONT) * dot;
                 const center = s.picked >= 0 && i === s.index ? smooth(s.picked / 20) : 0; // 고른 머리는 가운데로 달려듭니다
-                return { x: x + ([480, 340, 340][i] - x) * center + jitter(s, i, 1.5), y: 292 - 12 * eager[i].value + wave + hide, dot };
+                return { x: x + ([480, 340, 340][i] - x) * center + jitter(s, i, 1.5), y: 292 - 12 * eager[i].value + wave + hide, dot: dot + .9 * center };
             });
         }
 
-        function necks(at) {
+        /** 가장자리의 흐린 점을 없애 도트로 만듭니다 */
+        function crisp(c) {
+            const image = c.getImageData(0, 0, low.width, low.height), d = image.data;
+            for (let i = 3; i < d.length; i += 4) d[i] = d[i] < 128 ? 0 : 255;
+            c.putImageData(image, 0, 0);
+        }
+        const neckWidth = at => 28 * at.dot / PX;
+        function neckPath({ x, y }, i, shift = 0) {
+            const p = new Path2D(), root = 400 + (i - 1) * 46;
+            p.moveTo(x / PX + shift, y / PX);
+            p.bezierCurveTo(x / PX + shift, (y + 60) / PX, root / PX + shift, (y + 50) / PX, root / PX + shift, 180);
+            return p;
+        }
+        /** 등 쪽만 어두운 목 살 */
+        function paintSkin(at, i) {
+            const w = neckWidth(at), back = i === 0 ? 1 : -1;
+            k.globalCompositeOperation = 'source-over';
+            k.clearRect(0, 0, skin.width, skin.height);
+            k.lineWidth = w;
+            k.strokeStyle = light;
+            k.stroke(neckPath(at, i));
+            k.globalCompositeOperation = 'source-atop';
+            k.strokeStyle = dark;
+            k.stroke(neckPath(at, i, back * w * .78));
+            crisp(k);
+        }
+
+        function necks(at, order) {
             g.clearRect(0, 0, low.width, low.height);
-            g.lineCap = 'round';
-            const paths = at.map(({ x, y }, i) => {
-                const p = new Path2D(), root = 400 + (i - 1) * 46;
-                p.moveTo(x / PX, y / PX);
-                p.bezierCurveTo(x / PX, (y + 60) / PX, root / PX, (y + 50) / PX, root / PX, 180);
-                return p;
-            });
             const body = new Path2D();
             body.ellipse(400 / PX, 176, 58, 28, 0, 0, Math.PI * 2);
-            const order = [0, 1, 2].sort((a, b) => (a === s.index) - (b === s.index));
-            const width = i => 28 * at[i].dot / PX;
             g.strokeStyle = CREAM;
-            order.forEach(i => { g.lineWidth = width(i) + 11; g.stroke(paths[i]); });
+            order.forEach(i => { g.lineWidth = neckWidth(at[i]) + 11; g.stroke(neckPath(at[i], i)); });
             g.lineWidth = 11;
             g.stroke(body);
             g.strokeStyle = ink;
@@ -437,14 +459,13 @@ const LevelPickers = (() => {
             g.fillStyle = dark;
             g.fill(body);
             for (const i of order) {
-                g.strokeStyle = ink; g.lineWidth = width(i) + 5; g.stroke(paths[i]);
-                g.strokeStyle = dark; g.lineWidth = width(i); g.stroke(paths[i]);
-                g.strokeStyle = light; g.lineWidth = width(i) * .45; g.stroke(paths[i]);
+                g.strokeStyle = ink;
+                g.lineWidth = neckWidth(at[i]) + 5;
+                g.stroke(neckPath(at[i], i));
+                paintSkin(at[i], i);
+                g.drawImage(skin, 0, 0);
             }
-            // 가장자리의 흐린 점을 없애 도트로 만듭니다
-            const image = g.getImageData(0, 0, low.width, low.height), d = image.data;
-            for (let i = 3; i < d.length; i += 4) d[i] = d[i] < 128 ? 0 : 255;
-            g.putImageData(image, 0, 0);
+            crisp(g);
         }
 
         return {
@@ -457,18 +478,28 @@ const LevelPickers = (() => {
             },
             draw(ctx) {
                 heads.update(eager, () => ({ body: false, bubble: .5 }));
-                const at = joints();
+                const at = joints(), order = [0, 1, 2].sort((a, b) => (a === s.index) - (b === s.index)); // 고른 머리를 맨 앞에
                 ctx.fillStyle = css(tone.map(v => Math.min(255, Math.max(0, v.value))));
                 ctx.fillRect(0, 0, W, H);
                 if (s.index === 2) burstLines(ctx, 400, 300);
                 halftone(ctx);
-                necks(at);
+                necks(at, order);
                 ctx.imageSmoothingEnabled = false;
                 ctx.drawImage(low, 0, 0, low.width * PX, low.height * PX);
-                [0, 1, 2].sort((a, b) => (a === s.index) - (b === s.index)).forEach(i => {
+                order.forEach(i => {
                     const { x, y } = at[i], on = i === s.index, flip = i === 0;
-                    const dot = at[i].dot + (on && s.picked >= 0 ? .9 * smooth(s.picked / 20) : 0);
+                    const dot = at[i].dot;
                     drawFace(ctx, heads[i], x + (flip ? 1 : -1) * NECK[0] * dot, y - NECK[1] * dot, dot, flip);
+                    // 머리 밑 테두리를 목 살로 덮어서 이음선을 없앱니다
+                    paintSkin(at[i], i);
+                    const sag = i === 0 ? 4 : 0, half = 17 * dot; // 조는 머리는 조금 처져 있습니다
+                    const band = (image, from, to) => {
+                        const x0 = Math.round((x - half) / PX), y0 = Math.round((y + from * dot) / PX);
+                        const wide = Math.round(half * 2 / PX), tall = Math.round((y + to * dot) / PX) - y0;
+                        ctx.drawImage(image, x0, y0, wide, tall, x0 * PX, y0 * PX, wide * PX, tall * PX);
+                    };
+                    band(skin, 1 + sag, 8 + sag);
+                    band(low, 8 + sag, 14 + sag);
                 });
                 if (s.picked < 0) LEVELS.forEach((l, i) => {
                     const { x, dot } = at[i], on = i === s.index;

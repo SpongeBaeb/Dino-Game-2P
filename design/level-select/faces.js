@@ -85,58 +85,43 @@ const Faces = (() => {
             g.translate(OX, OY + (easy ? 3 + breath * 2 : 0));
             if (tilt) { g.translate(22 - tilt * 24, 44); g.rotate(tilt); g.translate(-22, -44); }
 
-            const turn = open * .62;
-            const jawPoint = (x, y) => [34 + x * Math.cos(turn) - y * Math.sin(turn), 28 + x * Math.sin(turn) + y * Math.cos(turn)];
-            const upper = new Path2D('M4 46 L1 38 V13 Q1 -5 19 -5 H42 Q53 -5 57 5 H69 Q80 6 80 16 Q80 27 70 27 H46 Q38 27 38 35 V46 Z');
-            const jaw = new Path2D();
-            {
-                const at = (x, y) => jawPoint(x, y).join(' ');
-                jaw.addPath(new Path2D(`M${at(-4, -2)} L${at(34, 0)} Q${at(43, 1)} ${at(41, 7)} Q${at(39, 13)} ${at(30, 13)} L${at(2, 15)} L${at(-8, 12)} Z`));
-            }
+            // 머리와 턱은 한 덩어리입니다. 턱을 따로 끼우면 기계처럼 보여서, 입을 벌리면 턱선만 말랑하게 늘어납니다
+            const gap = open > .12 ? 4 + open * 15 : 0, chin = 41 + open * 11;
+            const head = new Path2D(`M1 13 Q1 -5 19 -5 H42 Q53 -5 57 5 H68 Q82 6 82 19 Q82 26 79 30 Q79 ${chin} 64 ${chin} H50 Q42 ${chin} 37 47 H6 Q1 46 1 38 Z`);
             const front = easy ? [[44, 56], [66, 72], [74, 90], [72, 110]] : hard ? [[36, 60], [35, 78], [40, 110]] : [[40, 60], [48, 80], [50, 110]];
-            const body = poly([[8, 38], [36, 38], ...front, [-4, 110], [4, 80]]);
-            const cave = poly([[36, 25], [74, 25], jawPoint(38, 3), jawPoint(0, 3)]);
+            const body = poly([[6, 38], [37, 38], ...front, [-4, 110], [4, 80]]);
             const spikes = [[8, 0], [20, 1], [32, 2]].map(([y, d]) => new Path2D(`M4 ${y - 6} Q${-10 + d} ${y - 6} ${-8 + d} ${y + 1} Q${-7 + d} ${y + 6} 4 ${y + 6} Z`));
+            const parts = hasBody ? [body, head] : [head];
 
             // 스티커처럼 두른 밝은 테두리
-            for (const p of [...(hasBody ? [body] : []), cave, jaw, upper, ...spikes]) stroke(p, CREAM, 11);
-
+            for (const p of [...parts, ...spikes]) stroke(p, CREAM, 11);
+            for (const s of spikes) { stroke(s, ink, 5); fill(s, crest); }
+            for (const p of parts) stroke(p, ink, 5); // 테두리를 먼저 다 그려야 목에 이음선이 안 생깁니다
             if (hasBody) {
-                stroke(body, ink, 5);
                 fill(body, light);
                 inside(body, () => {
-                    fill(poly([[-20, 30], [18, 30], [14, 110], [-20, 110]]), dark);
+                    fill(poly([[-20, 30], [11, 30], [9, 110], [-20, 110]]), dark);
                     const from = hard ? 24 : 26;
-                    fill(poly([[from, 52], [90, 52], [90, 110], [from - 4, 110]]), BELLY);
+                    fill(new Path2D(`M${from - 4} 112 L${from} 66 Q${from + 1} 56 ${from + 12} 56 H90 V112 Z`), BELLY);
                     if (easy) fill(poly([[20, 100], [90, 94], [90, 120], [20, 120]]), BELLY_DARK);
                 });
             }
-
-            if (open > .04) {
-                stroke(cave, ink, 5);
-                fill(cave, MOUTH);
-                inside(cave, () => {
-                    const [tx, ty] = jawPoint(20, -1);
-                    g.save();
-                    g.translate(tx, ty);
-                    g.rotate(turn);
-                    fill(oval(0, 0, 17, 5), TONGUE);
-                    g.restore();
-                });
-            }
-            stroke(jaw, ink, 5);
-            fill(jaw, light);
-            inside(jaw, () => line([jawPoint(-8, 13), jawPoint(2, 14), jawPoint(42, 10)], dark, 5));
-            for (const s of spikes) { stroke(s, ink, 5); fill(s, crest); }
-            stroke(upper, ink, 5);
-            fill(upper, light);
-            inside(upper, () => {
-                fill(poly([[-5, -8], [8, -8], [12, 20], [12, 50], [-5, 50]]), dark);
-                line([[46, 28], [72, 28]], dark, 4);
+            fill(head, light);
+            inside(head, () => {
+                fill(poly([[-5, -8], [8, -8], [11, 20], [11, 50], [-5, 50]]), dark);
+                line([[48, chin], [66, chin], [78, chin - 8]], dark, 5);
             });
-            fill(poly([[69, 11], [73, 11], [73, 15], [69, 15]]), ink);
+            fill(poly([[70, 11], [74, 11], [74, 15], [70, 15]]), ink);
+
+            // 입
+            if (gap) {
+                const mouth = new Path2D(`M49 27 Q62 30 76 26 Q77 ${28 + gap} 64 ${28 + gap} Q50 ${28 + gap} 49 27 Z`);
+                stroke(mouth, ink, 4);
+                fill(mouth, MOUTH);
+                inside(mouth, () => fill(oval(61, 30 + gap, 10, gap * .45), TONGUE));
+            } else stroke(new Path2D('M46 25 Q50 31 62 30 Q72 30 78 27'), ink, 3);
             // 이빨은 뭉툭하게 몇 개만. 배고픈 얼굴은 덧니 하나, 굶주린 얼굴은 두 개
-            if (!easy) for (const x of hard ? [52, 67] : [66]) fill(new Path2D(`M${x - 4} 27 V31 Q${x} 38 ${x + 4} 31 V27 Z`), WHITE);
+            if (!easy) for (const x of hard ? [56, 69] : [69]) fill(new Path2D(`M${x - 3} 28 V31 Q${x} 36 ${x + 3} 31 V28 Z`), WHITE);
 
             // 눈. 눈동자를 크게 그려야 순해 보입니다
             const ex = 26, ey = 17;
@@ -180,15 +165,10 @@ const Faces = (() => {
             }
 
             // 침
-            if (!easy && open > .08) {
-                const [jx, jy] = jawPoint(35, 6);
-                const drop = (x, y, long, w) => {
-                    line([[x, y], [x, y + long]], WATER_EDGE, w + 2);
-                    line([[x, y], [x, y + long]], WATER, w);
-                };
-                const beat = t % 80 / 80;
-                drop(jx, jy, 5 + beat * (hard ? 18 : 12) * (.5 + eager / 2), 3);
-                if (hard) drop(59, 30, 8 + Math.sin(t / 13) * 4, 2);
+            if (!easy) {
+                const long = 5 + t % 80 / 80 * (hard ? 18 : 12) * (.5 + eager / 2), y = 29 + gap * .6;
+                line([[75, y], [75, y + long]], WATER_EDGE, 5);
+                line([[75, y], [75, y + long]], WATER, 3);
             }
             // 콧김
             if (hard) {
