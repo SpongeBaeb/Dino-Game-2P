@@ -115,7 +115,7 @@
         return Math.round(R.MAX_COOLDOWN_TICKS - progress(match) * (R.MAX_COOLDOWN_TICKS - R.MIN_COOLDOWN_TICKS));
     }
     function secondsLeft(match) {
-        return Math.ceil((R.ROUND_TICKS - match.roundTick) / R.TICKS_PER_SECOND);
+        return Math.max(0, Math.ceil((R.ROUND_TICKS - match.roundTick) / R.TICKS_PER_SECOND));
     }
     /** 지금 아래 키를 떼면 큰 벽이 나가는지 */
     function bigWallReady(match) {

@@ -33,7 +33,7 @@ const User = {
     // Find user by ID
     async findById(id) {
         const result = await db.query(
-            'SELECT id, username, email, mmr, created_at, last_login FROM users WHERE id = $1', // mmr 추가
+            'SELECT id, username, email, mmr, is_banned, ban_reason, created_at, last_login FROM users WHERE id = $1',
             [id]
         );
         return result.rows[0];

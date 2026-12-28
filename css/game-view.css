@@ -67,7 +67,7 @@ body.game-page {
 }
 
 .stage h1, .stage h2, .stage p { margin: 0; }
-.stage h1, .stage h2 { font-family: var(--display); font-weight: 700; line-height: 1.15; }
+.stage h1, .stage h2 { font-weight: 700; line-height: 1.15; }
 .stage h1 { font-size: 4.4cqw; }
 .stage h2 { font-size: 3cqw; }
 .stage p { font-size: 1.9cqw; line-height: 1.5; }
@@ -75,7 +75,7 @@ body.game-page {
 .stage .buttons { display: flex; gap: 1.4cqw; }
 
 .stage button, .stage a.button {
-    font-family: var(--display);
+    font-family: var(--body);
     font-size: 2cqw;
     font-weight: 700;
     line-height: 1.2;
@@ -113,6 +113,7 @@ body.game-page {
     padding: 1.2cqw 1cqw 1.4cqw;
     background: #fff;
     color: var(--ink);
+    font-family: var(--display);
     font-size: 1.8cqw;
 }
 
@@ -148,3 +149,26 @@ body.game-page {
 @media (prefers-reduced-motion: reduce) {
     .picker .dino { animation: none; }
 }
+
+/* 온라인 로비 */
+.stage .lobby { display: flex; align-items: stretch; gap: 2cqw; }
+.stage .lobby .panel { justify-content: center; padding: 2.6cqw 3.4cqw; }
+.stage .lobby .me { width: 40cqw; }
+.stage .lobby .ranking { width: 32cqw; justify-content: flex-start; gap: 1.2cqw; }
+.stage .lobby ol { width: 100%; margin: 0; padding: 0; list-style: none; font-size: 1.7cqw; }
+
+.stage .lobby li {
+    display: grid;
+    grid-template-columns: 3cqw 1fr auto;
+    gap: .8cqw;
+    padding: .45cqw .8cqw;
+    border-radius: .6cqw;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+
+.stage .lobby li.mine { background: #fff0b8; font-weight: 700; }
+.stage .lobby li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage .lobby .rating { font-weight: 700; font-size: 2.2cqw; }
+/* 상태가 바뀌어도 버튼이 움직이지 않도록 자리를 미리 둡니다 */
+.stage .lobby .status { min-height: 5.8cqw; display: grid; place-items: center; }
