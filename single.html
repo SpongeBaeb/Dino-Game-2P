@@ -39,6 +39,7 @@
                     id: 'p1', label: '나',
                     keys: { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], ok: ['Space', 'Enter'], wall: ['KeyW', 'ArrowUp'], meat: ['KeyS', 'ArrowDown'] }
                 }],
+                back: toMenu,
                 onDone({ p1 }, mine) {
                     const others = ['mort', 'doux', 'tard', 'vita'].filter(char => char !== p1);
                     chooseLevel({ p1, p2: others[Math.floor(Math.random() * others.length)] }, { p1: mine.p1, p2: Skins.random() });
@@ -47,7 +48,7 @@
         }
 
         function chooseLevel(chars, skins, level) {
-            LevelPicker.open(view, { char: chars.p2, level, onPick: picked => startMatch(chars, skins, picked) });
+            LevelPicker.open(view, { char: chars.p2, level, onPick: picked => startMatch(chars, skins, picked), back: { label: '캐릭터 선택', onClick: chooseCharacter } });
         }
 
         function startMatch(chars, skins, level) {

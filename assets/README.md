@@ -8,11 +8,12 @@
 |---|---|---|---|
 | `mort.png`, `doux.png`, `tard.png`, `vita.png` | 576×24, 24×24가 24칸 | 캐릭터 | 0~3 대기, 4~9 달리기, 14~16 피격, 18~23 슬라이드 |
 | `explosion.png` | 432×48, 48×48이 9칸 | 피격, 2단 점프 | |
-| `background.png` | 2675×1338, 4.8MB | 지금 경기 배경 | 새 경기 화면은 이 그림으로 만든 `scenery/`의 WebP(모두 합쳐 약 0.22MB)를 불러옴. 원본이라 지우거나 압축하지 않음 |
 
 ## 지금은 쓰지 않음
 
-`fireball.png`, `wall.png`, `background.png`는 화면에서 불러오지 않습니다. `background.png`는 `scenery/`를 다시 만들 때 쓰는 원본입니다.
+`fireball.png`, `wall.png`는 화면에서 불러오지 않습니다.
+
+`scenery/`와 `menu/`의 `mountain.png`, `hills.png`, `meadow.png`는 `tools/draw-scenery.py`가 그린 도트 배경입니다. 색과 모양은 그 파일에서 고칩니다.
 
 ## 삭제함 (2026-12-28)
 

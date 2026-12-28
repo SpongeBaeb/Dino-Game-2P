@@ -333,6 +333,19 @@ body.game-page {
 .stage .dot-button:active:not(:disabled) { transform: none; padding-bottom: 0; box-shadow: var(--edge); }
 .stage .dot-button:focus-visible { outline: calc(var(--u) * 3) solid #fff; outline-offset: calc(var(--u) * 4); }
 
+/* 화면 구석의 돌아가기 버튼 */
+.stage .dot-button.back {
+    --u: calc(100cqw / 1280);
+    --pixel: Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    --edge: 0 calc(var(--u) * -4) 0 #0a1626, 0 calc(var(--u) * 4) 0 #0a1626, calc(var(--u) * -4) 0 0 #0a1626, calc(var(--u) * 4) 0 0 #0a1626;
+    position: absolute;
+    right: calc(var(--u) * 40);
+    top: calc(var(--u) * 40);
+    height: calc(var(--u) * 56);
+    padding-inline: calc(var(--u) * 20);
+    font-size: calc(var(--u) * 22);
+}
+
 .result-card {
     position: absolute;
     left: calc(var(--u) * 56);
