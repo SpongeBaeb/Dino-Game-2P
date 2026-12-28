@@ -21,6 +21,7 @@
     <script src="js/sound-effects.js"></script>
     <script src="js/sound.js"></script>
     <script src="js/match-sound.js"></script>
+    <script src="js/dino-run.js"></script>
     <script src="js/game-view.js"></script>
     <script src="js/net-match.js"></script>
     <script src="js/online-lobby.js"></script>
@@ -192,6 +193,11 @@
         function connect() {
             view.showPanel({ title: '서버에 연결하고 있습니다', busy: true, buttons: [toMenu] });
             socket = io({ auth: { token } });
+            let offline = null; // 연결이 끊긴 동안의 달리기 화면
+            const showOffline = title => { // 다시 연결을 시도할 때마다 불리므로, 하던 판은 그대로 둡니다
+                if (offline) offline.lost(title);
+                else offline = view.showOffline({ title, lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
+            };
             let blocked = false; // 다시 연결해도 소용없는 이유로 멈춘 상태
 
             const showBanned = () => view.showPanel({ title: '이용이 제한된 계정입니다', buttons: [toMenu] });
@@ -199,11 +205,11 @@
             socket.on('connect_error', error => {
                 if (error.message === 'unauthorized') return askLogin('로그인한 지 오래되어 다시 로그인해야 합니다.');
                 if (error.message === 'banned') return showBanned();
-                view.showPanel({ title: '서버에 연결할 수 없습니다', lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
+                showOffline('서버에 연결할 수 없습니다');
             });
             socket.on('disconnect', () => {
                 leaveRoom();
-                if (!blocked) view.showPanel({ title: '연결이 끊겼습니다', lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
+                if (!blocked) showOffline('연결이 끊겼습니다');
             });
             socket.on('banned', () => {
                 blocked = true;
@@ -220,7 +226,8 @@
             socket.on('me', data => {
                 me = data;
                 localStorage.setItem('username', me.username); // 관리자가 닉네임을 바꿨을 수 있습니다
-                showLobby();
+                const enter = () => { offline = null; showLobby(); };
+                if (offline) offline.back(enter); else enter();
             });
             socket.on('waiting', lobby.searching);
             socket.on('hosting', ({ code }) => lobby.hosting(code));
@@ -238,7 +245,7 @@
         }
 
         if (!token) askLogin('온라인 대전은 MMR을 기록하기 때문에 계정이 필요합니다.');
-        else if (typeof io === 'undefined') view.showPanel({ title: '서버에 연결할 수 없습니다', lines: ['게임 서버가 켜져 있는지 확인해 주세요.'], buttons: [toMenu] });
+        else if (typeof io === 'undefined') view.showOffline({ title: '서버에 연결할 수 없습니다', lines: ['게임 서버가 켜져 있는지 확인해 주세요.'], buttons: [toMenu] });
         else connect();
     </script>
 </body>

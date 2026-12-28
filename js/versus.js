@@ -119,11 +119,28 @@ const Versus = (() => {
         ctx.restore();
     }
 
+    /** 카운트다운 숫자. 위쪽 시계 자리에서 내려오고, 끝나면 다시 올라가 시계가 됩니다. */
     function count(ctx, tick) {
-        const left = Math.max(1, Math.ceil((R.COUNTDOWN_TICKS - tick) / R.TICKS_PER_SECOND));
-        const size = calm.matches ? 1 : 1 + .28 * (1 - smooth(tick % R.TICKS_PER_SECOND / 9));
+        const second = R.TICKS_PER_SECOND, at = tick % second;
+        const left = Math.max(1, Math.ceil((R.COUNTDOWN_TICKS - tick) / second));
+        const CLOCK = 40 / 96; // 시계 글자와의 크기 비율
+        let size = 1, y = 200, alpha = 1;
+        if (!calm.matches) {
+            const home = Math.min(smooth(tick / 16), smooth((R.COUNTDOWN_TICKS - tick) / 16)); // 0은 시계 자리
+            y = 34 + 166 * home;
+            size = CLOCK + (1 - CLOCK) * home;
+            if (tick >= second && at < 10) { // 다음 숫자가 작게 나와 커졌다가 제자리로
+                size *= .5 + .5 * smooth(at / 6) + .22 * Math.sin(Math.PI * at / 10);
+                alpha = Math.min(1, .3 + at / 5);
+            } else if (left > 1 && at > second - 8) { // 앞 숫자가 줄어들며 자리를 비킴
+                const p = (at - second + 8) / 8;
+                size *= 1 - .5 * p;
+                alpha = 1 - .7 * p;
+            }
+        }
         ctx.save();
-        ctx.translate(W / 2, 200);
+        ctx.globalAlpha = alpha;
+        ctx.translate(W / 2, y);
         ctx.scale(size, size);
         ctx.font = NUMBER;
         ctx.textAlign = 'center';

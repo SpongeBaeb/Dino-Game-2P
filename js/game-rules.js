@@ -398,6 +398,6 @@
     return {
         RULES, createMatch, input, step, forfeit, winner, clone,
         runnerId, attackerId, roleOf, speed, obstacleSpeed, cooldownTicks,
-        secondsLeft, bigWallReady, runnerBox, overlaps, screenX
+        secondsLeft, bigWallReady, runnerInput, fall, runnerBox, overlaps, screenX
     };
 });
