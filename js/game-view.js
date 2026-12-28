@@ -19,8 +19,11 @@ const GameView = (() => {
     const PICK_SHOW_MS = 750; // 마지막 사람이 고른 뒤 움직임을 보여 주는 시간
     const KNOCK_BACK = 30; // 맞은 공룡이 밀려나는 거리
     const DOT = 64 / 24; // 공룡 그림의 도트 한 칸
-    // 고기가 넘어가는 장면(맞는 장면이 끝난 뒤의 틱): 놓치고, 알아채고, 새 주인이 물고, 돌아서 달아납니다
-    const DROP_AT = 24, NOTICE_AT = 44, SNATCH_AT = 80, FLEE_AT = 87;
+    // 고기가 넘어가는 장면(맞는 장면이 끝난 뒤의 틱): 화산이 터져 놀라고, 놓치고, 알아채고, 새 주인이 물고, 돌아서 달아납니다
+    const BOOM_AT = 14, DROP_AT = 20, NOTICE_AT = 50, SNATCH_AT = 80, FLEE_AT = 90, HOME_AT = 124;
+    /** assets/faces.png의 줄. 칸은 공룡 넷 x 서 있는 동작 4칸입니다 */
+    const FACE = { smug: 0, shock: 1, angry: 2, hungry: 3 };
+    const FACE_ORDER = ['mort', 'doux', 'tard', 'vita'];
     // 맞는 순간: 잠깐 멈췄다가(HIT_STOP) SLOW_END까지 느리게 보여 주고, HIT_SHOW_TICKS에 원래 속도로 돌아옵니다
     const HIT_STOP_TICKS = 6, SLOW_END = 62, SLOW_SPEED = .16, FADE_TICKS = 24;
     const COLORS = { p1: '#1c6fd1', p2: '#c93a26', ink: '#14283f' };
@@ -35,7 +38,7 @@ const GameView = (() => {
         return img;
     }
     const images = {};
-    for (const name of [...CHARACTERS, 'background', 'explosion']) images[name] = loadImage(name);
+    for (const name of [...CHARACTERS, 'explosion', 'faces']) images[name] = loadImage(name);
     const ready = img => img.complete && img.naturalWidth > 0;
 
     /** 잠깐 재생하는 움직임. 움직임 줄이기 설정에서는 재생하지 않습니다. */
@@ -173,32 +176,30 @@ const GameView = (() => {
         // ---------- 장면 ----------
 
         function drawScenery(match) {
-            ctx.fillStyle = '#3f9df5';
-            ctx.fillRect(-W, 0, W * 3, H);
-            const bg = images.background;
-            if (ready(bg)) {
-                const h = 440, w = h * bg.naturalWidth / bg.naturalHeight;
-                ctx.imageSmoothingEnabled = true;
-                const x = (W - w) / 2, y = H - R.GROUND_Y - h + 16;
-                ctx.drawImage(bg, x, y, w, h);
-                // 확대하면 화면 밖이 조금 보이므로, 양옆에 뒤집은 배경을 이어 붙입니다
-                for (const edge of [x, x + w]) {
-                    ctx.save();
-                    ctx.translate(edge, 0);
-                    ctx.scale(-1, 1);
-                    ctx.drawImage(bg, edge === x ? 0 : -w, y, w, h);
-                    ctx.restore();
-                }
-            }
+            Scenery.draw(ctx, match);
             const scroll = distance(match) * (match.round === 1 ? 1 : -1);
             const start = -ground.width - (((scroll % ground.width) + ground.width) % ground.width);
             ctx.imageSmoothingEnabled = false;
             for (let x = start; x < W + ground.width; x += ground.width) {
                 ctx.drawImage(ground.tile, Math.round(x), H - R.GROUND_Y, ground.width, R.GROUND_Y);
             }
+            Scenery.tintGround(ctx, match, H - R.GROUND_Y, R.GROUND_Y);
         }
 
-        function drawDinos(match, info) {
+        /**
+         * 공룡 뒤로 번지는 화산빛. 언덕이 어두워진 만큼 공룡이 도드라지게 합니다.
+         * 장애물보다 먼저 그리므로 불덩이나 벽을 가리지 않습니다.
+         */
+        function halo(cx, bottom, strength) {
+            const y = H - bottom - 30, radius = 60;
+            const light = ctx.createRadialGradient(cx, y, 8, cx, y, radius);
+            for (const [at, alpha] of [[0, .52], [.4, .43], [.7, .17], [1, 0]]) light.addColorStop(at, `rgba(255,190,112,${alpha * strength})`);
+            ctx.fillStyle = light;
+            ctx.fillRect(cx - radius, y - radius, radius * 2, Math.min(radius * 2, H - R.GROUND_Y - y + radius));
+        }
+
+        /** light를 주면 공룡 대신 그 자리의 후광만 그립니다 */
+        function drawDinos(match, info, light = 0) {
             const mirrored = match.round === 2;
             const running = match.phase === 'playing';
             const runFrame = 4 + Math.floor(distance(match) / 30) % 6;
@@ -241,25 +242,56 @@ const GameView = (() => {
                 frame = act.running ? 4 + Math.floor(after / 3) % 6 : idleFrame;
                 angle = 0;
             }
-            sprite(images[info.chars[GameRules.runnerId(match)]], frame, 64, runnerX, runnerY - (flat ? 8 : 10), runnerFlip, angle, flat ? .78 : 1);
+            if (light) halo(runnerX, runnerY - 10, light);
+            else if (scene && scene.runner) actor(info.chars[GameRules.runnerId(match)], scene.runner, frame, runnerX, runnerY - 10, runnerFlip);
+            else sprite(images[info.chars[GameRules.runnerId(match)]], frame, 64, runnerX, runnerY - (flat ? 8 : 10), runnerFlip, angle, flat ? .78 : 1);
 
             // 공격자는 앞서 달리다가, 공격할 때만 주자를 돌아봅니다
             const a = match.attacker;
             const facingRunner = a.recoil > 0 || a.charging || !running;
             const shake = a.charging && !calm.matches ? Math.sin(match.tick * 1.6) * 1.5 : 0;
-            const act = scene ? scene.attacker : { hop: 0, squash: 1 };
-            const attackerY = act.hop + (!over ? a.y : match.phase === 'finished' ? R.GROUND_Y : settle(a.y, blow ? slowTicks(match) : match.phaseTick));
-            const attackerFrame = running ? runFrame : idleFrame;
-            const attackerFlip = facingRunner !== mirrored;
-            sprite(images[info.chars[GameRules.attackerId(match)]], attackerFrame, 64,
-                center(a) + shake, attackerY - 10, attackerFlip, 0, act.squash);
+            const act = scene && scene.attacker;
+            const attackerX = act ? onScreen(match, act.x) : center(a) + shake;
+            const attackerY = (act ? act.hop : 0) + (!over ? a.y : match.phase === 'finished' ? R.GROUND_Y : settle(a.y, blow ? slowTicks(match) : match.phaseTick));
+            const attackerFrame = running ? runFrame : act && act.running ? 4 + Math.floor(after / 3) % 6 : idleFrame;
+            const attackerFlip = act ? act.left !== mirrored : facingRunner !== mirrored;
+            if (light) return halo(attackerX, attackerY - 10, light);
+            const attackerId = info.chars[GameRules.attackerId(match)];
+            if (act) actor(attackerId, act, attackerFrame, attackerX, attackerY - 10, attackerFlip);
+            else sprite(images[attackerId], attackerFrame, 64, attackerX, attackerY - 10, attackerFlip, 0);
 
             // 빼앗은 고기는 라운드가 끝날 때까지 빼앗긴 쪽의 고기 그대로입니다
             const meat = skinsOf(info, GameRules.attackerId(match)).meat;
             drawMeat(match,
-                { img: images[info.chars[GameRules.attackerId(match)]], x: center(a) + shake, y: attackerY, frame: attackerFrame, flip: attackerFlip, squash: act.squash, meat },
-                { img: images[info.chars[GameRules.runnerId(match)]], x: runnerX, y: runnerY, frame, flip: runnerFlip, meat });
-            if (scene) drawFeelings(match, scene, after, center(a), attackerY, runnerX, runnerY);
+                { img: images[attackerId], x: attackerX, y: attackerY, frame: attackerFrame, flip: attackerFlip, meat },
+                { img: images[info.chars[GameRules.runnerId(match)]], x: runnerX, y: runnerY, frame, flip: runnerFlip, bend: scene && scene.runner ? scene.runner.bend : 0, meat });
+            if (scene) drawFeelings(scene, after, attackerX, attackerY, runnerX, runnerY);
+        }
+
+        /**
+         * 고기가 넘어가는 장면의 공룡. 원래 도트를 그대로 쓰고 발을 땅에 둔 채 기울이거나 눌러 줍니다.
+         * face는 표정 그림의 줄 이름(서 있을 때만), bend는 고개를 숙인 도트 칸 수입니다.
+         */
+        function actor(id, act, frame, cx, bottom, flip) {
+            const face = act.face && ready(images.faces);
+            const img = face ? images.faces : images[id];
+            if (!ready(img)) return;
+            const sx = (face ? FACE_ORDER.indexOf(id) * 4 + frame : frame) * 24;
+            const sy = face ? FACE[act.face] * 24 : 0;
+            const NECK = 13;
+            const bend = Math.round(act.bend);
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.translate(cx, H - bottom - 3 * DOT);
+            ctx.scale(flip ? -DOT : DOT, DOT);
+            ctx.rotate(act.angle);
+            ctx.scale(1, act.squash);
+            ctx.translate(-12, -21);
+            if (bend) {
+                ctx.drawImage(img, sx, sy + NECK, 24, 24 - NECK, 0, NECK, 24, 24 - NECK);
+                ctx.drawImage(img, sx, sy, 24, NECK, bend / 3, bend, 24, NECK);
+            } else ctx.drawImage(img, sx, sy, 24, 24, 0, 0, 24, 24);
+            ctx.restore();
         }
 
         /** 끝난 순간의 높이에서 땅까지 내려오는 높이 */
@@ -333,78 +365,93 @@ const GameView = (() => {
         }
 
         // ---------- 고기가 넘어가는 장면 ----------
-        // 맞고 끝나면: 도망가던 공룡이 비웃다가 고기를 흘리고, 쓰러졌던 공룡이 일어나 낚아채 제자리로 달아납니다.
-        // 60초를 버티면: 도망가던 공룡이 지쳐 고기를 떨어뜨리고, 쫓던 공룡이 따라잡아 빼앗습니다.
+        // 화산이 터지는 소리에 도망가던 공룡이 펄쩍 뛰며 고기를 놓치고, 쫓던 공룡이 달려와 낚아채 제자리로 달아납니다.
+        // 화면은 흔들지 않고, 공룡이 놀라 뛰고 떠는 모습으로만 땅울림을 보여 줍니다. 고기를 지켜 냈으면 터지지 않고 웃습니다.
         // 여기서 x는 주자가 왼쪽인 규칙 좌표이고, 화면에 그릴 때만 라운드에 맞춰 뒤집습니다.
 
         function onScreen(match, x) { return match.round === 2 ? W - x : x; }
 
-        /** 떨어진 고기가 멈추는 자리. 웃다가 흘리면 멀리 튀고, 지쳐서 놓치면 발 앞에 떨어집니다. */
-        function dropSpot(match) { return match.endReason === 'hit' ? W / 2 : 640; }
+        /** 떨어진 고기가 멈추는 자리 */
+        const DROP_SPOT = W / 2;
 
         function handover(match, t) {
             const owner = meatOwner(match);
             const stolen = owner === GameRules.runnerId(match);
+            const kept = owner === GameRules.attackerId(match);
             const hit = match.endReason === 'hit';
-            const home = R.RUNNER_X + R.BODY / 2;
             const lively = calm.matches ? 0 : 1;
-            const drops = owner !== GameRules.attackerId(match);
+            const jump = (since, power, pull) => since < 0 ? 0 : Math.max(0, power * since - pull * since * since) * lively;
+            const startle = jump(t - BOOM_AT, 3.6, .3);
 
-            // 도망가던 공룡: 웃거나 헐떡이다가, 놓친 것을 알아채고 놀랍니다
-            const mood = !drops ? (hit ? 'laugh' : t < NOTICE_AT ? 'tired' : 'laugh')
-                : t < NOTICE_AT ? (hit ? 'laugh' : 'tired') : 'shock';
-            const attacker = { mood, hop: 0, squash: 1 };
-            if (mood === 'laugh') attacker.hop = Math.abs(Math.sin(t * .3)) * 12 * lively;
-            if (mood === 'tired') attacker.squash = 1 - (.07 + .07 * Math.sin(t * .35)) * lively;
-            if (mood === 'shock') {
-                const since = t < SNATCH_AT ? t - NOTICE_AT : (t - SNATCH_AT) % 24; // 빼앗긴 뒤에는 분해서 발을 구릅니다
-                attacker.hop = Math.max(0, (t < SNATCH_AT ? 3.4 : 2.4) * since - .22 * since * since) * lively;
+            const pose = more => ({ hop: 0, squash: 1, angle: 0, bend: 0, face: null, left: false, running: false, ...more });
+            const attacker = holderAct();
+            attacker.x = R.ATTACKER_X + R.BODY / 2 - (attacker.ahead || 0);
+            const runner = chaserAct();
+            return { attacker, runner, stolen, kept };
+
+            /** 고기를 물고 있던 공룡. 왼쪽을 보고 섭니다 */
+            function holderAct() {
+                const act = more => pose({ left: true, ...more });
+                if (kept) return act({ hop: Math.abs(Math.sin(t * .3)) * 12 * lively });
+                if (t < DROP_AT) return act({ hop: startle });
+                if (startle) return act({ hop: startle, face: 'shock', angle: -.16 * lively });
+                if (t < 38) { // 비틀비틀 뒷걸음
+                    const sway = Math.sin((t - 26) * .55) * lively;
+                    return act({ face: 'shock', angle: sway * .2, ahead: -8 * ease((t - 26) / 12), squash: 1 - .08 * lively });
+                }
+                if (t < NOTICE_AT) return act({ face: 'shock', ahead: -8, left: Math.floor((t - 38) / 4) % 2 === 1, squash: 1 - (.08 + .04 * Math.sin(t * 1.3)) * lively }); // 두리번두리번
+                if (!stolen) return act({ face: t < 80 ? 'shock' : 'hungry', ahead: -8, hop: jump(t - NOTICE_AT, 3.2, .3) });
+                if (t < SNATCH_AT) return act({ running: true, ahead: -8 + 128 * ((t - NOTICE_AT) / (SNATCH_AT - NOTICE_AT)) ** 2 }); // 고기로 허둥지둥
+                if (t < 98) { // 한발 늦어 미끄러지며 멈춤
+                    const p = ease((t - SNATCH_AT) / 12);
+                    return act({ face: 'shock', ahead: 120 + 22 * p, angle: -.24 * (1 - p) * lively });
+                }
+                if (t < 137) { // 분해서 발을 쿵쿵 구르며 물러섬
+                    const since = t - 98, beat = since % 13;
+                    const hop = jump(beat, 2.9, .24);
+                    return act({ face: 'angry', ahead: 142 * (1 - since / 39), hop, squash: hop ? 1 : 1 - .14 * lively });
+                }
+                return act({ running: true, angle: .1 * lively }); // 이제는 이쪽이 쫓습니다
             }
 
-            // 쫓던 공룡
-            const start = hit ? home - KNOCK_BACK : home;
-            const leaveAt = hit ? 50 : 20;
-            const reach = dropSpot(match) - 8.5 * DOT; // 입이 고기에 닿는 자리
-            let runner = null;
-            if (!stolen) {
-                if (hit && t >= NOTICE_AT) runner = { x: start + KNOCK_BACK * ease((t - NOTICE_AT) / 40), hop: 0, left: false, running: t < NOTICE_AT + 40 };
-            } else if (t < leaveAt) {
-                const up = t - leaveAt + 12; // 벌떡 일어나는 순간
-                if (up >= 0) runner = { x: start, hop: Math.max(0, 3 * up - .25 * up * up) * lively, left: false, running: false };
-            } else if (t < SNATCH_AT) {
-                runner = { x: start + (reach - start) * (t - leaveAt) / (SNATCH_AT - leaveAt), hop: 0, left: false, running: true };
-            } else if (t < FLEE_AT) {
-                const up = t - SNATCH_AT;
-                runner = { x: reach, hop: up * (FLEE_AT - SNATCH_AT - up) * .9 * lively, left: up > 3, running: false };
-            } else {
-                const p = Math.min(1, (t - FLEE_AT) / (hit ? 36 : 52));
-                runner = { x: reach + (home - reach) * p, hop: 0, left: p < 1, running: p < 1 };
+            /** 쫓던 공룡. null이면 라운드가 끝난 그 자리에 그대로 있습니다 */
+            function chaserAct() {
+                const home = R.RUNNER_X + R.BODY / 2;
+                const start = hit ? home - KNOCK_BACK : home;
+                const reach = DROP_SPOT - 10.5 * DOT; // 고개를 숙이면 입이 고기에 닿는 자리
+                const at = (x, more) => pose({ x, ...more });
+                if (!hit && kept) return at(start, { face: 'hungry' });
+                if (!hit && t >= BOOM_AT && t < 38) return at(start, { face: 'shock', hop: startle, squash: startle ? 1 : 1 - (.08 + .04 * Math.sin(t * 1.3)) * lively });
+                if (t < 38) return null;
+                if (!stolen) return at(start + (home - start) * ease((t - 44) / 30), { face: t < 44 || t >= 74 ? 'hungry' : null, running: hit && t >= 44 && t < 74 });
+                if (t < NOTICE_AT) return at(start, { face: 'hungry', hop: jump(t - 38, 3, .25) }); // 벌떡 일어나 고기를 발견
+                if (t < SNATCH_AT) return at(start + (reach - start) * (t - NOTICE_AT) / (SNATCH_AT - NOTICE_AT), {
+                    running: true, angle: .08 * lively, bend: 6 * ease((t - SNATCH_AT + 8) / 8)
+                });
+                if (t < FLEE_AT) return at(reach, { bend: 6 * (1 - ease((t - SNATCH_AT - 2) / 5)), left: t >= SNATCH_AT + 8 });
+                if (t < HOME_AT) { // 고기를 물고 껑충껑충 달아남
+                    const p = (t - FLEE_AT) / (HOME_AT - FLEE_AT);
+                    return at(reach + (home - reach) * p, { left: true, running: true, hop: Math.abs(Math.sin(p * Math.PI * 3)) * 16 * lively });
+                }
+                if (t < 137) return at(home, { hop: jump((t - HOME_AT) % 7, 2.4, .36) }); // 돌아보며 약 올리기
+                return at(home, { left: true, running: true });
             }
-            return { attacker, runner, stolen };
         }
 
         function ease(p) { p = Math.max(0, Math.min(1, p)); return p * p * (3 - 2 * p); }
 
         /** 공룡 머리 위의 말과 땀방울 */
-        function drawFeelings(match, scene, t, attackerX, attackerY, runnerX, runnerY) {
-            const say = (value, x, y, since, color) => {
-                const size = 20 * (calm.matches ? 1 : Math.min(1, .5 + since / 8));
-                text(value, x, H - y - 66, size, { color, outline: COLORS.ink, outlineWidth: 5 });
+        function drawFeelings(scene, t, attackerX, attackerY, runnerX, runnerY) {
+            const alarm = (from, x, y) => {
+                if (t < from || t >= from + 20) return;
+                const size = 26 * (calm.matches ? 1 : Math.min(1, .5 + (t - from) / 8));
+                text('!', x, H - y - 66, size, { color: '#ffd23f', outline: COLORS.ink, outlineWidth: 5 });
             };
-            const { mood } = scene.attacker;
-            if (mood === 'laugh') say(['하', '하하', '하하하!'][Math.min(2, Math.floor(t / 8))], attackerX, attackerY, 8, '#fff');
-            else if (mood === 'shock' && t < NOTICE_AT + 30) say('!', attackerX, attackerY, t - NOTICE_AT, '#ffd23f');
-            else if (mood === 'shock' && scene.stolen && t >= SNATCH_AT) say('내 고기!', attackerX, attackerY, t - SNATCH_AT, '#ffd23f');
-            else if (mood === 'tired') {
-                say('헉헉', attackerX, attackerY, 8, '#fff');
-                for (let i = 0; i < 2; i++) { // 이마에서 튀는 땀
-                    const p = (t / 22 + i / 2) % 1, side = i ? 1 : -1;
-                    ctx.fillStyle = '#bfe6ff';
-                    ctx.fillRect(attackerX + side * (22 + p * 12), H - attackerY - 36 - 32 * p * (1 - p) + p * 14, DOT * 1.5, DOT * 2);
-                }
-            }
-            const wake = match.endReason === 'hit' ? 38 : 8;
-            if (scene.stolen && t >= wake && t < wake + 20) say('!', runnerX, runnerY, t - wake, '#ffd23f');
+            if (scene.kept) return;
+            alarm(BOOM_AT, attackerX, attackerY);
+            if (!scene.stolen) return;
+            alarm(38, runnerX, runnerY);
+            alarm(SNATCH_AT, attackerX, attackerY);
         }
 
         /** 떨어뜨린 고기: 입에서 튀어나와 두 번 튕기고 멈춥니다. x는 0(입)에서 1(멈춘 자리)까지입니다. */
@@ -434,6 +481,7 @@ const GameView = (() => {
          */
         function drawBite(dino) {
             const { img, frame } = dino;
+            const bend = Math.round(dino.bend || 0);
             const meat = Meats.image(dino.meat);
             if (!ready(img)) return;
             const drop = headDrop(frame);
@@ -443,8 +491,8 @@ const GameView = (() => {
             ctx.save();
             ctx.imageSmoothingEnabled = false;
             ctx.translate(dino.x, H - dino.y + 10);
-            ctx.scale(dino.flip ? -DOT : DOT, DOT * (dino.squash || 1));
-            ctx.translate(-12, -24 + drop);
+            ctx.scale(dino.flip ? -DOT : DOT, DOT);
+            ctx.translate(-12 + bend / 3, -24 + drop + bend);
             ctx.fillStyle = '#601a26';
             ctx.fillRect(13, 9, 5, 3);
             ctx.drawImage(meat, 15, 10.5 - meat.height / 2);
@@ -466,12 +514,12 @@ const GameView = (() => {
             const t = ended ? Infinity : match.phase === 'roundOver' ? afterShow(match) : -1;
             if (t < DROP_AT || owner === GameRules.attackerId(match)) return drawBite(attacker);
             if (owner && t >= SNATCH_AT) return drawBite(runner);
-            const from = mouth(attacker);
+            // 놓친 순간의 입 자리에서 떨어집니다. 그 뒤에 공룡이 비틀거려도 고기는 따라가지 않습니다
+            const from = mouth({ x: onScreen(match, R.ATTACKER_X + R.BODY / 2), y: R.GROUND_Y + (calm.matches ? 0 : 10), flip: match.round === 1, frame: 0 });
             const fall = tumble(t, from.y);
-            const x = from.x + (onScreen(match, dropSpot(match)) - from.x) * fall.p;
+            const x = from.x + (onScreen(match, DROP_SPOT) - from.x) * fall.p;
             const y = fall.y;
-            const turns = match.endReason === 'hit' ? 24 : 12; // 30도씩
-            const angle = calm.matches ? 0 : Math.round(fall.p * turns) * Math.PI / 6 * (match.round === 2 ? 1 : -1);
+            const angle = calm.matches ? 0 : Math.round(fall.p * 24) * Math.PI / 6 * (match.round === 2 ? 1 : -1);
             Meats.draw(ctx, attacker.meat, x, H - y, angle);
         }
 
@@ -560,6 +608,7 @@ const GameView = (() => {
                 text((running === id ? '추격' : '도망') + (info.you === id ? ' (나)' : ''), edge, 49, 13, { color: '#fff', align: left ? 'left' : 'right' });
                 text(String(match.scores[id]), other, 40, 28, { color: '#fff', font: DISPLAY, align: left ? 'right' : 'left' });
             }
+            if (Scenery.busy(match)) return; // 화산이 솟는 자리라 시계를 잠깐 숨깁니다
             const seconds = GameRules.secondsLeft(match);
             const hurry = match.phase === 'playing' && seconds <= 10;
             text(String(seconds), W / 2, 34, 40, { font: DISPLAY, color: hurry ? '#ffd23f' : '#fff', outline: COLORS.ink });
@@ -587,12 +636,10 @@ const GameView = (() => {
 
         function drawRoundOver(match, info) {
             const id = GameRules.runnerId(match);
-            box(W / 2 - 190, 140, 380, 128, 16, 'rgba(255,255,255,.95)');
-            text(match.endReason === 'hit' ? '맞았다!' : '60초를 버텼다!', W / 2, 172, 30, { color: match.endReason === 'hit' ? COLORS.p2 : COLORS.p1 });
-            text(`${info.names[id]}  ${match.scores[id]}점`, W / 2, 210, 20, { maxWidth: 350 });
-            const owner = meatOwner(match);
-            text(match.round === 1 ? (match.endReason === 'hit' ? '웃다가 고기를 놓쳤다!' : '지친 틈에 고기를 빼앗았다!') + ' 이제 서로 바꿔서 달립니다'
-                : owner ? `고기의 주인은 ${info.names[owner]}!` : '비겨서 고기가 땅에 떨어졌다!', W / 2, 243, 15, { maxWidth: 350 });
+            // 위로는 분화구, 아래로는 날아가는 고기를 가리지 않는 자리입니다
+            box(W / 2 - 190, 180, 380, 82, 16, 'rgba(255,255,255,.95)');
+            text(match.endReason === 'hit' ? '맞았다!' : '60초를 버텼다!', W / 2, 205, 26, { color: match.endReason === 'hit' ? COLORS.p2 : COLORS.p1 });
+            text(`${info.names[id]}  ${match.scores[id]}점`, W / 2, 237, 18, { maxWidth: 350 });
         }
 
         function draw(match, info) {
@@ -604,6 +651,8 @@ const GameView = (() => {
             ctx.scale(view.scale, view.scale);
             ctx.translate(-view.x, -view.y);
             drawScenery(match);
+            const lavaLight = Scenery.lavaLight(match);
+            if (lavaLight > 0) drawDinos(match, info, lavaLight);
             // 라운드가 끝나면 장애물은 고기가 날아가기 전에 사라집니다
             const fade = match.phase === 'roundOver' ? 1 - match.phaseTick / FADE_TICKS : match.phase === 'finished' ? 0 : 1;
             if (fade > 0) {
@@ -915,7 +964,7 @@ const GameView = (() => {
                 drawScenery(GameRules.createMatch());
             };
             paint();
-            if (!ready(images.background)) images.background.addEventListener('load', paint, { once: true });
+            Scenery.loaded.then(() => { if (!overlay.hidden) paint(); }); // 그사이 경기가 시작됐으면 건드리지 않습니다
         }
 
         return { draw, drawBackdrop, pickCharacters, play, showPanel, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; } };
