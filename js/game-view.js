@@ -476,22 +476,27 @@ const GameView = (() => {
         }
 
         function drawCountdown(match, info) {
-            const left = Math.ceil((R.COUNTDOWN_TICKS - match.phaseTick) / R.TICKS_PER_SECOND);
-            text(String(Math.max(1, left)), W / 2, 205, 96, { font: DISPLAY, color: '#ffd23f', outline: COLORS.ink, outlineWidth: 14 });
-            for (const id of ['p1', 'p2']) {
-                const runner = GameRules.roleOf(match, id) === 'runner';
-                const onLeft = runner === (match.round === 1);
-                const x = onLeft ? 24 : W - 24 - 250;
-                const keys = info.keys && info.keys[id];
-                box(x, 150, 250, keys ? 128 : 74, 14, 'rgba(255,255,255,.94)');
-                text(info.names[id] + (info.you === id ? ' (나)' : ''), x + 125, 171, 15, { color: COLORS[id], maxWidth: 226 });
-                text(runner ? '고기를 쫓아라!' : '고기 물고 도망!', x + 125, 199, 24);
-                if (!keys) continue;
-                const lines = runner
-                    ? [`${keys.up}  점프, 두 번 누르면 2단 점프`, `${keys.down}  누르고 있으면 슬라이드`]
-                    : [`${keys.up}  파이어볼`, `${keys.down}  벽, 길게 누르면 큰 벽`];
-                lines.forEach((line, i) => text(line, x + 125, 231 + i * 25, 14, { maxWidth: 226 }));
-            }
+            const image = id => images[info.chars[id]];
+            const meat = id => skinsOf(info, id).meat;
+            const flip = id => id === 'p2'; // 서로 마주 봅니다
+            const scaled = (x, y, scale, paint) => {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(scale, scale);
+                paint();
+                ctx.restore();
+            };
+            Versus.draw(ctx, match, info, {
+                dino: (id, x, floor, scale, frame, bite) => scaled(x, floor, scale, () => {
+                    sprite(image(id), frame, 64, 0, H - 10, flip(id));
+                    if (bite) drawBite({ img: image(id), x: 0, y: H, frame, flip: flip(id), meat: meat(id) });
+                }),
+                meat: (id, x, y, scale, angle) => scaled(x, y, scale, () => Meats.draw(ctx, meat(id), 0, 0, angle)),
+                mouth(id, frame) {
+                    const at = mouth({ x: 0, y: H, frame, flip: flip(id) });
+                    return { x: at.x, y: H - at.y };
+                }
+            });
         }
 
         function drawRoundOver(match, info) {

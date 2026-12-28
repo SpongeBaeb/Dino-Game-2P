@@ -3,6 +3,12 @@
     src: url('../assets/fonts/supply-center.regular.ttf') format('truetype');
 }
 
+@font-face {
+    font-family: Galmuri;
+    src: url('../assets/guide/Galmuri11-Bold.woff2') format('woff2');
+    font-weight: 700;
+}
+
 :root {
     --ink: #14283f;
     --p1: #1c6fd1;
