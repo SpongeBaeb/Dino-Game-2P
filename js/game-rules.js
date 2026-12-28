@@ -52,21 +52,21 @@
         RECOIL_JUMP_SPEED: 5,
         RECOIL_TICKS: 20,
 
-        // 벽: 누르고 있는 동안 높아지고 비용도 늘어납니다
+        // 벽: 짧게 누르면 작은 벽(점프 한 번), 길게 누르면 큰 벽(2단 점프).
+        // 중간 높이는 점프 한 번으로 될 듯 말 듯해서 실력과 상관없이 맞기 때문에 두지 않습니다.
         WALL_W: 20,
-        WALL_MIN_H: 40,
-        WALL_MAX_H: 130,
-        WALL_GROW_PER_TICK: 2,
-        WALL_COST: 30,
-        WALL_COST_PER_TICK: 0.5,
+        SMALL_WALL_H: 40,
+        SMALL_WALL_COST: 30,
+        BIG_WALL_H: 140,
+        BIG_WALL_COST: 55,
+        BIG_WALL_CHARGE_TICKS: 24,
 
-        // 점수
+        // 점수: 회피 점수가 크면 공격하지 않는 쪽이 유리해지므로 작게 둡니다
         SURVIVE_POINTS_PER_SECOND: 10,
-        DODGE_POINTS: 20
+        DODGE_POINTS: 10
     });
 
     const R = RULES;
-    const MAX_CHARGE_TICKS = (R.WALL_MAX_H - R.WALL_MIN_H) / R.WALL_GROW_PER_TICK;
 
     function createMatch() {
         const match = {
@@ -117,11 +117,10 @@
     function secondsLeft(match) {
         return Math.ceil((R.ROUND_TICKS - match.roundTick) / R.TICKS_PER_SECOND);
     }
-    function chargedWallHeight(match) {
-        return R.WALL_MIN_H + match.attacker.chargeTicks * R.WALL_GROW_PER_TICK;
-    }
-    function chargedWallCost(match) {
-        return R.WALL_COST + match.attacker.chargeTicks * R.WALL_COST_PER_TICK;
+    /** 지금 아래 키를 떼면 큰 벽이 나가는지 */
+    function bigWallReady(match) {
+        const a = match.attacker;
+        return a.charging && a.chargeTicks >= R.BIG_WALL_CHARGE_TICKS && a.stamina >= R.BIG_WALL_COST;
     }
 
     /**
@@ -173,7 +172,7 @@
             return true;
         }
         if (action === 'down') {
-            if (a.charging || a.stamina < R.WALL_COST) return false;
+            if (a.charging || a.stamina < R.SMALL_WALL_COST) return false;
             a.charging = true;
             a.chargeTicks = 0;
             a.released = false;
@@ -196,16 +195,16 @@
 
     function spawnWall(match) {
         const a = match.attacker;
-        const cost = chargedWallCost(match);
+        const big = bigWallReady(match);
+        const cost = big ? R.BIG_WALL_COST : R.SMALL_WALL_COST;
         a.charging = false;
         a.released = false;
-        if (a.stamina >= R.WALL_COST) {
-            addObstacle(match, 'wall', R.GROUND_Y, R.WALL_W, chargedWallHeight(match));
-            a.stamina = Math.max(0, a.stamina - cost);
-            a.wallCooldown = cooldownTicks(match);
-            a.idleTicks = 0;
-        }
         a.chargeTicks = 0;
+        if (a.stamina < cost) return; // 충전 중에 파이어볼로 스태미나를 다 쓴 경우
+        addObstacle(match, 'wall', R.GROUND_Y, R.WALL_W, big ? R.BIG_WALL_H : R.SMALL_WALL_H);
+        a.stamina -= cost;
+        a.wallCooldown = cooldownTicks(match);
+        a.idleTicks = 0;
     }
 
     function obstacleSpeed(match, obstacle) {
@@ -275,13 +274,7 @@
         if (a.recoil > 0) a.recoil--;
 
         if (a.charging) {
-            if (!a.released && a.chargeTicks < MAX_CHARGE_TICKS) {
-                a.chargeTicks++;
-                if (a.stamina < chargedWallCost(match)) { // 낼 수 있는 만큼만 충전하고 발사
-                    a.chargeTicks--;
-                    a.released = true;
-                }
-            }
+            if (!a.released) a.chargeTicks++;
             if (a.released && a.wallCooldown <= 0) spawnWall(match);
         } else if (a.idleTicks < R.REGEN_WAIT_TICKS) {
             a.idleTicks++;
@@ -351,6 +344,6 @@
     return {
         RULES, createMatch, input, step, forfeit, winner, clone,
         runnerId, attackerId, roleOf, speed, obstacleSpeed, cooldownTicks,
-        secondsLeft, chargedWallHeight, chargedWallCost, runnerBox, overlaps, screenX
+        secondsLeft, bigWallReady, runnerBox, overlaps, screenX
     };
 });
