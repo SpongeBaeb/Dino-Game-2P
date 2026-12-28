@@ -165,17 +165,30 @@ const OnlineLobby = (() => {
             };
         }
 
-        /** 친구가 들어온 장면. 방을 만든 사람의 공룡이 고기를 물고 달아납니다. 남은 초를 바꾸는 함수를 돌려줍니다. */
-        function greet({ host, mine, friend, seconds }) {
-            const chaser = dino('doux', `chaser run ${host ? 'drop' : ''}`, host ? FRIEND : MINE);
-            const holder = dino('mort', `holder run ${host ? '' : 'dash'}`, host ? MINE : FRIEND);
-            holder.sprite.append(el('div', 'meat snatched'), el('div', 'bite')); // 땅의 고기가 튀어 오른 뒤 입에 문 그림으로 바뀝니다
+        /** 컷신에 나오는 공룡. 서 있는 그림과 달리는 그림을 겹쳐 두고 CSS가 때맞춰 바꿉니다. */
+        function actor(char, className, tag, line) {
+            const { node } = dino(char, className, tag);
+            const bubble = el('span', 'bubble', line);
+            node.append(el('div', 'running'), bubble);
+            return node;
+        }
+
+        /**
+         * 친구가 들어온 3초 컷신. 고기를 먹으려는 방 주인 앞에 친구가 떨어지고, 방 주인이 고기를 낚아채 달아납니다.
+         * 오른쪽 빈 곳에서만 움직이고, 버튼을 누르면 바로 넘어갑니다. 남은 초를 바꾸는 함수를 돌려줍니다.
+         */
+        function greet({ host, mine, friend, seconds, onSkip }) {
+            const holder = actor('mort', 'holder', host ? MINE : FRIEND, '안 돼!');
+            holder.append(el('b', 'gasp', '!'));
+            const puff = el('div', 'puff', ...Array.from({ length: 6 }, () => el('i')));
             const count = el('span', 'count', String(seconds));
             const row = (tag, name) => el('div', 'player', el('span', `tag ${tag.className}`, tag.text), el('span', 'name', name));
-            const next = el('div', 'next', el('span', '', '캐릭터 고르러 가요'), count);
             show(host ? GREETING.host : GREETING.guest, { label: '나가기', onClick: onLeave },
-                [el('div', 'ground rolling'), chaser.node, holder.node],
-                el('div', 'card', row(MINE, mine), row(FRIEND, friend), next));
+                [el('div', 'ground rolling'), puff, el('div', 'meat snatched'),
+                    actor('doux', 'chaser', host ? FRIEND : MINE, '한 입만!'), holder],
+                el('div', 'card', row(MINE, mine), row(FRIEND, friend),
+                    el('div', 'next', el('span', '', '캐릭터 고르러 가요'), count),
+                    button('quiet wide', onSkip, '바로 고르기')));
             return left => { count.textContent = String(left); };
         }
 

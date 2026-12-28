@@ -40,7 +40,7 @@
 
 .stage .online-lobby p { font-size: calc(var(--u) * 22); line-height: calc(var(--u) * 28); }
 
-.online-lobby .rolling { animation: lobby-roll 2.4s linear infinite; }
+.online-lobby .rolling { animation: lobby-roll 2.4s 1.15s linear infinite; }
 
 /* 쫀득한 버튼 */
 .stage .online-lobby .jelly {
@@ -81,6 +81,7 @@
     transition-duration: .07s;
 }
 
+.online-lobby .quiet .face { height: calc(var(--u) * 58); background: #e6edf4; font-size: calc(var(--u) * 23); }
 .online-lobby .primary .face { background: #d13a25; color: #fff; box-shadow: 0 calc(var(--u) * 6) 0 #8f2416; }
 .online-lobby .primary.done .face { background: #2b7a35; box-shadow: 0 calc(var(--u) * 6) 0 #1b5423; }
 .online-lobby .primary:disabled .face { background: #d5dee7; color: #48637f; box-shadow: 0 calc(var(--u) * 6) 0 #a9b9c8; }
@@ -213,13 +214,10 @@
 .online-lobby .dino-at { position: absolute; top: calc(var(--u) * 446); width: calc(var(--u) * 240); height: calc(var(--u) * 240); transform-origin: 50% 88%; }
 .online-lobby .dino-at .tag { position: absolute; left: 50%; top: calc(var(--u) * -20); transform: translateX(-50%); }
 .online-lobby .sprite { position: relative; width: 100%; height: 100%; image-rendering: pixelated; background-size: 2400% 100%; animation: dino-idle .5s steps(4) infinite; }
-.online-lobby .run .sprite { animation: dino-run .36s steps(6) infinite; }
 .online-lobby .flip .sprite { transform: scaleX(-1); }
 .online-lobby .left { left: calc(var(--u) * 580); }
 .online-lobby .right { left: calc(var(--u) * 910); }
 .online-lobby .waiter, .online-lobby .guest { left: calc(var(--u) * 760); }
-.online-lobby .chaser { left: calc(var(--u) * 590); }
-.online-lobby .holder { left: calc(var(--u) * 830); }
 
 .online-lobby .meat {
     position: absolute;
@@ -231,18 +229,6 @@
 }
 .online-lobby .meat.middle { left: calc(var(--u) * 805); }
 .online-lobby .meat.front { left: calc(var(--u) * 985); }
-.online-lobby .meat.snatched { left: 62.5%; top: calc(100% * 7 / 24); opacity: 0; animation: lobby-snatch .4s .75s both; }
-/* 입을 벌려 고기를 문 달리기 그림. 고기가 튀어나와서 한 칸이 28x24도트입니다. */
-.online-lobby .bite {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: calc(100% * 28 / 24);
-    height: 100%;
-    background: url('../assets/mort-meat-run.png') 0 0 / 600% 100%;
-    animation: lobby-bite-run .36s steps(6) infinite, lobby-appear 1ms 1.15s both;
-}
-
 .online-lobby .smell {
     --s: calc(var(--u) * 8);
     position: absolute;
@@ -259,37 +245,141 @@
 .online-lobby .smell:nth-child(3) { left: calc(var(--u) * 78); animation-delay: -1.4s; }
 
 .online-lobby .hopping { animation: lobby-hop .9s ease-in-out infinite; }
-.online-lobby .drop { animation: lobby-drop .8s both; }
-.online-lobby .dash { animation: lobby-dash .6s cubic-bezier(.2, .8, .3, 1.2) both; }
 .online-lobby .shake { animation: lobby-shake .3s; }
 
 @keyframes lobby-roll { to { background-position-x: -100cqw; } }
 @keyframes lobby-dot { 0%, 66% { opacity: 1; } 33% { opacity: .2; } }
 @keyframes lobby-smell { 0% { transform: none; opacity: 0; } 20%, 60% { opacity: .9; } 100% { transform: translateY(calc(var(--u) * -70)); opacity: 0; } }
-@keyframes lobby-snatch {
-    0% { transform: translate(calc(var(--u) * 20), calc(var(--u) * 72)); opacity: 1; }
-    60% { transform: translate(calc(var(--u) * 10), calc(var(--u) * -30)); }
-    99% { opacity: 1; }
-    100% { transform: none; opacity: 0; }
-}
-@keyframes lobby-bite-run { to { background-position-x: 120%; } }
-@keyframes lobby-appear { from { opacity: 0; } }
 @keyframes lobby-hop {
     0%, 55%, 100% { transform: none; }
     10% { transform: scale(1.14, .84); }
     25% { transform: translateY(calc(var(--u) * -26)) scale(.92, 1.1); }
     40% { transform: scale(1.12, .86); }
 }
-@keyframes lobby-drop {
-    0% { transform: translateY(calc(var(--u) * -620)) scale(.85, 1.2); }
-    45% { transform: scale(1.35, .6); }
-    62% { transform: translateY(calc(var(--u) * -34)) scale(.92, 1.1); }
-    80% { transform: scale(1.12, .88); }
-    100% { transform: none; }
-}
-@keyframes lobby-dash { from { transform: translateX(calc(var(--u) * 420)); } }
 @keyframes lobby-shake { 25% { transform: translateX(calc(var(--u) * -10)); } 50% { transform: translateX(calc(var(--u) * 9)); } 75% { transform: translateX(calc(var(--u) * -5)); } }
+
+/*
+ * 친구가 들어온 3초 컷신
+ * 0.0초 친구가 떨어짐 → 0.45초 방 주인이 깜짝 놀람 → 1.15초 고기를 낚아채 달아남 → 2.5초 화면 밖으로 쫓고 쫓김
+ * 움직임 줄이기 설정에서는 고기를 물고 달리는 모습으로 멈춰 있습니다.
+ */
+.online-lobby .chaser { left: calc(var(--u) * 590); animation: lobby-chaser 3s linear both; }
+.online-lobby .holder { left: calc(var(--u) * 830); animation: lobby-holder 3s linear both; }
+
+.online-lobby .chaser .sprite, .online-lobby .holder .sprite {
+    opacity: 0;
+    animation: dino-idle .5s steps(4) infinite, lobby-until 1.15s steps(1) both;
+}
+.online-lobby .running {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background: url('../assets/doux-chomp-run.png') 0 0 / 600% 100%;
+    image-rendering: pixelated;
+    animation: lobby-run .36s steps(6) infinite, lobby-from 1.15s steps(1) both;
+}
+/* 고기가 튀어나와서 한 칸이 28x24도트입니다 */
+.online-lobby .holder .running { width: calc(100% * 28 / 24); background-image: url('../assets/mort-meat-run.png'); }
+
+.online-lobby .meat.snatched { left: calc(var(--u) * 985); opacity: 0; animation: lobby-snatch 1.15s linear both; }
+
+.online-lobby .gasp {
+    position: absolute;
+    left: calc(var(--u) * 205);
+    top: calc(var(--u) * -14);
+    font: 400 calc(var(--u) * 64) / 1 'Black Han Sans', sans-serif;
+    color: #ffd23f;
+    -webkit-text-stroke: calc(var(--u) * 10) var(--ink);
+    paint-order: stroke fill;
+    opacity: 0;
+    animation: lobby-pop .6s .45s both;
+}
+
+.online-lobby .bubble {
+    position: absolute;
+    left: 50%;
+    top: calc(var(--u) * -94);
+    padding: calc(var(--u) * 11) calc(var(--u) * 18);
+    border-radius: calc(var(--u) * 12);
+    background: #fff;
+    color: var(--ink);
+    font-size: calc(var(--u) * 27);
+    line-height: 1;
+    white-space: nowrap;
+    translate: -50% 0;
+    transform-origin: 50% 100%;
+}
+.online-lobby .bubble::after {
+    content: '';
+    position: absolute;
+    left: calc(50% - var(--u) * 8);
+    top: 100%;
+    width: calc(var(--u) * 16);
+    height: calc(var(--u) * 9);
+    background: #fff;
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.online-lobby .chaser .bubble { animation: lobby-pop .85s .5s both; }
+.online-lobby .holder .bubble { animation: lobby-pop 1.05s 1.4s both; }
+
+.online-lobby .puff { position: absolute; left: calc(var(--u) * 700); top: calc(var(--u) * 640); }
+.online-lobby .puff i {
+    position: absolute;
+    width: calc(var(--u) * 14);
+    height: calc(var(--u) * 14);
+    background: #fff;
+    opacity: 0;
+    animation: lobby-puff .5s .36s ease-out forwards;
+}
+.online-lobby .puff i:nth-child(1) { --x: -110; --y: -8; }
+.online-lobby .puff i:nth-child(2) { --x: -78; --y: -34; }
+.online-lobby .puff i:nth-child(3) { --x: -50; --y: -14; }
+.online-lobby .puff i:nth-child(4) { --x: 50; --y: -14; }
+.online-lobby .puff i:nth-child(5) { --x: 78; --y: -34; }
+.online-lobby .puff i:nth-child(6) { --x: 110; --y: -8; }
+
+@keyframes lobby-until { from { opacity: 1; } to { opacity: 0; } }
+@keyframes lobby-from { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lobby-run { to { background-position-x: 120%; } }
+@keyframes lobby-pop {
+    0% { transform: scale(0); opacity: 1; }
+    14% { transform: scale(1.2); }
+    24%, 90% { transform: none; opacity: 1; }
+    100% { transform: scale(0); opacity: 0; }
+}
+@keyframes lobby-puff {
+    from { opacity: 1; }
+    to { opacity: 0; transform: translate(calc(var(--u) * var(--x)), calc(var(--u) * var(--y))) scale(.4); }
+}
+@keyframes lobby-snatch {
+    0%, 80% { transform: none; opacity: 1; }
+    90% { transform: translate(calc(var(--u) * -40), calc(var(--u) * -110)); }
+    99.9% { transform: translate(calc(var(--u) * -75), calc(var(--u) * -72)); opacity: 1; }
+    100% { transform: translate(calc(var(--u) * -75), calc(var(--u) * -72)); opacity: 0; }
+}
+@keyframes lobby-chaser {
+    0% { transform: translateY(calc(var(--u) * -700)) scale(.85, 1.2); animation-timing-function: ease-in; }
+    12% { transform: scale(1.2, .7); }
+    18% { transform: translateY(calc(var(--u) * -30)) scale(.93, 1.08); }
+    24%, 44% { transform: none; animation-timing-function: ease-out; }
+    52% { transform: translateX(calc(var(--u) * 55)) scale(1.1, .94); }
+    60% { transform: none; animation-timing-function: ease-out; }
+    69% { transform: translateX(calc(var(--u) * 60)) scale(1.1, .94); }
+    78%, 84% { transform: none; animation-timing-function: ease-in; }
+    100% { transform: translateX(calc(var(--u) * 760)); }
+}
+@keyframes lobby-holder {
+    0%, 14% { transform: translateX(calc(var(--u) * -70)); animation-timing-function: ease-out; }
+    20% { transform: translate(calc(var(--u) * -70), calc(var(--u) * -46)) scale(.9, 1.14); animation-timing-function: ease-in; }
+    26% { transform: translateX(calc(var(--u) * -70)) scale(1.18, .8); }
+    31%, 38.3% { transform: translateX(calc(var(--u) * -70)); animation-timing-function: ease-out; }
+    50%, 80% { transform: none; animation-timing-function: ease-in; }
+    96%, 100% { transform: translateX(calc(var(--u) * 520)); }
+}
 
 @media (prefers-reduced-motion: reduce) {
     .online-lobby * { animation: none !important; transition: none !important; }
+    .online-lobby .holder .bubble { display: none; }
 }
