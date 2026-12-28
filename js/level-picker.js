@@ -18,6 +18,7 @@ const LevelPicker = (() => {
     ];
     const MOVE = { KeyW: -1, ArrowUp: -1, KeyS: 1, ArrowDown: 1 };
     const LABEL = { KeyW: 'W', ArrowUp: 'W', KeyS: 'S', ArrowDown: 'S' };
+    const BITE_AT = 32; // 고른 뒤 이빨이 닫히기 시작할 때까지
     const LEAVE = 52; // 고른 뒤 경기로 넘어가기까지
 
     const pictures = {};
@@ -175,10 +176,12 @@ const LevelPicker = (() => {
             if (s.picked >= 0 || i === s.index) return;
             s.index = i;
             s.since = 0;
+            Sound.play('move');
         }
         function confirm() {
             if (s.picked >= 0) return;
             s.picked = 0;
+            Sound.play('select');
             if (leave) leave.remove(); // 경기가 곧 시작됩니다
         }
         const leave = back && GameView.backButton(back.label, () => { close(); back.onClick(); });
@@ -222,6 +225,7 @@ const LevelPicker = (() => {
             for (const k in s.pressed) s.pressed[k]--;
             heights.forEach((h, i) => h.to(i === s.index ? TALL : s.picked >= 0 ? 0 : THIN));
             eager.forEach((e, i) => e.to(i === s.index ? 1 : 0));
+            if (s.picked === BITE_AT + 8) Sound.play('chomp');
             if (s.picked >= 0 && s.picked < LEAVE && ++s.picked === LEAVE) {
                 close();
                 onPick(LEVELS[s.index].id);
@@ -290,7 +294,7 @@ const LevelPicker = (() => {
                 text(ctx, l.shout, 150, mid + 18 - hop, 44, YELLOW, { outline: 12 });
             });
             hints(ctx, [[['W', 'S'], '고르기'], [['스페이스'], '결정']], s.pressed);
-            bite(ctx, (s.picked - 32) / 16);
+            bite(ctx, (s.picked - BITE_AT) / 16);
         }
 
         const loop = GameView.createLoop({
