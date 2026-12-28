@@ -1,6 +1,6 @@
 /**
  * 공룡마다 다른 투사체 도트 애니메이션. 모양만 다르고 맞는 범위, 속도, 비용은 모두 같습니다.
- *   mort 불덩이(구르는 용암 바위)   doux 얼음 창   tard 번개 구슬   vita 독 방울
+ *   mort 불덩이(구르는 용암 바위)   doux 얼음 송곳   tard 번개 구슬   vita 독 방울
  *
  * 그림 파일 없이 코드로 도트를 찍습니다. 공룡과 같은 도트 크기(DOT)를 써서 한 게임의 그림처럼 보입니다.
  * 모든 프레임은 왼쪽으로 날아가는 모습이고, 오른쪽으로 날아갈 때는 flip을 씁니다.
@@ -18,7 +18,7 @@ const Fireball = (() => {
 
     const DOT = 64 / 24; // 공룡 그림은 24칸을 64px로 그립니다
     const TAU = Math.PI * 2;
-    const NAMES = { mort: '불덩이', doux: '얼음 창', tard: '번개 구슬', vita: '독 방울' };
+    const NAMES = { mort: '불덩이', doux: '얼음 송곳', tard: '번개 구슬', vita: '독 방울' };
     // glow는 바깥부터 안쪽 순서, chunk는 터질 때 튀는 조각의 [밝은 쪽, 어두운 쪽]
     const KINDS = {
         mort: { glow: ['#d8341a', '#f9771c', '#ffc02e', '#fff2b0'], edge: '#7c1a14', chunk: ['#8a5648', '#3a1d1c'] },
@@ -112,19 +112,24 @@ const Fireball = (() => {
         return canvas;
     }
 
-    /** 얼음 창: 곧고 뾰족한 결정. 빛줄기가 몸을 훑고 뒤로 서리가 떨어집니다. */
+    /** 얼음 송곳: 앞이 길고 뾰족한 결정. 빛줄기가 몸을 훑고 뒤로 서리가 떨어집니다. */
+    const ICE = [ // 숫자는 glow의 순서, 점은 빈칸
+        '.........222222',
+        '....2222222222.',
+        '3333333333333..',
+        '....1111111111.',
+        '.........000000'
+    ];
     function iceFrame(frame) {
-        const g = grid(W, H), { glow, edge } = KINDS.doux;
-        for (let dx = -2; dx < TAIL; dx++) {
-            const half = dx < 1 ? dx + 2 : dx < 4 ? 2 : dx < 9 ? 1 : 0;
-            for (let dy = -half; dy <= half; dy++) g.set(CX + dx, CY + dy, dy < 0 ? glow[2] : dy === 0 ? glow[3] : glow[1]);
+        const g = grid(W, H), { glow, edge } = KINDS.doux, left = CX - 2, top = CY - 2;
+        ICE.forEach((row, y) => [...row].forEach((k, x) => { if (k !== '.') g.set(left + x, top + y, glow[k]); }));
+        for (let y = 0; y < ICE.length; y++) { // 비스듬한 빛줄기
+            const x = left + frame * 2 + 2 - y;
+            if (g.get(x, top + y)) g.set(x, top + y, '#ffffff');
         }
-        for (const [dx, side] of [[5, -1], [10, 1]]) for (let i = 0; i < 3; i++) g.set(CX + dx + i, CY + side * (1 + (i >> 1)), side < 0 ? glow[2] : glow[0]); // 곁가지 결정
-        const shine = frame * 2 - 1;
-        for (let dy = -2; dy <= 2; dy++) if (g.get(CX + shine - dy, CY + dy)) g.set(CX + shine - dy, CY + dy, '#ffffff');
-        return bits(bake(g, edge), [-3, 2, -1, 3].map((drift, i) => {
-            const t = (frame / FRAMES + i / 4) % 1;
-            return [CX + 9 + t * 15, CY + drift + t, t < .5 ? '#ffffff' : glow[2]];
+        return bits(bake(g, edge), [-1, 0, 2, 1, -2].map((drift, i) => {
+            const t = (frame / FRAMES + i / 5) % 1;
+            return [CX + 13 + t * 8, CY + drift * (1 + t * .3), t < .5 ? '#ffffff' : glow[2]];
         }));
     }
 
