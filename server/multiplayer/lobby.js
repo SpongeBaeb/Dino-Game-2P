@@ -2,8 +2,8 @@
  * 온라인 대전의 흐름: 상대 찾기 또는 친구 방 → 캐릭터 선택 → 경기 → 결과
  * 친구 방은 4글자 코드로 만나며, 결과를 저장하지 않아 MMR이 바뀌지 않습니다.
  *
- * 받는 이벤트: find, host, join(code), cancel, pick(char), input({ action, tick, seq }), leave, rtt(응답 콜백)
- * 보내는 이벤트: me, waiting, hosting, joinFailed, idle, found, pick, pickRejected, start, snapshot, over, opponentLeft, replaced
+ * 받는 이벤트: find, host, join(code), cancel, pick(char), input({ action, tick, seq }), leave
+ * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, pickRejected, start, snapshot, over, opponentLeft, replaced
  */
 const { performance } = require('perf_hooks');
 const { randomInt } = require('crypto');
@@ -16,6 +16,7 @@ const PICK_SECONDS = 20;
 const GREET_SECONDS = 3; // 친구가 들어온 장면을 보여 주는 시간
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0과 O, 1과 I는 뺐습니다
 const CODE_LENGTH = 4;
+const RTT_EVERY_MS = 1000;
 
 /**
  * authenticate(token): { userId, username, mmr }를 돌려주거나 Error를 던집니다.
@@ -45,6 +46,8 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS,
             older.disconnect(true);
         }
         socket.emit('me', { username: user.username, mmr: user.mmr });
+        measureRtt(socket);
+        const measuring = setInterval(() => measureRtt(socket), RTT_EVERY_MS);
 
         socket.on('find', () => {
             if (socket.data.room || queue.some(q => q.socket === socket)) return;
@@ -72,7 +75,9 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS,
             dequeue(socket);
             closeHost(socket);
             closeHost(host);
-            openRoom(host, socket, true);
+            const pair = [host, socket];
+            if (Math.random() < 0.5) pair.reverse(); // 방을 만든 사람이 늘 먼저 뛰지 않게 합니다
+            openRoom(...pair, host);
         });
         socket.on('cancel', () => {
             dequeue(socket);
@@ -85,14 +90,30 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS,
             if (room && room.session) room.session.input(socket.data.player, data);
         });
         socket.on('leave', () => leave(socket));
-        socket.on('rtt', reply => { if (typeof reply === 'function') reply(); });
         socket.on('disconnect', () => {
+            clearInterval(measuring);
             dequeue(socket);
             closeHost(socket);
             leave(socket);
             if (online.get(user.userId) === socket) online.delete(user.userId);
         });
     });
+
+    /** 왕복 시간은 서버가 잽니다. 클라이언트가 보낸 값은 속일 수 있습니다. */
+    function measureRtt(socket) {
+        const sent = performance.now();
+        socket.emit('rtt', () => {
+            const ms = performance.now() - sent;
+            const { data } = socket;
+            data.rtt = data.rtt === undefined ? ms : data.rtt + (ms - data.rtt) * 0.25;
+            if (data.room && data.room.session) sendLag(data.room);
+        });
+    }
+
+    /** 두 사람 모두 느린 쪽에 맞춰야 상대의 공격을 똑같이 일찍 봅니다. */
+    function sendLag(room) {
+        broadcast(room, 'lag', Math.max(...['p1', 'p2'].map(player => room.sockets[player].data.rtt || 0)));
+    }
 
     function dequeue(socket) { queue = queue.filter(q => q.socket !== socket); }
 
@@ -122,12 +143,17 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS,
             }
             if (!best) continue;
             queue = queue.filter(q => q !== a && q !== best.b);
-            openRoom(a.socket, best.b.socket);
+            // 먼저 줄을 선 사람이 늘 P1이 되지 않도록 무작위로 정합니다
+            const pair = [a.socket, best.b.socket];
+            if (Math.random() < 0.5) pair.reverse();
+            openRoom(...pair);
             i--;
         }
     }
 
-    function openRoom(p1, p2, friendly = false) {
+    /** host: 친구 방을 만든 socket. 모르는 상대와 만난 방에는 없습니다. */
+    function openRoom(p1, p2, host = null) {
+        const friendly = host !== null;
         const room = { friendly, sockets: { p1, p2 }, chars: {}, session: null, timer: null };
         rooms.add(room);
         for (const player of ['p1', 'p2']) {
@@ -136,7 +162,11 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS,
             socket.data.player = player;
         }
         const names = { p1: p1.data.user.username, p2: p2.data.user.username };
-        for (const player of ['p1', 'p2']) room.sockets[player].emit('found', { you: player, names, pickSeconds, friendly, greetSeconds: friendly ? greetSeconds : 0 });
+        for (const player of ['p1', 'p2']) room.sockets[player].emit('found', {
+            you: player, names, pickSeconds, friendly,
+            host: room.sockets[player] === host,
+            greetSeconds: friendly ? greetSeconds : 0
+        });
         // 시간이 지나면 남은 캐릭터로 정해 상대가 끝없이 기다리지 않게 합니다
         room.timer = setTimeout(() => {
             for (const player of ['p1', 'p2']) {
@@ -169,6 +199,7 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS,
             onFinish: match => finishMatch(room, match)
         });
         broadcast(room, 'start', { chars: room.chars });
+        sendLag(room);
         room.session.sendSnapshot();
     }
 

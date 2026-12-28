@@ -11,10 +11,11 @@ async function lobby(t, options = {}) {
     const saved = [];
     const attached = attachLobby(io, {
         authenticate: async token => ({ userId: token, username: token, mmr: 1000 }),
-        saveResult: async result => { saved.push(result); return { p1: 1010, p2: 990 }; },
+        saveResult: async result => { saved.push(result); return { p1: 990, p2: 990, [result.winner]: 1010 }; },
         ...options
     });
-    t.after(() => attached.close());
+    const drops = [];
+    t.after(() => { drops.forEach(drop => drop()); attached.close(); });
     async function connect(name) {
         const incoming = new EventEmitter();
         const got = [];
@@ -26,6 +27,7 @@ async function lobby(t, options = {}) {
         };
         await new Promise((resolve, reject) => guard(socket, error => (error ? reject(error) : resolve())));
         io.emit('connection', socket);
+        drops.push(() => incoming.emit('disconnect'));
         return {
             say: (event, data) => incoming.emit(event, data),
             all: event => got.filter(m => m.event === event).map(m => m.data),
@@ -48,10 +50,24 @@ test('코드로 들어가면 두 사람이 친구 방에서 만난다', async t 
     const { code } = host.last('hosting');
     assert.match(code, /^[A-HJ-NP-Z2-9]{4}$/);
     guest.say('join', code.toLowerCase());
-    assert.deepStrictEqual(host.last('found').names, { p1: 'host', p2: 'guest' });
-    assert.strictEqual(host.last('found').you, 'p1');
-    assert.strictEqual(guest.last('found').you, 'p2');
-    assert.strictEqual(guest.last('found').friendly, true);
+    for (const [player, name] of [[host, 'host'], [guest, 'guest']]) {
+        const { you, names, friendly, host: isHost } = player.last('found');
+        assert.strictEqual(names[you], name);
+        assert.strictEqual(friendly, true);
+        assert.strictEqual(isHost, name === 'host');
+    }
+    assert.notStrictEqual(host.last('found').you, guest.last('found').you);
+});
+
+test('방을 만든 사람이 늘 먼저 뛰지는 않는다', async t => {
+    const { connect } = await lobby(t);
+    const host = await connect('host'), guest = await connect('guest');
+    for (let i = 0; i < 40; i++) {
+        host.say('host');
+        guest.say('join', host.last('hosting').code);
+        guest.say('leave');
+    }
+    assert.deepStrictEqual([...new Set(host.all('found').map(found => found.you))].sort(), ['p1', 'p2']);
 });
 
 test('없는 코드, 이상한 값, 닫힌 방, 이미 찬 방에는 들어갈 수 없다', async t => {

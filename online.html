@@ -64,7 +64,7 @@
             room = null;
         }
 
-        function enterRoom({ you, names, pickSeconds, friendly, greetSeconds }) {
+        function enterRoom({ you, names, pickSeconds, friendly, host, greetSeconds }) {
             leaveRoom();
             room = { you, names, picks: [] };
             if (!friendly) {
@@ -72,7 +72,7 @@
                 return;
             }
             let left = greetSeconds;
-            const setLeft = lobby.greet({ host: you === 'p1', mine: names[you], friend: names[you === 'p1' ? 'p2' : 'p1'], seconds: left });
+            const setLeft = lobby.greet({ host, mine: names[you], friend: names[you === 'p1' ? 'p2' : 'p1'], seconds: left });
             room.timer = setInterval(() => {
                 left--;
                 if (left > 0) setLeft(left);
@@ -114,13 +114,7 @@
             const { you, names } = room;
             const info = { chars, names, you, keys: { [you]: { up: 'W, ↑', down: 'S, ↓' } } };
             const net = NetMatch.create({ player: you, send: input => socket.emit('input', input) });
-            const measure = () => {
-                const sent = performance.now();
-                socket.emit('rtt', () => net.measured(performance.now() - sent));
-            };
             room.net = net;
-            room.timer = setInterval(measure, 1000);
-            measure();
             room.unbind = GameView.bindControls({
                 KeyW: ['me', 'up'], ArrowUp: ['me', 'up'], KeyS: ['me', 'down'], ArrowDown: ['me', 'down']
             }, (player, action) => net.press(action, performance.now()));
@@ -191,6 +185,8 @@
             socket.on('pick', pick => { if (room) showPick(pick); });
             socket.on('opponentLeft', () => { leaveRoom(); showLobby('상대가 나갔어요'); });
             socket.on('start', startMatch);
+            socket.on('rtt', reply => reply());
+            socket.on('lag', ms => { if (room && room.net) room.net.setRtt(ms); });
             socket.on('snapshot', snapshot => { if (room && room.net) room.net.receive(snapshot, performance.now()); });
             socket.on('over', showResult);
         }
