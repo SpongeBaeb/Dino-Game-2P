@@ -51,9 +51,9 @@ app.get('/health', (req, res) => {
 
 // 온라인 대전
 const lobby = attachLobby(io, {
-    async authenticate({ token, guest }) {
+    async authenticate({ token, guest, key }) {
         if (!token && guest !== undefined) {
-            const user = createGuest(guest);
+            const user = createGuest(guest, key);
             if (!user) throw new Error('badGuestName');
             return user;
         }

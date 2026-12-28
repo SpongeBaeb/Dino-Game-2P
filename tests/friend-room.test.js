@@ -6,6 +6,8 @@ const { createGuest } = require('../server/multiplayer/guest.js');
 const GameRules = require('../js/game-rules.js');
 const { RATED_PER_DAY } = require('../server/multiplayer/mmr.js');
 
+const KEY = '0123456789abcdef'.repeat(2);
+
 /** 소켓 서버를 흉내 냅니다. connect(이름)은 { say(이벤트, 값), last(이벤트), drop() }을 돌려줍니다. */
 async function lobby(t, options = {}) {
     const io = new EventEmitter();
@@ -13,7 +15,7 @@ async function lobby(t, options = {}) {
     io.use = fn => { guard = fn; };
     const saved = [];
     const attached = attachLobby(io, {
-        authenticate: async ({ token, guest }) => (token ? { userId: token, username: token, mmr: 1000 } : createGuest(guest)),
+        authenticate: async ({ token, guest, key }) => (token ? { userId: token, username: token, mmr: 1000 } : createGuest(guest, key)),
         playedToday: async () => 0,
         saveResult: async result => { saved.push(result); return { p1: 990, p2: 990, [result.winner]: 1010 }; },
         ...options
@@ -252,9 +254,21 @@ test('방금 만난 상대보다 다른 사람을 먼저 만나고, 아무도 �
     await meet(a, c); // 둘뿐이면 잠시 뒤 다시 만납니다
 });
 
+test('손님이 끊겼다가 다시 들어오면 기다리던 친구에게 바로 알린다', async t => {
+    const { connect } = await lobby(t);
+    const host = await connect('host'), guest = await connect('guest', { guest: 'a', key: KEY });
+    host.say('host');
+    guest.say('join', host.last('hosting').code);
+    await playToEnd(t, host, guest);
+    host.say('again');
+    const back = await connect('guest', { guest: 'a', key: KEY }); // 서버는 아직 옛 연결이 끊긴 줄 모릅니다
+    assert.strictEqual(host.all('againGone').length, 1);
+    assert.ok(back.last('me'));
+});
+
 test('손님은 친구 방에서만 놀 수 있다', async t => {
     const { connect, saved } = await lobby(t);
-    const guest = await connect('guest', { guest: ' a ' }), other = await connect('a');
+    const guest = await connect('guest', { guest: ' a ', key: KEY }), other = await connect('a');
     assert.deepStrictEqual(guest.last('me'), { username: '손님 a', mmr: null, guest: true });
     other.say('find');
     guest.say('find');
@@ -268,8 +282,8 @@ test('손님은 친구 방에서만 놀 수 있다', async t => {
 });
 
 test('손님 닉네임은 보이는 글자가 있어야 하고 열 글자까지다', () => {
-    for (const bad of ['', '   ', '\u3164', '\u200b\u200b', '...', 7, null, undefined, {}, 'a'.repeat(101)]) assert.strictEqual(createGuest(bad), null);
-    assert.strictEqual(createGuest('김\u202e  철\n수').username, '손님 김 철 수');
-    assert.strictEqual(createGuest('가나다라마바사아자차카').username, '손님 가나다라마바사아자차');
-    assert.notStrictEqual(createGuest('a').userId, createGuest('a').userId);
+    for (const bad of ['', '   ', '\u3164', '\u200b\u200b', '...', 7, null, undefined, {}, 'a'.repeat(101)]) assert.strictEqual(createGuest(bad, KEY), null);
+    assert.strictEqual(createGuest('김\u202e  철\n수', KEY).username, '손님 김 철 수');
+    assert.strictEqual(createGuest('가나다라마바사아자차카', KEY).username, '손님 가나다라마바사아자차');
+    for (const bad of [undefined, '', 'x'.repeat(32), KEY + '0', {}]) assert.strictEqual(createGuest('a', bad), null);
 });

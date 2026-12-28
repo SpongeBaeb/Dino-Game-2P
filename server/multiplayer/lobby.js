@@ -34,7 +34,7 @@ function cleanSkins(skins) {
 }
 
 /**
- * authenticate(auth): 접속할 때 보낸 { token } 또는 { guest: 닉네임 }으로 { userId, username, mmr, guest }를 돌려주거나 Error를 던집니다.
+ * authenticate(auth): 접속할 때 보낸 { token } 또는 { guest: 닉네임, key }로 { userId, username, mmr, guest }를 돌려주거나 Error를 던집니다.
  * playedToday(p1, p2): 두 사람이 오늘 저장한 경기 수를 돌려줍니다.
  * saveResult({ p1, p2, winner, seconds }): 결과를 저장하고 { p1: 새 MMR, p2: 새 MMR } 또는 null을 돌려줍니다.
  */
