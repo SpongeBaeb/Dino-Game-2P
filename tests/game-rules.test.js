@@ -48,13 +48,20 @@ test('짧게 누른 벽은 점프 한 번, 끝까지 누른 벽은 2단 점프�
     assert.ok(wins(60, true) > 5);
 });
 
-test('오래 누를수록 벽이 높고 비싸며, 최대 높이에서 멈춘다', () => {
+test('짧게 누르면 작은 벽, 길게 누르면 큰 벽이 나온다', () => {
     const make = t => { const m = playing(); wall(t)(m); return m; };
-    const short = make(0), tall = make(500);
-    assert.equal(short.obstacles[0].h, R.WALL_MIN_H);
-    assert.equal(tall.obstacles[0].h, R.WALL_MAX_H);
-    assert.equal(short.attacker.stamina, 70);
-    assert.equal(tall.attacker.stamina, 47.5);
+    const small = make(R.BIG_WALL_CHARGE_TICKS - 1), big = make(R.BIG_WALL_CHARGE_TICKS);
+    assert.equal(small.obstacles[0].h, R.SMALL_WALL_H);
+    assert.equal(small.attacker.stamina, 100 - R.SMALL_WALL_COST);
+    assert.equal(big.obstacles[0].h, R.BIG_WALL_H);
+    assert.equal(big.attacker.stamina, 100 - R.BIG_WALL_COST);
+});
+
+test('스태미나가 모자라면 길게 눌러도 작은 벽이 나온다', () => {
+    const m = playing();
+    m.attacker.stamina = R.BIG_WALL_COST - 1;
+    wall(60)(m);
+    assert.equal(m.obstacles[0].h, R.SMALL_WALL_H);
 });
 
 test('쿨다운 중에 뗀 벽은 사라지지 않고 쿨다운이 끝나면 나간다', () => {
