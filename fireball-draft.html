@@ -101,7 +101,7 @@ function scene(x, style) {
         else Fireball.draw(x, style, now, fx, H - FIRE_Y, false);
         if (hitbox) { x.fillStyle = 'rgba(20,40,63,.25)'; x.strokeStyle = '#14283f'; x.lineWidth = 2; x.fillRect(fx, H - FIRE_Y - FIRE_H, FIRE_W, FIRE_H); x.strokeRect(fx, H - FIRE_Y - FIRE_H, FIRE_W, FIRE_H); }
     }
-    if (!old) Fireball.launch(x, style, age, ATTACKER - 14, H - FIRE_Y - 10, false);
+    if (!old) Fireball.launch(x, style, age, ATTACKER - 18, H - FIRE_Y - 12, false);
     if (hitbox) { x.strokeStyle = '#14283f'; x.lineWidth = 2; x.strokeRect(RUNNER, H - y - (sliding ? 26 : 32), 32, sliding ? 26 : 32); }
     if (hit) {
         const b = now - hitAt;

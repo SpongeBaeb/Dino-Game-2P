@@ -115,11 +115,11 @@
         const reach = 5 + 10 * (1 - Math.pow(1 - t, 2.2));
         for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
             const dx = x - mid, dy = y - mid, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
-            const rim = reach * (.8 + .2 * Math.cos(a * spikes + .6));
+            const rim = reach * (.76 + .14 * Math.cos(a * spikes + .6) + .1 * Math.sin(a * 3 + 1)); // 꽃처럼 고르지 않게
             const hole = t < .3 ? -1 : reach * (t - .3) * 1.5; // 가운데부터 비면서 사라집니다
             if (d > rim || d < hole) continue;
             // 뒤로 갈수록 덩어리가 끊어집니다
-            if (t > .5 && Math.cos(a * spikes + .6) < (t - .5) * 3 - .6) continue;
+            if (t > .4 && Math.cos(a * spikes + .6) + .7 * Math.sin(a * 2 + d * .35) < (t - .4) * 2.6 - .7) continue;
             const color = shade(1.15 - d / rim - t * .55 + (d > hole + 2 ? .12 : 0));
             g.set(x, y, color || FIRE[0]);
         }
@@ -132,7 +132,7 @@
     }
 
     function launchFrame(style, frame) {
-        const g = grid(17, 17), reach = [4, 7, 6, 4][frame];
+        const g = grid(17, 17), reach = [3, 5.5, 5, 3][frame];
         for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) {
             const dx = x - 8, dy = y - 8, a = Math.atan2(dy, dx), d = Math.hypot(dx, dy);
             const rim = reach * (.62 + .38 * Math.cos(a * 5 + Math.PI)); // 왼쪽(날아가는 쪽)이 뾰족한 별
