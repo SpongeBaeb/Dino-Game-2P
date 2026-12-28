@@ -56,6 +56,7 @@ DB_USER=dinojam
 JWT_SECRET=${JWT_SECRET:-$(openssl rand -hex 48)}
 JWT_EXPIRES_IN=7d
 FRONTEND_URL=https://$DOMAIN
+ADMIN_SOCKET=/run/dinojam/admin.sock
 ENV
 umask 022
 
@@ -69,6 +70,8 @@ Wants=postgresql.service
 User=dinojam
 WorkingDirectory=$APP/server
 EnvironmentFile=$ENV_FILE
+RuntimeDirectory=dinojam
+RuntimeDirectoryMode=0700
 ExecStart=/usr/bin/node server.js
 Restart=always
 RestartSec=3
@@ -97,6 +100,9 @@ npm --prefix $APP/server ci --omit=dev
 systemctl restart dinojam
 UPDATE
 chmod 755 /usr/local/bin/dinojam-update
+
+# 닉네임, 차단, 비밀번호, 접속 인원과 오류를 다루는 관리 도구: "sudo dinojam-admin"
+ln -sf $APP/deploy/dinojam-admin /usr/local/bin/dinojam-admin
 
 systemctl daemon-reload
 systemctl enable dinojam caddy

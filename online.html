@@ -176,14 +176,20 @@
             socket = io({ auth: { token } });
             let blocked = false; // 다시 연결해도 소용없는 이유로 멈춘 상태
 
+            const showBanned = () => view.showPanel({ title: '이용이 제한된 계정입니다', buttons: [toMenu] });
+
             socket.on('connect_error', error => {
                 if (error.message === 'unauthorized') return askLogin('로그인한 지 오래되어 다시 로그인해야 합니다.');
-                if (error.message === 'banned') return view.showPanel({ title: '이용이 제한된 계정입니다', buttons: [toMenu] });
+                if (error.message === 'banned') return showBanned();
                 view.showPanel({ title: '서버에 연결할 수 없습니다', lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
             });
             socket.on('disconnect', () => {
                 leaveRoom();
                 if (!blocked) view.showPanel({ title: '연결이 끊겼습니다', lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
+            });
+            socket.on('banned', () => {
+                blocked = true;
+                showBanned();
             });
             socket.on('replaced', () => {
                 blocked = true;
@@ -193,7 +199,11 @@
                     buttons: [{ label: '여기서 하기', primary: true, onClick: () => location.reload() }, toMenu]
                 });
             });
-            socket.on('me', data => { me = data; showLobby(); });
+            socket.on('me', data => {
+                me = data;
+                localStorage.setItem('username', me.username); // 관리자가 닉네임을 바꿨을 수 있습니다
+                showLobby();
+            });
             socket.on('waiting', lobby.searching);
             socket.on('hosting', ({ code }) => lobby.hosting(code));
             socket.on('joinFailed', lobby.joinFailed);

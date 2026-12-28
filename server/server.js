@@ -6,6 +6,8 @@ const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
+require('./admin/journal').markErrors();
+
 const { initDatabase } = require('./models/schema');
 const db = require('./config/db'); // [추가] DB 접근을 위해 추가
 const authRoutes = require('./routes/auth');
@@ -13,6 +15,7 @@ const leaderboardRoutes = require('./routes/leaderboard');
 const profileRoutes = require('./routes/profile');
 const User = require('./models/User');
 const attachLobby = require('./multiplayer/lobby');
+const { openAdminChannel } = require('./admin/channel');
 const { nextRatings } = require('./multiplayer/mmr');
 
 const app = express();
@@ -46,7 +49,7 @@ app.get('/health', (req, res) => {
 });
 
 // 온라인 대전
-attachLobby(io, {
+const lobby = attachLobby(io, {
     async authenticate(token) {
         let userId;
         try {
@@ -93,6 +96,8 @@ const startServer = async () => {
     try {
         // Initialize database
         await initDatabase();
+
+        if (process.env.ADMIN_SOCKET) openAdminChannel(process.env.ADMIN_SOCKET, lobby);
 
         server.listen(PORT, () => {
             console.log(`\n🚀 Server running on port ${PORT}`);

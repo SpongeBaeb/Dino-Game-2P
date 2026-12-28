@@ -3,7 +3,7 @@
  * 친구 방은 4글자 코드로 만나며, 결과를 저장하지 않아 MMR이 바뀌지 않습니다.
  *
  * 받는 이벤트: find, host, join(code), cancel, pick(char), unpick, skins({ wall, meat }), input({ action, tick, seq }), leave
- * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, unpick, pickRejected, start, snapshot, over, opponentLeft, replaced
+ * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, unpick, pickRejected, start, snapshot, over, opponentLeft, replaced, banned
  */
 const { performance } = require('perf_hooks');
 const { randomInt } = require('crypto');
@@ -292,7 +292,26 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS,
     }, TICK_MS / 2);
     const matching = setInterval(matchPlayers, 1000);
 
-    return { close() { clearInterval(loop); clearInterval(matching); rooms.forEach(room => clearTimeout(room.timer)); } };
+    /** 관리 도구에 보여줄 지금 상태 */
+    function status() {
+        return {
+            players: [...online.values()].map(socket => socket.data.user.username),
+            rooms: rooms.size,
+            searching: queue.length,
+            hosting: hosts.size
+        };
+    }
+
+    /** 방금 차단된 사람을 내보냅니다. 경기 중이었다면 나간 것으로 처리되어 집니다. 접속해 있지 않으면 false. */
+    function kickBanned(userId) {
+        const socket = online.get(userId);
+        if (!socket) return false;
+        socket.emit('banned');
+        socket.disconnect(true);
+        return true;
+    }
+
+    return { status, kickBanned, close() { clearInterval(loop); clearInterval(matching); rooms.forEach(room => clearTimeout(room.timer)); } };
 }
 
 module.exports = attachLobby;

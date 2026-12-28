@@ -35,7 +35,7 @@ async function lobby(t, options = {}) {
             drop: () => incoming.emit('disconnect')
         };
     }
-    return { connect, saved };
+    return { connect, saved, attached };
 }
 
 const until = async check => {
@@ -134,3 +134,21 @@ for (const friendly of [true, false]) {
         assert.strictEqual(a.last('over').mmr.after, friendly ? 1000 : 1010);
     });
 }
+
+test('경기 중에 차단되면 내보내지고 상대가 이긴다', async t => {
+    const { connect, saved, attached } = await lobby(t);
+    const a = await connect('a');
+    const b = await connect('b');
+    a.say('find');
+    b.say('find');
+    a.say('pick', 'mort');
+    b.say('pick', 'doux');
+    assert.deepStrictEqual(attached.status(), { players: ['a', 'b'], rooms: 1, searching: 0, hosting: 0 });
+    assert.strictEqual(attached.kickBanned('a'), true);
+    await until(() => b.last('over'));
+    assert.strictEqual(a.all('banned').length, 1);
+    assert.strictEqual(b.last('over').winner, b.last('found').you);
+    assert.strictEqual(saved.length, 1);
+    assert.deepStrictEqual(attached.status().players, ['b']);
+    assert.strictEqual(attached.kickBanned('a'), false);
+});

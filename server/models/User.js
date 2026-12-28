@@ -63,7 +63,7 @@ const User = {
     // Get Top MMR Users
     async getTopMMR(limit = 10) {
         const result = await db.query(
-            'SELECT username, mmr, look FROM users ORDER BY mmr DESC, created_at LIMIT $1',
+            'SELECT username, mmr, look FROM users WHERE NOT is_hidden AND is_banned IS NOT TRUE ORDER BY mmr DESC, created_at LIMIT $1',
             [limit]
         );
         return result.rows;
@@ -74,7 +74,8 @@ const User = {
         const result = await db.query(
             `SELECT u.username, u.look, u.mmr,
                 (SELECT COUNT(*)::int + 1 FROM users o
-                    WHERE o.mmr > u.mmr OR (o.mmr = u.mmr AND o.created_at < u.created_at)) AS rank,
+                    WHERE NOT o.is_hidden AND o.is_banned IS NOT TRUE
+                        AND (o.mmr > u.mmr OR (o.mmr = u.mmr AND o.created_at < u.created_at))) AS rank,
                 (SELECT COUNT(*)::int FROM match_history WHERE u.id IN (player1_id, player2_id)) AS matches,
                 (SELECT COUNT(*)::int FROM match_history WHERE winner_id = u.id) AS wins
             FROM users u WHERE u.id = $1`,

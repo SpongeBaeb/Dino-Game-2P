@@ -21,11 +21,12 @@ const Score = {
                 u.username
             FROM scores s
             JOIN users u ON s.user_id = u.id
+            WHERE NOT u.is_hidden AND u.is_banned IS NOT TRUE
         `;
 
         const params = [];
         if (gameMode !== 'all') {
-            query += ' WHERE s.game_mode = $1';
+            query += ' AND s.game_mode = $1';
             params.push(gameMode);
         }
 
