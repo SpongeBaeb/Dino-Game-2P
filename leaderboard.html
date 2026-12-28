@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width">
+    <title>DinoJam - Leaderboard</title>
+    <!-- supply-center에는 한글이 없어서 한글 닉네임에 쓰는 폰트 -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+    <link rel="stylesheet" href="css/leaderboard.css">
+</head>
+
+<body>
+    <div id="scenery"></div>
+    <main id="stage">
+        <h1>Leaderboard</h1>
+        <a id="back" href="index.html">Back to menu</a>
+
+        <section id="board" aria-live="polite">
+            <table hidden>
+                <thead>
+                    <tr>
+                        <th scope="col">Rank</th>
+                        <th scope="col">Player</th>
+                        <th scope="col">Tier</th>
+                        <th scope="col">MMR</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+            <div id="notice">
+                <p>Loading...</p>
+                <button type="button" hidden>Try again</button>
+            </div>
+        </section>
+
+        <ol id="podium" aria-label="Top 3"></ol>
+    </main>
+    <div id="ground"></div>
+
+    <script src="js/leaderboard.js"></script>
+</body>
+
+</html>
