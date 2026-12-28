@@ -28,7 +28,7 @@ class MeatChase {
   // Red stays on the left and blue on the right. Whoever holds the meat runs away, so the
   // chase goes right while blue has it and left while red has it.
   reset() {
-    this.FLOOR = 665; this.time = 0; this.scroll = 0; this.speed = 760; this.dust = [];
+    this.FLOOR = 665; this.time = 0; this.scroll = 0; this.speed = 480; this.dust = [];
     const dino = (home, phase) => ({ home, x: home, y: 580, vx: 0, a: 0.2, dir: 1, sx: 1, sy: 1, phase, puff: 0, skid: 0 });
     this.red = dino(640, 0); this.blue = dino(970, 1.3);
     this.meat = { x: 0, y: 0, a: 0, spin: 0, flying: false, t: 0 };
@@ -57,15 +57,15 @@ class MeatChase {
       if (d.skid <= 0) { d.dir = this.way; d.a = 0; d.vx = 0; }
     } else {
       // Full sprint: the legs, the bounce and the stretch share one phase, so every push shows.
-      d.phase += dt * (surging ? 36 : 31);
+      d.phase += dt * (surging ? 29 : 25);
       const air = Math.abs(Math.cos(d.phase));
       const goal = surging ? this.holder.x - this.way * (this.misses > 0 ? 200 : 170) : d.home + Math.sin(this.time * 2.3 + d.home) * 16;
       const k = surging ? 60 : 34;
       d.vx += ((goal - d.x) * k - d.vx * 2 * Math.sqrt(k)) * dt; d.x += d.vx * dt;
-      const lean = d.dir * ((surging ? 0.32 : chasing ? 0.24 : 0.18) + (air - 0.5) * 0.1);
+      const lean = d.dir * ((surging ? 0.32 : chasing ? 0.24 : 0.18) + (air - 0.5) * 0.05);
       d.a += (lean - d.a) * Math.min(1, 18 * dt);
-      d.sx = 0.96 + 0.13 * air; d.sy = 1.05 - 0.11 * air;
-      d.y = this.FLOOR - 83 - air * 15;
+      d.sx = 0.98 + 0.08 * air; d.sy = 1.03 - 0.07 * air;
+      d.y = this.FLOOR - 83 - air * 10;
     }
     d.puff -= dt;
     if (d.puff <= 0) {
@@ -78,7 +78,7 @@ class MeatChase {
   step(dt) {
     const m = this.meat;
     this.time += dt;
-    this.speed += (this.way * 760 - this.speed) * Math.min(1, 6 * dt);
+    this.speed += (this.way * 480 - this.speed) * Math.min(1, 6 * dt);
     this.scroll += this.speed * dt;
     this.run(this.holder, dt); this.run(this.chaser, dt);
     for (const p of this.dust) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; }
@@ -123,7 +123,7 @@ class MeatChase {
       this.meatEl.style.visibility = m.flying ? 'visible' : 'hidden';
       this.meatEl.style.transform = `translate(${m.x - 55}px, ${m.y - 35}px) rotate(${m.a}rad)`;
     }
-    if (this.groundEl) this.groundEl.style.backgroundPositionX = `${-(this.scroll % 1280)}px`;
+    if (this.groundEl) this.groundEl.style.transform = `translateX(${-(((this.scroll % 1280) + 1280) % 1280)}px)`;
     if (this.dustEl) {
       const g = this.dustEl.getContext('2d');
       g.clearRect(0, 0, 1280, 720);
