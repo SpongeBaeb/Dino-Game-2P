@@ -16,6 +16,7 @@ const GameView = (() => {
     const H = 450;
     const TICK_MS = 1000 / R.TICKS_PER_SECOND;
     const CHARACTERS = ['mort', 'doux', 'tard', 'vita'];
+    const PICK_SHOW_MS = 750; // 마지막 사람이 고른 뒤 움직임을 보여 주는 시간
     const COLORS = { p1: '#1c6fd1', p2: '#c93a26', ink: '#14283f' };
     const DISPLAY = "'Supply Center', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif";
     const BODY = "'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif";
@@ -30,6 +31,40 @@ const GameView = (() => {
     const images = {};
     for (const name of [...CHARACTERS, 'background', 'explosion', 'wall']) images[name] = loadImage(name);
     const ready = img => img.complete && img.naturalWidth > 0;
+
+    /** 잠깐 재생하는 움직임. 움직임 줄이기 설정에서는 재생하지 않습니다. */
+    function bounce(node, frames, duration) {
+        if (calm.matches) return;
+        node.getAnimations().forEach(a => { if (a.id === 'bounce') a.cancel(); });
+        node.animate(frames, { duration, id: 'bounce' });
+    }
+    const pose = (y, sx, sy, offset, easing = 'ease-in-out') => ({ transform: `translateY(${y}cqw) scale(${sx}, ${sy})`, offset, easing });
+
+    // 웅크렸다가 폴짝 뛰고, 내려앉으며 한 번 출렁입니다
+    const HOP = [pose(0, 1, 1, 0), pose(0, 1.18, .8, .18, 'ease-out'), pose(-1.3, .88, 1.15, .45, 'ease-in'),
+        pose(0, 1.14, .86, .7), pose(0, .96, 1.05, .86), pose(0, 1, 1, 1)];
+    const LEAP = [pose(0, 1, 1, 0), pose(0, 1.35, .6, .16, 'cubic-bezier(.1, .7, .3, 1)'), pose(-2.4, .8, 1.25, .42, 'cubic-bezier(.6, 0, .9, .4)'),
+        pose(0, 1.32, .66, .64), pose(0, .9, 1.12, .8), pose(0, 1.04, .97, .91), pose(0, 1, 1, 1)];
+    const THUMP = [pose(-1, 1.05, 1.05, 0), pose(.3, 1.08, .9, .16), pose(-.8, .97, 1.06, .42), pose(.3, 1.07, .91, .66), pose(0, .98, 1.03, .84), pose(0, 1, 1, 1)];
+    const REFUSE = [0, -.9, .8, -.6, .4, 0].map(x => ({ transform: `translateX(${x}cqw)` }));
+
+    /** 고른 순간 발밑에서 튀는 도트 조각 */
+    function burst(host, colors) {
+        if (calm.matches) return;
+        for (let i = 0; i < 12; i++) {
+            const bit = el('i', 'bit');
+            bit.style.background = colors[i % colors.length];
+            host.append(bit);
+            const angle = Math.PI * (1 + (i + .5) / 12);
+            const far = i % 2 ? 6.5 : 4.5;
+            const x = Math.cos(angle) * far, y = Math.sin(angle) * far * .8;
+            bit.animate([
+                { transform: 'translate(0, 0) scale(1.2)', easing: 'cubic-bezier(.1, .8, .4, 1)' },
+                { transform: `translate(${x}cqw, ${y}cqw) scale(1)`, offset: .5, easing: 'ease-in' },
+                { transform: `translate(${x * 1.15}cqw, ${y + 3}cqw) scale(0)` }
+            ], { duration: 520, delay: 90, fill: 'both' }).onfinish = () => bit.remove();
+        }
+    }
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -352,22 +387,40 @@ const GameView = (() => {
             players.forEach((p, i) => { state[p.id] = { index: i, ready: false }; });
             const heading = el('h1', '', title);
             const cards = el('div', 'cards');
+            // 이 컴퓨터에서 고르는 사람이 한 명이면 마우스를 올린 카드가 곧 고르고 있는 카드입니다
+            const locals = players.filter(p => p.keys);
+            let hovered = -1;
             const nodes = CHARACTERS.map((char, index) => {
-                const card = el('button', 'card');
+                const card = el('button', 'picker-card');
                 card.type = 'button';
                 card.tabIndex = -1;
+                const face = el('div', 'face');
+                const body = el('div', 'body');
                 const dino = el('div', 'dino');
                 dino.style.backgroundImage = `url('assets/${char}.png')`;
                 const tags = el('div', 'tags');
-                card.append(dino, el('span', '', char.toUpperCase()), tags);
+                body.append(dino);
+                face.append(body, el('span', '', char.toUpperCase()), tags);
+                card.append(face);
+                card.addEventListener('pointerenter', e => {
+                    if (e.pointerType === 'touch') return;
+                    hovered = index;
+                    if (locals.length === 1 && !state[locals[0].id].ready) state[locals[0].id].index = index;
+                    render();
+                });
+                card.addEventListener('pointerleave', () => {
+                    if (hovered === index) hovered = -1;
+                    render();
+                });
                 card.addEventListener('click', () => {
-                    const p = players.find(q => q.keys && !state[q.id].ready);
+                    const p = locals.find(q => !state[q.id].ready);
                     if (!p) return;
                     state[p.id].index = index;
+                    render();
                     confirm(p.id);
                 });
                 cards.append(card);
-                return { card, tags };
+                return { card, face, body, tags, active: false, shown: null };
             });
             const hints = el('div', 'hints');
             players.filter(p => p.hint).forEach(p => hints.append(el('p', '', p.hint)));
@@ -375,16 +428,30 @@ const GameView = (() => {
             const takenBy = (index, except) => players.find(p => p.id !== except && state[p.id].ready && state[p.id].index === index);
 
             function render() {
-                nodes.forEach(({ card, tags }, index) => {
-                    card.classList.toggle('taken', Boolean(takenBy(index)));
-                    tags.replaceChildren(...players
-                        .filter(p => state[p.id].index === index && (p.keys || state[p.id].ready))
-                        .map(p => el('span', `tag ${p.id}`, state[p.id].ready ? `${p.label} 준비` : p.label)));
+                nodes.forEach((node, index) => {
+                    const { card, body, tags } = node;
+                    const taken = takenBy(index);
+                    for (const p of players) {
+                        const here = state[p.id].index === index;
+                        card.classList.toggle(`sel-${p.id}`, Boolean(p.keys) && here && !state[p.id].ready);
+                        card.classList.toggle(`ready-${p.id}`, here && state[p.id].ready);
+                    }
+                    const active = !taken && (hovered === index || locals.some(p => state[p.id].index === index));
+                    card.classList.toggle('active', active);
+                    if (active && !node.active) bounce(body, HOP, 420);
+                    node.active = active;
+
+                    const here = players.filter(p => state[p.id].index === index && (p.keys || state[p.id].ready));
+                    const shown = here.map(p => p.id + state[p.id].ready).join();
+                    if (shown === node.shown) return;
+                    node.shown = shown;
+                    tags.replaceChildren(...here.map(p => el('span', `tag ${p.id}`, state[p.id].ready ? `${p.label} 준비` : p.label)));
                 });
             }
 
             function confirm(id) {
-                if (state[id].ready || takenBy(state[id].index, id)) return;
+                if (state[id].ready) return;
+                if (takenBy(state[id].index, id)) return bounce(nodes[state[id].index].face, REFUSE, 260);
                 if (canPick && canPick(id, CHARACTERS[state[id].index]) === false) return;
                 setReady(id, CHARACTERS[state[id].index]);
             }
@@ -393,11 +460,15 @@ const GameView = (() => {
                 state[id].index = CHARACTERS.indexOf(char);
                 state[id].ready = true;
                 render();
+                const { face, body } = nodes[state[id].index];
+                bounce(body, LEAP, 620);
+                bounce(face, THUMP, 620);
+                burst(body, [COLORS[id], '#ffd23f', '#ffffff']);
                 if (!players.every(p => state[p.id].ready)) return;
                 window.removeEventListener('keydown', onKey);
                 const chars = {};
                 for (const p of players) chars[p.id] = CHARACTERS[state[p.id].index];
-                if (onDone) setTimeout(() => { if (!closed) { close(); onDone(chars); } }, 500);
+                if (onDone) setTimeout(() => { if (!closed) { close(); onDone(chars); } }, PICK_SHOW_MS);
             }
 
             function onKey(e) {
@@ -561,5 +632,5 @@ const GameView = (() => {
         };
     }
 
-    return { mount, bindControls, createLoop, CHARACTERS };
+    return { mount, bindControls, createLoop, CHARACTERS, PICK_SHOW_MS };
 })();

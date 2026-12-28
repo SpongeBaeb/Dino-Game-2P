@@ -125,7 +125,8 @@
 
         function startMatch({ chars }) {
             clearInterval(room.timer);
-            room.picker.close();
+            // 카운트다운이 흐르는 동안 마지막 선택 동작을 보여 준 뒤 닫습니다
+            setTimeout(room.picker.close, GameView.PICK_SHOW_MS);
             view.resetEffects();
             const { you, names } = room;
             const info = { chars, names, you, keys: { [you]: { up: 'W, ↑', down: 'S, ↓' } } };
