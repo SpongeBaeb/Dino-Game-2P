@@ -2,7 +2,7 @@
  * 경기 시작 전 대결 화면. 카운트다운 3초 동안 두 선수의 역할과 조작 키를 보여 줍니다.
  *
  *   Versus.draw(ctx, match, info, stage)   게임 좌표(800x450)로 화면 전체에 그립니다
- *     info   { names, keys, you }. keys가 없는 쪽(온라인 상대, AI)은 역할과 공룡만 크게 나옵니다.
+ *     info   { chars, names, keys, you }. keys가 없는 쪽(온라인 상대, AI)은 역할과 공룡만 크게 나옵니다.
  *            { p1: { up: ['W', '↑'], down: ['S', '↓'] } }처럼 이름의 배열이고 Settings.labels()가 만듭니다
  *     stage  { dino(id, x, floor, scale, frame, bite), meat(id, x, y, scale, angle), mouth(id, frame) }
  *            공룡과 고기를 그리는 도구. mouth는 발밑에서 잰 입의 자리
@@ -27,14 +27,15 @@ const Versus = (() => {
     const THROW_AT = 22, FLY_TICKS = 30; // 2라운드에 고기가 새 주인에게 날아가는 때
     const LOOP = 90; // 키를 누르는 시범이 되풀이되는 간격
 
+    // 공격의 이름은 공룡마다 달라서 names에서 찾습니다
     const ACTIONS = {
         runner: [
             { key: 'up', word: '점프', more: '두 번: 2단', pressed: [[8, 16], [30, 38]] },
             { key: 'down', word: '슬라이드', more: '꾹 누르기', extra: '공중에서: 빨리 낙하', pressed: [[14, 70]] }
         ],
         attacker: [
-            { key: 'up', word: '불덩이', more: '톡 누르기', pressed: [[10, 20]] },
-            { key: 'down', word: '벽', more: '꾹: 큰 벽', pressed: [[6, 14], [40, 72]] }
+            { key: 'up', names: Fireball.NAMES, more: '톡 누르기', pressed: [[10, 20]] },
+            { key: 'down', names: Walls.NAMES, more: '꾹: 큰 벽', pressed: [[6, 14], [40, 72]] }
         ]
     };
 
@@ -99,7 +100,7 @@ const Versus = (() => {
         }
     }
 
-    function actions(ctx, list, keys, cx, tick) {
+    function actions(ctx, list, char, keys, cx, tick) {
         const labels = list.map(action => keys[action.key]);
         const capsWidth = Math.max(...labels.map(rowWidth));
         const left = cx - (capsWidth + 104) / 2;
@@ -107,7 +108,7 @@ const Versus = (() => {
             const y = 140 + i * 54;
             const down = !calm.matches && action.pressed.some(([from, to]) => tick >= from && tick < to);
             keyRow(ctx, labels[i], left + capsWidth - rowWidth(labels[i]), y, down); // 설명과 떨어지지 않게 오른쪽을 맞춥니다
-            text(ctx, action.word, left + capsWidth + 8, y + 14, 22, '#fff', { align: 'left' });
+            text(ctx, action.word || action.names[char], left + capsWidth + 8, y + 14, 22, '#fff', { align: 'left' });
             text(ctx, action.more, left + capsWidth + 8, y + 37, 15, CREAM, { align: 'left' });
             if (action.extra) text(ctx, action.extra, left + capsWidth + 8, y + 56, 15, YELLOW, { align: 'left' });
         });
@@ -205,7 +206,7 @@ const Versus = (() => {
             text(ctx, info.names[id] + (info.you === id ? ' (나)' : ''), cx, 36, 20, '#fff', { maxWidth: 280 });
             text(ctx, id === chaser ? '피해라!' : '맞혀라!', cx, 80, 46, YELLOW, { outline: 13 });
             text(ctx, goal(match, id === chaser), cx, 121, 17, '#fff', { maxWidth: 270 });
-            if (info.keys && info.keys[id]) actions(ctx, ACTIONS[GameRules.roleOf(match, id)], info.keys[id], cx, tick % LOOP);
+            if (info.keys && info.keys[id]) actions(ctx, ACTIONS[GameRules.roleOf(match, id)], info.chars[id], info.keys[id], cx, tick % LOOP);
             stage.dino(id, at.x, at.floor, at.scale, frame, flight === 1 ? id === holder : flight === 0 && id === chaser);
             ctx.restore();
         }

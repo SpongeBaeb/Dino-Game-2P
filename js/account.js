@@ -5,7 +5,9 @@
     const registering = page.classList.contains('register');
 
     // 끝나면 갈 곳
-    const NEXT_PAGE = 'index.html';
+    const toOnline = new URLSearchParams(location.search).get('next') === 'online'; // 온라인 화면에서 왔으면 그리로 돌아갑니다
+    const NEXT_PAGE = toOnline ? 'online.html' : 'index.html';
+    if (toOnline) page.querySelector('.other a').search = '?next=online';
     if (localStorage.getItem('authToken')) {
         window.location.replace(NEXT_PAGE);
         return;
