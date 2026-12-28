@@ -192,6 +192,7 @@
             window.addEventListener('keydown', onKey);
             document.getElementById('stage').append(node);
             return {
+                asking: () => asking,
                 follow({ round, phase }) {
                     const decided = round === 2 && phase === 'roundOver' || phase === 'finished';
                     allowed = !decided && !(round === 1 && phase === 'countdown'); // 첫 대결 화면에는 캐릭터 선택 창이 남아 있습니다
@@ -237,7 +238,7 @@
                 frame() {
                     const match = net.view(performance.now());
                     if (!match) return;
-                    touch.sync(match, match.phase === 'finished');
+                    touch.sync(match, match.phase === 'finished' || exit.asking()); // 터치 칸이 화면을 덮으므로 묻는 창을 누를 수 있게 치웁니다
                     info.keys = touch.labels(keyLabels);
                     view.draw(match, info, net.part());
                     exit.follow(match);
