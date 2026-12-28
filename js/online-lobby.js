@@ -169,7 +169,7 @@ const OnlineLobby = (() => {
         function greet({ host, mine, friend, seconds }) {
             const chaser = dino('doux', `chaser run ${host ? 'drop' : ''}`, host ? FRIEND : MINE);
             const holder = dino('mort', `holder run ${host ? '' : 'dash'}`, host ? MINE : FRIEND);
-            holder.sprite.append(el('div', 'meat bitten'));
+            holder.sprite.append(el('div', 'meat snatched'), el('div', 'bite')); // 땅의 고기가 튀어 오른 뒤 입에 문 그림으로 바뀝니다
             const count = el('span', 'count', String(seconds));
             const row = (tag, name) => el('div', 'player', el('span', `tag ${tag.className}`, tag.text), el('span', 'name', name));
             const next = el('div', 'next', el('span', '', '캐릭터 고르러 가요'), count);

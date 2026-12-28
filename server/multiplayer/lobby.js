@@ -2,8 +2,8 @@
  * 온라인 대전의 흐름: 상대 찾기 또는 친구 방 → 캐릭터 선택 → 경기 → 결과
  * 친구 방은 4글자 코드로 만나며, 결과를 저장하지 않아 MMR이 바뀌지 않습니다.
  *
- * 받는 이벤트: find, host, join(code), cancel, pick(char), input({ action, tick, seq }), leave
- * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, pickRejected, start, snapshot, over, opponentLeft, replaced
+ * 받는 이벤트: find, host, join(code), cancel, pick(char), unpick, input({ action, tick, seq }), leave
+ * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, unpick, pickRejected, start, snapshot, over, opponentLeft, replaced
  */
 const { performance } = require('perf_hooks');
 const { randomInt } = require('crypto');
@@ -85,6 +85,7 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS,
             if (!socket.data.room) socket.emit('idle');
         });
         socket.on('pick', char => { if (socket.data.room) pick(socket.data.room, socket.data.player, char); });
+        socket.on('unpick', () => { if (socket.data.room) unpick(socket.data.room, socket.data.player); });
         socket.on('input', data => {
             const room = socket.data.room;
             if (room && room.session) room.session.input(socket.data.player, data);
@@ -188,6 +189,13 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS,
         room.chars[player] = char;
         broadcast(room, 'pick', { player, char });
         if (room.chars.p1 && room.chars.p2) startMatch(room);
+    }
+
+    /** 둘 다 고르기 전까지는 고른 것을 물릴 수 있습니다 */
+    function unpick(room, player) {
+        if (room.session || !room.chars[player]) return;
+        delete room.chars[player];
+        broadcast(room, 'unpick', { player });
     }
 
     function startMatch(room) {

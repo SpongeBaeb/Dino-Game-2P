@@ -231,7 +231,17 @@
 }
 .online-lobby .meat.middle { left: calc(var(--u) * 805); }
 .online-lobby .meat.front { left: calc(var(--u) * 985); }
-.online-lobby .meat.bitten { left: 75%; top: calc(100% / 3); animation: lobby-bite .5s .75s both; }
+.online-lobby .meat.snatched { left: 62.5%; top: calc(100% * 7 / 24); opacity: 0; animation: lobby-snatch .4s .75s both; }
+/* 입을 벌려 고기를 문 달리기 그림. 고기가 튀어나와서 한 칸이 28x24도트입니다. */
+.online-lobby .bite {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(100% * 28 / 24);
+    height: 100%;
+    background: url('../assets/mort-meat-run.png') 0 0 / 600% 100%;
+    animation: lobby-bite-run .36s steps(6) infinite, lobby-appear 1ms 1.15s both;
+}
 
 .online-lobby .smell {
     --s: calc(var(--u) * 8);
@@ -256,7 +266,14 @@
 @keyframes lobby-roll { to { background-position-x: -100cqw; } }
 @keyframes lobby-dot { 0%, 66% { opacity: 1; } 33% { opacity: .2; } }
 @keyframes lobby-smell { 0% { transform: none; opacity: 0; } 20%, 60% { opacity: .9; } 100% { transform: translateY(calc(var(--u) * -70)); opacity: 0; } }
-@keyframes lobby-bite { from { transform: translate(calc(var(--u) * -10), calc(var(--u) * 62)); } 60% { transform: translateY(calc(var(--u) * -24)); } }
+@keyframes lobby-snatch {
+    0% { transform: translate(calc(var(--u) * 20), calc(var(--u) * 72)); opacity: 1; }
+    60% { transform: translate(calc(var(--u) * 10), calc(var(--u) * -30)); }
+    99% { opacity: 1; }
+    100% { transform: none; opacity: 0; }
+}
+@keyframes lobby-bite-run { to { background-position-x: 120%; } }
+@keyframes lobby-appear { from { opacity: 0; } }
 @keyframes lobby-hop {
     0%, 55%, 100% { transform: none; }
     10% { transform: scale(1.14, .84); }
