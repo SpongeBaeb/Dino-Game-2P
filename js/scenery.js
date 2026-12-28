@@ -13,6 +13,8 @@
  *   Scenery.groundLight(match)            땅에 곱해 입힐 그 시간대의 빛 색
  *   Scenery.backlight(match)              공룡 뒤 후광. 겹쳐 그릴 [빛 이름, 세기 0~1, 광원 { x, y }]의 목록입니다
  *   Scenery.busy(match)                   폭발이 화면 위쪽을 쓰는 동안 true. 시계를 잠깐 비켜 줍니다
+ *   Scenery.shake                         공수가 바뀔 때 흔들 것: 'volcano'(화산만), 'screen'(화면 전체), 'none'
+ *   Scenery.screenShake(match)            화면 전체를 흔들 때 옮길 거리 { x, y }. 'screen'이 아니면 0입니다
  *   Scenery.loaded                        그림을 다 불러오면 끝나는 Promise
  *
  * 그림은 tools/scenery-blender의 블렌더 모델로 만듭니다 (build_scenery.py → compose_scenery.py).
@@ -40,6 +42,10 @@ const Scenery = (() => {
     const TINT = { day: [255, 255, 255], dusk: [255, 222, 190], eruption: [222, 150, 150], night: [146, 160, 214] };
 
     const SKY = '#3f9df5';
+
+    // 1라운드가 끝나 공수가 바뀌며 화산이 터질 때 무엇을 얼마나(게임 좌표 px) 흔들지 정합니다
+    const SHAKE = 'volcano'; // 'volcano' | 'screen' | 'none'
+    const SHAKE_SIZE = { volcano: 4, screen: 4 };
 
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
     const images = {};
@@ -101,6 +107,13 @@ const Scenery = (() => {
     function burstPower(match) {
         const puff = match.phaseTick - match.puffAt; // puffAt이 없으면 NaN이라 아래 조건에 걸리지 않습니다
         return Math.max(power(sinceBlast(match)), puff > 0 ? .7 * ease(puff / 9) * (1 - ease((puff - 22) / 50)) : 0);
+    }
+
+    /** 공수가 바뀔 때의 흔들림. 폭발과 함께 커졌다가 2라운드 카운트다운 전에 멎습니다. y는 아래로만 가서 땅 밑이 비지 않습니다. */
+    function tremor(match, mode) {
+        const since = sinceEruption(match);
+        const size = api.shake !== mode || !Settings.shake || calm.matches || since < 0 ? 0 : SHAKE_SIZE[mode] * power(since) * (1 - ease((since - 80) / 60));
+        return size ? { x: size * Math.sin(since * 1.15), y: size * (.5 - .5 * Math.cos(since * .93)) } : { x: 0, y: 0 };
     }
 
     /** 그림을 화면 픽셀 크기로 미리 줄여 둡니다. 매 장면 큰 그림을 다시 줄이는 것이 렉의 가장 큰 원인이었습니다. */
@@ -192,13 +205,34 @@ const Scenery = (() => {
             return;
         }
         ctx.fillRect(-W, 0, W * 3, H);
-        ctx.drawImage(picture, PICTURE.x, PICTURE.y, PICTURE.w, PICTURE.h);
-        // 확대하면 화면 밖이 조금 보이므로, 양옆에 뒤집은 그림을 이어 붙입니다
+        // 확대하면 화면 밖이 조금 보이므로, 양옆에 뒤집은 그림을 이어 붙입니다. 1px 겹쳐 두어 이음새에 하늘색 선이 비치지 않습니다
         for (const edge of [PICTURE.x, PICTURE.x + PICTURE.w]) {
             ctx.save();
-            ctx.translate(edge, 0);
+            ctx.translate(edge === PICTURE.x ? edge + 1 : edge - 1, 0);
             ctx.scale(-1, 1);
             ctx.drawImage(picture, edge === PICTURE.x ? 0 : -PICTURE.w, PICTURE.y, PICTURE.w, PICTURE.h);
+            ctx.restore();
+        }
+        ctx.drawImage(picture, PICTURE.x, PICTURE.y, PICTURE.w, PICTURE.h);
+    }
+
+    /**
+     * 화산만 옮겨 그립니다. 화산은 하늘과 한 장이라, 윗선보다 조금 넓은 모양부터 차례로 좁히며
+     * 조금씩 더 옮긴 그림을 겹칩니다. 그래서 화산은 통째로 움직이고 둘레의 하늘에는 이음새가 없습니다.
+     */
+    function shakeVolcano(ctx, match, by) {
+        if (!by.x && !by.y) return;
+        const picture = mixedSky(match, ctx.canvas.width / W);
+        const STEPS = 6;
+        for (let i = 1; i <= STEPS; i++) {
+            const wide = 4 + (STEPS - i) * 4, part = i / STEPS;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(-wide, H);
+            SKYLINE.forEach((y, k) => ctx.lineTo(k * 20 + (k * 20 < CRATER.x ? -wide : wide), y - wide));
+            ctx.lineTo(W + wide, H);
+            ctx.clip();
+            ctx.drawImage(picture, PICTURE.x + by.x * part, PICTURE.y + by.y * part, PICTURE.w, PICTURE.h);
             ctx.restore();
         }
     }
@@ -367,11 +401,17 @@ const Scenery = (() => {
         ctx.save();
         ctx.imageSmoothingEnabled = true;
         backdrop(ctx, match);
+        const by = tremor(match, 'volcano');
+        shakeVolcano(ctx, match, by);
+        ctx.save();
+        ctx.translate(by.x, by.y); // 용암과 분화구의 빛은 화산에 붙어 움직입니다
         lava(ctx, match, since);
         glow(ctx, Math.max(strength, since < 0 ? warm * .3 : .35));
+        ctx.restore();
         if (!calm.matches) {
             meteors(ctx, blast);
             ctx.save();
+            ctx.translate(by.x, by.y);
             aboveRim(ctx);
             smoke(ctx, match.tick, blast, warm);
             jet(ctx, match.tick, strength);
@@ -411,5 +451,6 @@ const Scenery = (() => {
         return since >= 0 && since < R.ROUND_OVER_TICKS + 110;
     }
 
-    return { draw, groundLight, backlight, busy, loaded };
+    const api = { draw, groundLight, backlight, busy, loaded, shake: SHAKE, screenShake: match => tremor(match, 'screen') };
+    return api;
 })();

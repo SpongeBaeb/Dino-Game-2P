@@ -14,8 +14,9 @@
         const w = vw / scale;
         menu.classList.toggle('tall', tall);
         menu.style.setProperty('--scale', scale);
-        menu.style.setProperty('--w', `${w}px`);
-        menu.style.setProperty('--h', `${vh / scale}px`);
+        // 창 크기는 반올림된 값이라 1px 크게 잡습니다. 딱 맞추면 화면 끝에 바탕색 선이 비칩니다
+        menu.style.setProperty('--w', `${w + 1 / scale}px`);
+        menu.style.setProperty('--h', `${(vh + 1) / scale}px`);
         menu.style.setProperty('--k', Math.max(1, w / 1500));
     }
     window.addEventListener('resize', fit);

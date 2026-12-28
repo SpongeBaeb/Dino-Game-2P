@@ -123,6 +123,34 @@ const GameView = (() => {
         return node;
     }
 
+    // 터치 버튼의 도트 그림. o는 테두리, 나머지는 TOUCH_COLORS의 색입니다
+    const TOUCH_ICONS = {
+        jump: ['....o....', '...oyo...', '..oyyyo..', '.oyyyyyo.', 'oooyyyooo', '..oyyyo..', '..oyyyo..', '..oyyyo..', '..ooooo..'],
+        slide: ['..ooooo..', '..oyyyo..', '..oyyyo..', '..oyyyo..', 'oooyyyooo', '.oyyyyyo.', '..oyyyo..', '...oyo...', '....o....'],
+        fire: ['....o....', '...oro...', '..orro.o.', '.orrrooro', '.orryrrro', 'orryyyrro', 'orryyyrro', '.orryrro.', '..ooooo..'],
+        wall: ['ooooooooo', 'obbbobbbo', 'obbbobbbo', 'ooooooooo', 'obobbbobo', 'obobbbobo', 'ooooooooo', 'obbbobbbo', 'ooooooooo'],
+        hand: ['...oo......', '..owwo.....', '..owwo.....', '..owwo.....', '..owwooo...', '..owwowwoo.', 'oo.owwwowwo', 'owoowwwwwwo', 'owwwwwwwwwo', '.owwwwwwwwo', '..owwwwwwo.', '...oooooo..']
+    };
+    const TOUCH_COLORS = { o: '#14283f', y: '#ffb01f', r: '#ff6a4d', b: '#c9783f', w: '#fff6dc' };
+
+    function drawTouchIcon(canvas, name) {
+        const rows = TOUCH_ICONS[name];
+        canvas.width = rows[0].length;
+        canvas.height = rows.length;
+        const g = canvas.getContext('2d');
+        rows.forEach((row, y) => [...row].forEach((ch, x) => {
+            if (ch === '.') return;
+            g.fillStyle = TOUCH_COLORS[ch];
+            g.fillRect(x, y, 1, 1);
+        }));
+    }
+
+    // 역할마다 두 절반이 하는 일: [그림, 이름, 아래 버튼의 덧붙임, 안내판의 누르는 법]
+    const TOUCH_ACTIONS = {
+        runner: { up: ['jump', '점프', '두 번: 2단', '톡! 점프'], down: ['slide', '슬라이드', '꾹 누르기', '꾹! 슬라이드'] },
+        attacker: { up: ['fire', '불덩이', '톡 누르기', '톡! 불덩이'], down: ['wall', '벽', '꾹: 큰 벽', '톡! 벽, 꾹! 큰 벽'] }
+    };
+
     /** 잔디와 흙 도트 타일. 160px마다 반복됩니다. */
     function makeGround() {
         const px = 4, cols = 40, rows = R.GROUND_Y / px;
@@ -353,13 +381,11 @@ const GameView = (() => {
         function drawScenery(match, travelled = distance(match)) {
             Scenery.draw(ctx, match, travelled);
             const tile = ground.tinted(Scenery.groundLight(match));
-            const dots = canvas.width / W;
             const scroll = travelled * (match.round === 1 ? 1 : -1);
             const start = -ground.width - (((scroll % ground.width) + ground.width) % ground.width);
             ctx.imageSmoothingEnabled = false;
             for (let x = start; x < W + ground.width; x += ground.width) {
-                const left = Math.round(x * dots) / dots, right = Math.round((x + ground.width) * dots) / dots; // 타일 사이에 틈이 보이지 않게
-                ctx.drawImage(tile, left, H - R.GROUND_Y, right - left, R.GROUND_Y);
+                Pixels.image(ctx, tile, 0, 0, tile.width, tile.height, x, H - R.GROUND_Y, ground.width, R.GROUND_Y); // 맞는 순간 화면이 확대돼도 타일 사이에 틈이 보이지 않게
             }
         }
 
@@ -674,25 +700,9 @@ const GameView = (() => {
             };
         }
 
-        /**
-         * 화산이 터질 때의 땅울림 0~1. 솟는 순간 세게 한 번, 가장 크게 터질 때 약하게 한 번 흔들립니다.
-         * 조작할 수 없는 라운드 사이에만 흔들고, 점수와 안내 상자는 흔들지 않습니다.
-         */
-        function rumble(match) {
-            if (match.phase !== 'roundOver' || calm.matches || !Settings.shake || !Scenery.busy(match)) return 0;
-            const t = afterShow(match);
-            const jolt = (from, length) => t < from ? 0 : Math.min(1, (t - from) / 4) * Math.pow(Math.max(0, 1 - (t - from) / length), 1.5);
-            return Math.max(jolt(2, 44), .6 * jolt(52, 44));
-        }
-
-        /** 맞은 공룡으로 다가갔다가 돌아오는 카메라. 화산이 터지면 흔들립니다. */
+        /** 맞은 공룡으로 다가갔다가 돌아오는 카메라 */
         function camera(match) {
-            const power = rumble(match);
-            const still = { // 흔들려도 화면 끝이 비지 않을 만큼만 다가갑니다
-                scale: 1 + .036 * power,
-                x: W / 2 + Math.sin(match.phaseTick * 1.9) * 9 * power,
-                y: H / 2 + Math.sin(match.phaseTick * 2.6 + 1) * 7 * power
-            };
+            const still = { scale: 1, x: W / 2, y: H / 2 };
             if (match.phase !== 'roundOver' || match.endReason !== 'hit' || match.phaseTick >= R.HIT_SHOW_TICKS || calm.matches) return still;
             const t = match.phaseTick;
             const enter = 1 - Math.pow(1 - Math.min(1, t / 10), 3);
@@ -728,7 +738,7 @@ const GameView = (() => {
 
         // ---------- 고기가 넘어가는 장면 ----------
         // 화산이 터지는 소리에 도망가던 공룡이 펄쩍 뛰며 고기를 놓치고, 쫓던 공룡이 달려와 낚아채 제자리로 달아납니다.
-        // 땅울림은 rumble이 화면을 짧게 흔들어 보여 줍니다. 고기를 지켜 냈으면 터지지 않고 웃습니다.
+        // 땅울림은 공룡이 놀라 뛰고 떠는 모습과 화산의 흔들림(Scenery.shake)으로 보여 줍니다. 고기를 지켜 냈으면 터지지 않고 웃습니다.
         // 여기서 x는 주자가 왼쪽인 규칙 좌표이고, 화면에 그릴 때만 라운드에 맞춰 뒤집습니다.
 
         function onScreen(match, x) { return match.round === 2 ? W - x : x; }
@@ -1094,6 +1104,8 @@ const GameView = (() => {
             ctx.translate(W / 2, H / 2);
             ctx.scale(view.scale, view.scale);
             ctx.translate(-view.x, -view.y);
+            const quake = Scenery.screenShake(match); // 점수판과 글자는 아래에서 따로 그려 흔들리지 않습니다
+            ctx.translate(quake.x, quake.y);
             drawScenery(match);
             drawDust(match);
             for (const light of Scenery.backlight(match)) drawDinos(match, info, light);
@@ -1762,12 +1774,12 @@ const GameView = (() => {
 
             // 멈춘 동안 뗀 키도 알려야 이어 할 때 계속 누른 것으로 남지 않습니다
             const onInput = (player, action) => { if (!loop.paused() || action === 'release') GameRules.input(match, player, action); };
-            let unbind = () => {};
+            let unbind = () => {}, keyLabels;
             /** 설정에서 고른 키를 경기와 화면의 안내에 적용합니다 */
             function useKeys() {
                 unbind();
                 unbind = bindControls(Settings.controls(hands), onInput);
-                info.keys = Settings.labels(hands);
+                info.keys = keyLabels = Settings.labels(hands);
             }
             useKeys();
 
@@ -1779,7 +1791,16 @@ const GameView = (() => {
                 touchEl = el('div', 'touch-controls');
                 upBtn = el('button', 'touch-btn up');
                 downBtn = el('button', 'touch-btn down');
-                for (const b of [upBtn, downBtn]) b.append(el('span')); // 글자표. 버튼 자체는 화면 절반을 덮고 보이지 않습니다
+                // 버튼 하나가 화면 절반을 덮고, 그 안에 테두리·안내판·아래쪽 큰 버튼을 그립니다
+                for (const [b, side] of [[upBtn, '왼쪽'], [downBtn, '오른쪽']]) {
+                    const guide = el('span', 'touch-guide');
+                    const hand = el('canvas');
+                    drawTouchIcon(hand, 'hand');
+                    guide.append(hand, el('b', '', `${side} 아무 데나`), el('small'));
+                    const bar = el('span', 'touch-bar');
+                    bar.append(el('canvas'), el('b'), el('small'));
+                    b.append(el('span', 'touch-frame'), guide, bar);
+                }
                 const pauseBtn = el('button', 'touch-btn pause-btn', '❚❚');
                 for (const b of [upBtn, downBtn, pauseBtn]) b.type = 'button';
                 pauseBtn.setAttribute('aria-label', '일시정지');
@@ -1788,14 +1809,14 @@ const GameView = (() => {
                 });
                 const bindTouch = (btn, action) => {
                     const active = new Set();
-                    btn.addEventListener('pointerdown', e => {
-                        e.preventDefault();
+                    const press = e => {
                         if (btn.setPointerCapture) btn.setPointerCapture(e.pointerId);
                         const wasEmpty = active.size === 0;
                         active.add(e.pointerId);
                         btn.classList.add('pressed');
+                        if (match.phase === 'playing') btn.classList.add('tried');
                         if (wasEmpty) onInput(touchPlayer, action);
-                    });
+                    };
                     const end = e => {
                         if (!active.delete(e.pointerId)) return;
                         if (active.size > 0) return;
@@ -1804,9 +1825,15 @@ const GameView = (() => {
                     };
                     btn.addEventListener('pointerup', end);
                     btn.addEventListener('pointercancel', end);
+                    return press;
                 };
-                bindTouch(upBtn, 'up');
-                bindTouch(downBtn, 'down');
+                const pressLeft = bindTouch(upBtn, 'up');
+                const pressRight = bindTouch(downBtn, 'down');
+                // 브라우저는 손가락 굵기를 감안해 가운데 근처의 누름을 옆 버튼으로 넘기기도 하므로, 누른 자리로 직접 가립니다
+                for (const b of [upBtn, downBtn]) b.addEventListener('pointerdown', e => {
+                    e.preventDefault();
+                    (e.clientX < window.innerWidth / 2 ? pressLeft : pressRight)(e);
+                });
                 touchEl.append(upBtn, downBtn, pauseBtn);
                 host.append(touchEl);
             }
@@ -1815,9 +1842,19 @@ const GameView = (() => {
                 const role = GameRules.roleOf(match, touchPlayer);
                 if (role !== touchRole) {
                     touchRole = role;
-                    upBtn.firstChild.textContent = role === 'runner' ? '점프' : '불덩이';
-                    downBtn.firstChild.textContent = role === 'runner' ? '슬라이드' : '벽 (꾹)';
+                    for (const [b, action] of [[upBtn, 'up'], [downBtn, 'down']]) {
+                        const [icon, name, more, how] = TOUCH_ACTIONS[role][action];
+                        drawTouchIcon(b.querySelector('.touch-bar canvas'), icon);
+                        b.querySelector('.touch-bar b').textContent = name;
+                        b.querySelector('.touch-bar small').textContent = more;
+                        b.querySelector('.touch-guide small').textContent = how;
+                        b.setAttribute('aria-label', name);
+                        b.classList.remove('tried');
+                    }
                 }
+                touchEl.classList.toggle('playing', match.phase === 'playing');
+                // 대결 화면의 조작 안내도 터치로 할 때는 키 대신 화면의 절반을 보여 줍니다
+                info.keys = host.classList.contains('touch') ? { ...keyLabels, [touchPlayer]: Versus.TOUCH_KEYS } : keyLabels;
                 touchEl.hidden = loop.paused() || match.phase === 'finished';
             };
 
@@ -1844,6 +1881,7 @@ const GameView = (() => {
                     onClose() {
                         for (const player in hands) GameRules.input(match, player, 'release'); // 키가 바뀌면 뗀 것을 알 수 없습니다
                         useKeys();
+                        syncTouch();
                         draw(match, info);
                     }
                 });

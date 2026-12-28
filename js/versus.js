@@ -63,10 +63,31 @@ const Versus = (() => {
     }
 
     const CAP = DOT * 1.12, CAP_GAP = 6;
+    const TOUCH_KEYS = { up: ['화면 왼쪽'], down: ['화면 오른쪽'] }; // 터치로 할 때 keys 대신 넣으면 휴대폰 그림이 나옵니다
+    const PHONE_W = 15 * CAP + 8;
+    const isPhone = label => label === TOUCH_KEYS.up[0] || label === TOUCH_KEYS.down[0];
+    const labelWidth = label => isPhone(label) ? PHONE_W : Keycap.width(label, CAP);
+
+    /** 누를 쪽 절반이 노란 휴대폰 */
+    function phone(ctx, right, x, y, down) {
+        const w = PHONE_W, h = 32;
+        y += 6;
+        ctx.fillStyle = INK;
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = CREAM;
+        ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+        ctx.fillStyle = down ? '#ff9d1f' : YELLOW;
+        ctx.fillRect(right ? x + w / 2 : x + 3, y + 3, w / 2 - 3, h - 6);
+        ctx.fillStyle = INK;
+        ctx.fillRect(x + w / 2 - 1.5, y, 3, h);
+        const dot = down ? 12 : 8;
+        ctx.fillRect(x + w * (right ? .74 : .26) - dot / 2, y + h / 2 - dot / 2, dot, dot);
+    }
+
 
     function actions(ctx, list, keys, cx, tick) {
         const labels = list.map(action => keys[action.key]);
-        const rowWidth = row => row.reduce((sum, label) => sum + Keycap.width(label, CAP) + CAP_GAP, 0);
+        const rowWidth = row => row.reduce((sum, label) => sum + labelWidth(label) + CAP_GAP, 0);
         const capsWidth = Math.max(...labels.map(rowWidth));
         const left = cx - (capsWidth + 104) / 2;
         const write = (label, x, y, maxWidth) => text(ctx, label, x, y, 18, INK, { maxWidth });
@@ -75,8 +96,9 @@ const Versus = (() => {
             const down = !calm.matches && action.pressed.some(([from, to]) => tick >= from && tick < to);
             let x = left + capsWidth - rowWidth(labels[i]); // 설명과 떨어지지 않게 오른쪽을 맞춥니다
             for (const label of labels[i]) {
-                Keycap.draw(ctx, label, x, y, CAP, down, write);
-                x += Keycap.width(label, CAP) + CAP_GAP;
+                if (isPhone(label)) phone(ctx, label === TOUCH_KEYS.down[0], x, y, down);
+                else Keycap.draw(ctx, label, x, y, CAP, down, write);
+                x += labelWidth(label) + CAP_GAP;
             }
             text(ctx, action.word, left + capsWidth + 8, y + 14, 22, '#fff', { align: 'left' });
             text(ctx, action.more, left + capsWidth + 8, y + 37, 15, CREAM, { align: 'left' });
@@ -191,5 +213,5 @@ const Versus = (() => {
         count(ctx, tick);
     }
 
-    return { draw };
+    return { draw, TOUCH_KEYS };
 })();

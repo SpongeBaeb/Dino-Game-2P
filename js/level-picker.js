@@ -82,9 +82,9 @@ const LevelPicker = (() => {
         const w = label.length > 1 ? 76 : 32, sy = down ? 16 : 0, img = pictures.keys;
         ctx.imageSmoothingEnabled = false;
         if (img.complete && img.naturalWidth) {
-            ctx.drawImage(img, 60, sy, 7, 16, x, y, 15, 34);
-            ctx.drawImage(img, 67, sy, 1, 16, x + 15, y, w - 30, 34);
-            ctx.drawImage(img, 68, sy, 7, 16, x + w - 15, y, 15, 34);
+            Pixels.image(ctx, img, 60, sy, 7, 16, x, y, 15, 34);
+            Pixels.image(ctx, img, 67, sy, 1, 16, x + 15, y, w - 30, 34);
+            Pixels.image(ctx, img, 68, sy, 7, 16, x + w - 15, y, 15, 34);
         }
         text(ctx, label, x + w / 2, y + (down ? 18 : 13), w > 32 ? 14 : 16, INK);
         return w + 4;
