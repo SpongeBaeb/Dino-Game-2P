@@ -393,3 +393,18 @@
 @media (prefers-reduced-motion: reduce) {
     .online-lobby * { animation: none !important; transition: none !important; }
 }
+
+/* 경기 중 나가기 버튼. 공룡과 점수판에 닿지 않게 땅속에 둡니다 */
+.stage .dot-button.leave-match {
+    --u: calc(100cqw / 1280);
+    --pixel: Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    --edge: 0 calc(var(--u) * -4) 0 #0a1626, 0 calc(var(--u) * 4) 0 #0a1626, calc(var(--u) * -4) 0 0 #0a1626, calc(var(--u) * 4) 0 0 #0a1626;
+    position: absolute;
+    left: calc(var(--u) * 14);
+    bottom: calc(var(--u) * 8);
+    height: calc(var(--u) * 36);
+    padding: 0 calc(var(--u) * 14) calc(var(--u) * 5);
+    font-size: calc(var(--u) * 18);
+    box-shadow: inset 0 calc(var(--u) * -5) 0 #c99a5b, var(--edge);
+}
+.stage .dot-button.leave-match[hidden] { display: none; }

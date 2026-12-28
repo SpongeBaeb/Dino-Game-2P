@@ -1390,6 +1390,16 @@ const GameView = (() => {
             });
         }
 
+        /** 경기를 멈추지 않고 위에 띄우는 물음 창. 온라인 경기 중에 씁니다. hideOverlay()로 닫습니다. */
+        function ask({ title, lines, buttons }) {
+            const panel = el('div', 'notice-panel');
+            panel.setAttribute('role', 'alertdialog');
+            panel.setAttribute('aria-label', title);
+            panel.append(el('h1', 'dot-title', title), ...lines.map(line => el('p', '', line)), dotButtons(buttons));
+            showOverlay('notice', panel);
+            panel.querySelector('.go').focus();
+        }
+
         function drawChase(t) {
             const frame = calm.matches ? 0 : 4 + Math.floor(t / 5) % 6;
             const gap = calm.matches ? 0 : Math.sin(t / 34) * 14; // 잡힐 듯 말 듯
@@ -1973,7 +1983,7 @@ const GameView = (() => {
             Scenery.loaded.then(() => { if (!overlay.hidden && !sceneId) paintBackdrop(); }); // 그사이 경기가 시작됐으면 건드리지 않습니다
         }
 
-        return { draw, drawBackdrop, pickCharacters, play, showPanel, showOffline, endMatch, showResult, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; dust = []; } };
+        return { draw, drawBackdrop, pickCharacters, play, showPanel, showOffline, ask, endMatch, showResult, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; dust = []; } };
     }
 
     /** 메인 메뉴로 돌아가기. 버튼을 받는 곳에 이것을 그대로 넘기면 어디서나 css/to-menu.css의 모양으로 나옵니다. */
