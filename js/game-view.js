@@ -19,7 +19,6 @@ const GameView = (() => {
     const PICK_SHOW_MS = 750; // 마지막 사람이 고른 뒤 움직임을 보여 주는 시간
     const KNOCK_BACK = 30; // 맞은 공룡이 밀려나는 거리
     const DOT = 64 / 24; // 공룡 그림의 도트 한 칸
-    const TAIL = 16; // 공룡 가운데에서 꽁무니까지
     // 고기가 넘어가는 장면(맞는 장면이 끝난 뒤의 틱): 화산이 터져 놀라고, 놓치고, 알아채고, 새 주인이 물고, 돌아서 달아납니다
     const BOOM_AT = 14, DROP_AT = 20, NOTICE_AT = 50, SNATCH_AT = 80, FLEE_AT = 90, HOME_AT = 124;
     /** assets/faces.png의 줄. 칸은 공룡 넷 x 서 있는 동작 4칸입니다 */
@@ -230,7 +229,7 @@ const GameView = (() => {
         if (!(part > 0) || match.phase === 'finished') return match;
         const playing = match.phase === 'playing';
         const float = body => body.y <= R.GROUND_Y && body.vy === 0 ? body
-            : { ...body, y: Math.max(R.GROUND_Y, body.y + (body.vy - R.GRAVITY) * part) };
+            : { ...body, y: Math.max(R.GROUND_Y, body.y + (body.vy - R.GRAVITY) * part), vy: body.vy - R.GRAVITY * part };
         return {
             ...match,
             tick: match.tick + part,
@@ -561,6 +560,8 @@ const GameView = (() => {
             let angle = 0;
             let flat = false;
             let dash = false; // 땅에서 달리는 중
+            let leap = { angle: 0, squash: 1, stretch: 1 }; // 공룡마다 다른 더블 점프의 몸짓
+            const runnerId = info.chars[GameRules.runnerId(match)];
             let runnerX = center(r);
             // 라운드가 끝난 뒤에는 공중에 멈추지 않고 땅에 내려앉습니다
             let runnerY = over ? R.GROUND_Y : r.y;
@@ -576,6 +577,8 @@ const GameView = (() => {
                 const look = stride(r, distance(match));
                 if (look.flat || r.y > R.GROUND_Y) {
                     ({ frame, angle, flat } = look);
+                    if (!flat && !calm.matches) leap = DoubleJump.pose(runnerId, DoubleJump.age(r));
+                    angle += leap.angle;
                     if (flat && !calm.matches) frame = 14 + runFrame; // 미끄러질 때도 달리는 발놀림에 맞춥니다
                 } else if (running) {
                     dash = true;
@@ -583,7 +586,7 @@ const GameView = (() => {
                     angle = run.chase;
                 }
             }
-            const runnerSquash = flat ? .78 : dash ? run.squash : 1, runnerStretch = dash ? run.stretch : 1;
+            const runnerSquash = flat ? .78 : dash ? run.squash : leap.squash, runnerStretch = dash ? run.stretch : leap.stretch;
             let runnerFlip = mirrored;
             if (scene && scene.runner) {
                 const act = scene.runner;
@@ -593,7 +596,6 @@ const GameView = (() => {
                 frame = act.running ? 4 + Math.floor(after / 3) % 6 : idleFrame;
                 angle = 0;
             }
-            const runnerId = info.chars[GameRules.runnerId(match)];
             const holder = biter(match);
             const runnerImg = holder === 'runner' || (dash && run.surge) ? openMouth(runnerId) : images[runnerId];
             if (light) {
@@ -946,18 +948,27 @@ const GameView = (() => {
             }
         }
 
-        /** 상태가 바뀐 순간을 보고 효과를 붙입니다. 온라인에서 장면이 건너뛰어도 안전합니다. */
-        function updateEffects(match, info) {
-            const now = { round: match.round, phase: match.phase, jumps: match.runner.jumps };
-            if (previous && previous.round === now.round) {
-                const x = GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2;
-                if (previous.jumps === 1 && now.jumps === 2) effects.push({ x: x + (match.round === 2 ? TAIL : -TAIL), y: H - match.runner.y - 8, flip: match.round === 2, tick: match.tick });
-            } else {
-                effects = [];
+        /** 더블 점프의 효과. 상태가 바뀐 순간을 보고 붙이므로, 온라인에서 장면이 건너뛰어도 안전합니다. */
+        function drawDoubleJumps(match, info) {
+            const now = { round: match.round, jumps: match.runner.jumps };
+            const r = match.runner, flip = match.round === 2;
+            if (!previous || previous.round !== now.round) effects = [];
+            else if (previous.jumps < 2 && now.jumps === 2) {
+                const height = DoubleJump.launchHeight(r);
+                effects.push({ x: GameRules.screenX(match, r.x, R.BODY) + R.BODY / 2, height, tick: match.tick - Math.max(0, DoubleJump.age(r)) });
             }
             previous = now;
-            effects = effects.filter(e => match.tick >= e.tick && match.tick - e.tick < Puff.TICKS);
-            for (const e of effects) Puff.draw(ctx, match.tick - e.tick, e.x, e.y, e.flip);
+            effects = effects.filter(e => match.tick >= e.tick && match.tick - e.tick < DoubleJump.TICKS);
+            const char = info.chars[GameRules.runnerId(match)];
+            effects.forEach((e, i) => {
+                const flying = match.phase === 'playing' && i === effects.length - 1 && DoubleJump.age(r) >= 0;
+                DoubleJump.draw(ctx, char, match.tick - e.tick,
+                    { x: e.x, y: H - e.height + 2, lift: flying ? r.y - e.height : null, flip, image: images[char] });
+            });
+        }
+
+        /** 공격자가 쏘는 순간의 불꽃 */
+        function drawLaunch(match, info) {
             const a = match.attacker;
             if (match.phase === 'playing' && a.recoil > 0) {
                 const flip = match.round === 2;
@@ -1109,6 +1120,7 @@ const GameView = (() => {
             drawScenery(match);
             drawDust(match);
             for (const light of Scenery.backlight(match)) drawDinos(match, info, light);
+            drawDoubleJumps(match, info); // 장애물을 가리지 않게 먼저 그립니다
             // 라운드가 끝나면 장애물은 고기가 날아가기 전에 사라집니다
             const fade = match.phase === 'roundOver' ? 1 - match.phaseTick / FADE_TICKS : match.phase === 'finished' ? 0 : 1;
             if (fade > 0) {
@@ -1118,7 +1130,7 @@ const GameView = (() => {
             }
             drawDinos(match, info);
             drawImpact(match, info);
-            updateEffects(match, info);
+            drawLaunch(match, info);
             drawStamina(match);
             ctx.restore();
             drawHud(match, info);
@@ -1413,7 +1425,7 @@ const GameView = (() => {
             const OVER_TICKS = 36; // 부딪힌 순간에 누르고 있던 키로 바로 다시 시작하지 않게 합니다
             const wallOf = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)]; // 이번에는 누구의 벽이 나올지
             const scene = GameRules.createMatch();
-            let run = DinoRun.create(), running = false, since = 0, best = loadBest(), record = false, onReady = null, puff = null;
+            let run = DinoRun.create(), running = false, since = 0, best = loadBest(), record = false, onReady = null, leap = null;
 
             function press(action) {
                 if (action !== 'up') return running && DinoRun.input(run, action);
@@ -1425,7 +1437,7 @@ const GameView = (() => {
                 }
                 const before = run.runner.jumps;
                 DinoRun.input(run, 'up');
-                if (before === 1 && run.runner.jumps === 2) puff = { y: H - run.runner.y - 8, tick: scene.tick };
+                if (before === 1 && run.runner.jumps === 2) leap = { height: run.runner.y, tick: scene.tick };
             }
             const controls = { Space: ['me', 'up'], ...Settings.controls({ me: ['p1', 'p2'] }) };
             const unbind = bindControls(controls, (who, action) => press(action));
@@ -1479,17 +1491,20 @@ const GameView = (() => {
                 const travelled = run.travelled + run.speed * ahead;
                 scene.roundTick = R.ROUND_TICKS * .9 * (.5 - .5 * Math.cos(travelled / 18000 * Math.PI)); // 달릴수록 낮과 노을이 바뀝니다
                 drawScenery(scene, travelled);
+                const flying = running ? DoubleJump.age(run.runner) : -1;
+                if (leap) DoubleJump.draw(ctx, 'mort', scene.tick + ahead - leap.tick,
+                    { x: run.runner.x + R.BODY / 2, y: H - leap.height + 2, lift: flying < 0 ? null : run.runner.y - leap.height, flip: false });
                 for (const o of run.obstacles) {
                     const x = o.x - (run.speed + o.extra) * ahead;
                     if (o.type === 'bird') Pterosaur.draw(ctx, run.over ? 0 : scene.tick, x, H - o.y - o.h);
                     else Walls.draw(ctx, wallOf, { x, base: H - o.y, w: o.w, h: o.h, age: 99 });
                 }
                 const r = run.runner, x = r.x + R.BODY / 2;
-                if (puff) Puff.draw(ctx, scene.tick - puff.tick, x - TAIL, puff.y, false);
                 if (running) {
                     const { frame, angle, flat } = stride(r, travelled);
                     const y = r.y > R.GROUND_Y ? Math.max(R.GROUND_Y, r.y + (r.vy - R.GRAVITY) * ahead) : r.y;
-                    sprite(images.mort, frame, 64, x, y - (flat ? 8 : 10), false, angle, flat ? .78 : 1);
+                    const pose = DoubleJump.pose('mort', calm.matches || flat ? -1 : flying);
+                    sprite(images.mort, frame, 64, x, y - (flat ? 8 : 10), false, angle + pose.angle, flat ? .78 : pose.squash, pose.stretch);
                 } else {
                     sprite(images.mort, run.over ? 14 : Math.floor(scene.tick / 10) % 4, 64, x, (run.over ? settle(r.y, since) : r.y) - 10, false, 0);
                 }
