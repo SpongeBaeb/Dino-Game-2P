@@ -3,12 +3,12 @@
  *
  *   Versus.draw(ctx, match, info, stage)   게임 좌표(800x450)로 화면 전체에 그립니다
  *     info   { names, keys, you }. keys가 없는 쪽(온라인 상대, AI)은 역할과 공룡만 크게 나옵니다.
- *            키가 여러 개면 'W, ↑'처럼 쉼표로 적습니다
+ *            { p1: { up: ['W', '↑'], down: ['S', '↓'] } }처럼 이름의 배열이고 Settings.labels()가 만듭니다
  *     stage  { dino(id, x, floor, scale, frame, bite), meat(id, x, y, scale, angle), mouth(id, frame) }
  *            공룡과 고기를 그리는 도구. mouth는 발밑에서 잰 입의 자리
  *
  * 왼쪽은 항상 P1, 오른쪽은 항상 P2입니다. match만 보고 그리므로 온라인에서 장면이 건너뛰어도 이어집니다.
- * 키캡 그림은 tools/bake-guide.py가 만듭니다.
+ * 키캡은 js/keycap.js가 그립니다.
  */
 const Versus = (() => {
     'use strict';
@@ -24,7 +24,6 @@ const Versus = (() => {
     const ENTER = 13, LEAVE = 154, LEAVE_TICKS = 16;
     const THROW_AT = 22, FLY_TICKS = 30; // 2라운드에 고기가 새 주인에게 날아가는 때
     const LOOP = 90; // 키를 누르는 시범이 되풀이되는 간격
-    const KEY_ORDER = ['W', 'S', '↑', '↓', 'A', 'D', '←', '→']; // keys.png의 칸 순서. 마지막 칸은 빈 키
 
     const ACTIONS = {
         runner: [
@@ -38,8 +37,6 @@ const Versus = (() => {
     };
 
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const caps = new Image();
-    caps.src = 'assets/guide/keys.png';
     for (const font of [FONT, TITLE]) document.fonts.load(`700 20px ${font}`, '가'); // 캔버스 글자는 글꼴을 스스로 불러오지 않습니다
 
     const smooth = v => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
@@ -65,25 +62,22 @@ const Versus = (() => {
         ctx.fillText(value, x, y);
     }
 
-    const CAP_W = 15 * DOT * 1.12, CAP_H = 16 * DOT * 1.12;
-
-    function cap(ctx, label, x, y, down) {
-        const known = KEY_ORDER.indexOf(label);
-        ctx.imageSmoothingEnabled = false;
-        if (caps.complete && caps.naturalWidth) {
-            ctx.drawImage(caps, (known < 0 ? KEY_ORDER.length : known) * 15, down ? 16 : 0, 15, 16, x, y, CAP_W, CAP_H);
-        }
-        if (known < 0) text(ctx, label, x + CAP_W / 2, y + CAP_H * (down ? .55 : .4), 16, INK, { maxWidth: CAP_W - 12 });
-    }
+    const CAP = DOT * 1.12, CAP_GAP = 6;
 
     function actions(ctx, list, keys, cx, tick) {
-        const labels = list.map(action => keys[action.key].split(',').map(label => label.trim()));
-        const capsWidth = Math.max(...labels.map(row => row.length)) * (CAP_W + 6);
+        const labels = list.map(action => keys[action.key]);
+        const rowWidth = row => row.reduce((sum, label) => sum + Keycap.width(label, CAP) + CAP_GAP, 0);
+        const capsWidth = Math.max(...labels.map(rowWidth));
         const left = cx - (capsWidth + 104) / 2;
+        const write = (label, x, y, maxWidth) => text(ctx, label, x, y, 18, INK, { maxWidth });
         list.forEach((action, i) => {
             const y = 140 + i * 54;
             const down = !calm.matches && action.pressed.some(([from, to]) => tick >= from && tick < to);
-            labels[i].forEach((label, n) => cap(ctx, label, left + n * (CAP_W + 6), y, down));
+            let x = left + capsWidth - rowWidth(labels[i]); // 설명과 떨어지지 않게 오른쪽을 맞춥니다
+            for (const label of labels[i]) {
+                Keycap.draw(ctx, label, x, y, CAP, down, write);
+                x += Keycap.width(label, CAP) + CAP_GAP;
+            }
             text(ctx, action.word, left + capsWidth + 8, y + 14, 22, '#fff', { align: 'left' });
             text(ctx, action.more, left + capsWidth + 8, y + 37, 15, CREAM, { align: 'left' });
         });
