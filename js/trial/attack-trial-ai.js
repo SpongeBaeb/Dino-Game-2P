@@ -1,0 +1,122 @@
+/**
+ * 새 공격 체험판의 AI와, tools/simulate-attacks.js가 쓰는 가상 플레이어. 규칙은 사람과 똑같이 적용됩니다.
+ *
+ * 주자는 single-ai.js의 주자와 같은 방식(늦게 알아차리고, 거리를 조금 잘못 잼)이고, 휘어지는 새 공격의 앞날도 내다봅니다.
+ * 속임수는 진짜 불덩이로 알고 피합니다. 공격자는 single-ai.js의 공격자가 쏘는 불덩이의 일부를 새 공격으로 바꿉니다.
+ */
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./attack-trial-rules.js'), require('../single-ai.js'));
+    else root.TrialAI = factory(root.GameRules, root.SingleAI);
+})(typeof self !== 'undefined' ? self : this, function (G, SingleAI) {
+    'use strict';
+
+    const R = G.RULES;
+    const HORIZON = 70, ACT_WITHIN = 15, PLAN_WITHIN = 28, HOLD_SLIDE = 8;
+    const SECOND_JUMPS = [8, 12, 16, 20, 24];
+
+    const gaussian = rng => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
+
+    /** 장애물이 앞으로 지나갈 자리들. [틱][장애물] */
+    function foresee(match, seen) {
+        const now = seen.map(({ o, error }) => {
+            const speed = G.obstacleSpeed(match, o);
+            const copy = { ...o, kind: o.kind === 'feint' ? null : o.kind }; // 속임수인 줄 모릅니다
+            return { copy, speed, shift: speed * error };
+        });
+        const path = [];
+        for (let t = 0; t < HORIZON; t++) path.push(now.map(({ copy, speed, shift }) => {
+            if (copy.kind) G.moveSpecial(copy, speed); else copy.x -= speed;
+            return { x: copy.x + shift, y: copy.y, w: copy.w, h: copy.h };
+        }));
+        return path;
+    }
+
+    function timeToHit(runner, path, { jump = false, secondJumpAt = 0, sliding = runner.sliding }) {
+        const h = R.BODY - (sliding ? R.SLIDE_SHRINK : 0);
+        let { y, vy } = runner;
+        if (jump) vy = R.JUMP_SPEED;
+        else if (sliding && !runner.sliding && y > R.GROUND_Y) vy = R.FAST_FALL_SPEED;
+        for (let t = 1; t <= HORIZON; t++) {
+            if (secondJumpAt && t === secondJumpAt + 1) vy = R.JUMP_SPEED;
+            if (y > R.GROUND_Y || vy !== 0) {
+                vy -= R.GRAVITY;
+                y += vy;
+                if (y <= R.GROUND_Y) { y = R.GROUND_Y; vy = 0; }
+            }
+            for (const o of path[t - 1]) if (G.overlaps({ x: runner.x, y, w: R.BODY, h }, o)) return t;
+        }
+        return Infinity;
+    }
+
+    function createRunner(level, rng) {
+        const memory = new Map();
+        let tick = 0, secondJumpTick = 0, standAt = 0;
+        return function think(match) {
+            tick++;
+            const me = match.runner, actions = [];
+            const seen = [];
+            for (const o of match.obstacles) {
+                if (o.fizzled) continue;
+                if (!memory.has(o.id)) {
+                    const lapse = rng() < level.lapse ? 25 + rng() * 25 : 0;
+                    memory.set(o.id, { noticeAt: tick + level.reaction * (.8 + rng() * .4) + lapse, error: gaussian(rng) * level.timingError });
+                }
+                const m = memory.get(o.id);
+                if (tick >= m.noticeAt) seen.push({ o, error: m.error });
+            }
+            const path = foresee(match, seen);
+
+            if (me.sliding) {
+                if (timeToHit(me, path, { sliding: false }) > ACT_WITHIN) {
+                    if (!standAt) standAt = tick + HOLD_SLIDE;
+                    if (tick < standAt) return [];
+                    standAt = 0;
+                    return ['release'];
+                }
+                standAt = 0;
+                if (timeToHit(me, path, {}) > ACT_WITHIN) return [];
+                actions.push('release');
+            }
+            const upright = { ...me, sliding: false };
+            if (secondJumpTick && tick >= secondJumpTick) {
+                secondJumpTick = 0;
+                if (me.jumps === 1) return [...actions, 'up'];
+            }
+            const stay = timeToHit(upright, path, {});
+            if (stay > PLAN_WITHIN) return actions;
+            const slide = timeToHit(upright, path, { sliding: true });
+            const jump = me.jumps < R.MAX_JUMPS ? timeToHit(upright, path, { jump: true }) : 0;
+            if (stay > ACT_WITHIN && (slide === Infinity || jump === Infinity)) return actions;
+            let best = { time: stay, actions: [] };
+            if (slide > best.time) best = { time: slide, actions: ['down'] };
+            if (jump > best.time) best = { time: jump, actions: ['up'] };
+            if (best.time < HORIZON && me.jumps === 0) for (const secondJumpAt of SECOND_JUMPS) {
+                const time = timeToHit(upright, path, { jump: true, secondJumpAt });
+                if (time > best.time) best = { time, actions: ['up'], secondJumpAt };
+            }
+            if (stay > ACT_WITHIN && !(best.secondJumpAt && best.time === Infinity)) return actions;
+            if (best.actions.length) secondJumpTick = best.secondJumpAt ? tick + best.secondJumpAt : 0;
+            return actions.concat(best.actions);
+        };
+    }
+
+    /** 새 공격을 쓰는 입력. 아래 키를 누른 채 위 키를 누릅니다 */
+    const SPECIAL = ['down', 'up', 'release'];
+
+    function create(levelName, { player = 'p2', rng = Math.random, specialRate = .5 } = {}) {
+        const level = SingleAI.LEVELS[levelName];
+        const runner = createRunner(level, rng);
+        const attacker = SingleAI.create(levelName, { player, rng });
+        return {
+            think(match) {
+                if (match.phase !== 'playing') return [];
+                if (G.roleOf(match, player) === 'runner') return runner(match);
+                const actions = attacker.think(match);
+                if (actions[0] !== 'up' || !match.special || rng() >= specialRate) return actions;
+                return match.attacker.stamina >= G.SPECIALS[match.special].cost ? SPECIAL : actions;
+            }
+        };
+    }
+
+    return { create, createRunner, SPECIAL };
+});
