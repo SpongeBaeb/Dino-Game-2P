@@ -22,6 +22,7 @@ body{margin:0}a{color:#1c5fb0}a:hover{color:#12304f}
 .btn:hover{transform:translateY(-3px) scale(1.02)}.btn:active{transform:translateY(4px) scale(1.03,.9);transition-duration:.07s}
 .btn:focus-visible,.root a:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
 .px{position:absolute;image-rendering:pixelated}.doux{background-image:url('/_blob/0c842dc3ac63d7860ed209617ebbd014')}.mort{background-image:url('/_blob/7bf7dc468935159c2b798a935b369975')}.mbite{background-image:url('/_blob/a4a2b1d151fdbd72005c14d7b1ecc5bb')}.dbite{background-image:url('/_blob/79654a54c878eac2e28ed44e499790e1')}.drun{background-image:url('/_blob/b8c69255ead070ba7290a6fe5b3fa93e')}.meat{background-image:url('/_blob/c1eff960a137da7d84114e184d8e31f7');background-size:100% 100%}.egg{background-image:url('/_blob/587858749dce5fbacd07d7cdab322cb9')}
+.dhi{background-image:url('/_blob/3eda7d2fb3987d2822f1cc5028603054')}.dhb{background-image:url('/_blob/af8c9addbbd8db7ced8be3c311c48c9a')}.mhi{background-image:url('/_blob/8723fc5fdafd28a9609f0f8122b00b62')}.mhb{background-image:url('/_blob/3b7d6ddff193c06a5f9b957b0de4a43a')}
 .idle{animation:idle .8s steps(4) infinite}.big{animation:big .8s steps(4) infinite}.run{animation:run .4s steps(6) infinite}.away{animation:away 1.5s .15s cubic-bezier(.5,0,.9,.6) forwards}
 .hop{animation:hop .45s}.no{animation:no .4s}.pop{animation:pop .7s cubic-bezier(.2,1.6,.5,1) both}.slam{animation:slam .35s ease-in both}.zz{animation:zz 2.4s linear infinite}.lid{animation:lid .9s ease-in forwards}
 @keyframes idle{to{background-position-x:-960px}}@keyframes big{to{background-position-x:-1920px}}@keyframes run{to{background-position-x:var(--end)}}@keyframes away{to{transform:translateX(var(--go))}}
@@ -84,8 +85,9 @@ bars: strong ? [0, 1, 2].map(i => ({ c: i <= lv ? ['#d13a25', '#d98a00', '#2b7a3
 rowY: -face * size + 'px', live: !s.done, done: s.done, bang: !!s.err || (!!peek && !s.done),
 faceLeft: (inPw && !peek && !s.err ? (REG ? -70 : -30) : (REG ? -50 : -90)) + 'px',
 mood: s.err ? (s.n % 2 ? 'no' : 'no n2') : '',
-face: K === 'A' ? (inPw && !peek && !s.err ? 1 : -1) : (inPw && !peek && !s.err ? -1 : 1),
+face: false ? -1 : K === 'A' ? (inPw && !peek && !s.err ? 1 : -1) : (inPw && !peek && !s.err ? -1 : 1),
 x: [560, 660, 760, 880][step] + 'px', eggX: -step * 200 + 'px',
+hatY: (s.err ? -10 : peek ? -30 : inPw ? 40 : 0) + 'px',
 asleep: face === 5 && !inPw, tag: s.nick, plate: REG ? (s.nick.trim() || '이름을 적어 주세요') : s.done ? '확인했어요' : '누구세요?'
 };
 }

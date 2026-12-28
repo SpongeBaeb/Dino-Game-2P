@@ -3,6 +3,7 @@
 직접 눌러 보는 버전: https://claude.ai/artifact/QaCGPo6hREfqciFaEj1hM3 (모습은 `overview.jpg`)
 
 - 가. 고기 지키는 공룡: `Main`(로그인), `Meat-Register`(회원가입)
+- 가-2. 가안에 알껍데기 모자: `Hat-Login`, `Hat-Register` (`hat.jpg`). 모자는 `img/*-hat-*.png`이고 몸 그림 위에 겹쳐 그립니다. 한 칸이 24x32(달릴 때 28x32)도트로, 위로 8도트 더 높습니다.
 - 나. 알에서 태어나기: `Egg-Login`, `Egg-Register`
 - 다. 공룡 등록증: `Card-Login`, `Card-Register`
 
