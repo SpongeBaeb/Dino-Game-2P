@@ -6,7 +6,7 @@
  *   const view = GameView.mount(element);            // 무대(캔버스와 겹침 화면)를 만든다
  *   const picker = view.pickCharacters({ ... });     // 캐릭터 선택
  *   const game = view.play({ ... });                 // 한 컴퓨터에서 하는 경기(로컬, 싱글)
- *   view.draw(match, { chars, skins, names, keys, you });   // 한 장면만 그리기(온라인). you는 내 쪽 표시
+ *   view.draw(match, { chars, skins, names, keys, you }, part);   // 한 장면만 그리기(온라인). you는 내 쪽 표시
  */
 const GameView = (() => {
     'use strict';
@@ -113,7 +113,75 @@ const GameView = (() => {
                 g.fillRect(x, y, 1, 1);
             }
         }
-        return { tile, px, width: cols * px };
+        // 시간대의 빛은 타일에 미리 입혀 두고, 빛이 바뀔 때만 다시 입힙니다
+        const lit = el('canvas');
+        lit.width = cols;
+        lit.height = rows;
+        const l = lit.getContext('2d');
+        let light = '';
+        function tinted(color) {
+            if (color === light) return lit;
+            light = color;
+            l.globalCompositeOperation = 'copy';
+            l.drawImage(tile, 0, 0);
+            l.globalCompositeOperation = 'multiply';
+            l.fillStyle = color;
+            l.fillRect(0, 0, cols, rows);
+            return lit;
+        }
+        return { tinted, width: cols * px };
+    }
+
+    /**
+     * 캔버스의 가로 픽셀 수 한계. 4K 화면에서도 1920이면 충분히 또렷합니다.
+     * 그래도 화면이 끊기는 컴퓨터에서는 한 단계씩 낮추고, 낮춰도 빨라지지 않으면 되돌립니다.
+     */
+    function makeSharpness() {
+        const STEPS = [1920, 1440, 1080, 800], SAMPLE = 60, SLOW_MS = 21;
+        let step = 0, last = 0, times = [], before = 0, settled = false;
+        return {
+            width: () => STEPS[step],
+            /** 경기 장면을 그릴 때마다 부릅니다. actual은 지금 캔버스의 가로 픽셀 수 */
+            measure(now, actual) {
+                const took = now - last;
+                last = now;
+                if (settled || took > 250) return; // 멈췄다 돌아온 시간은 세지 않습니다
+                times.push(took);
+                if (times.length < SAMPLE) return;
+                const typical = times.sort((a, b) => a - b)[SAMPLE >> 1];
+                times = [];
+                if (before && typical > before * .9) { // 화면 크기 탓이 아닙니다(30Hz 화면, 절전 모드)
+                    step--;
+                    settled = true;
+                    return;
+                }
+                before = 0;
+                if (typical <= SLOW_MS) return;
+                while (step < STEPS.length - 1 && STEPS[step] >= actual) step++;
+                if (STEPS[step] < actual) before = typical;
+                else settled = true;
+            }
+        };
+    }
+
+    /**
+     * 틱과 틱 사이의 장면. 144Hz처럼 1초에 60번보다 자주 그리는 화면에서 움직임이 고르게 보입니다.
+     * part는 다음 틱까지 지난 비율(0~1). 그림에만 쓰고 규칙과 판정에는 쓰지 않습니다.
+     */
+    function between(match, part) {
+        if (!(part > 0) || match.phase === 'finished') return match;
+        const playing = match.phase === 'playing';
+        const float = body => body.y <= R.GROUND_Y && body.vy === 0 ? body
+            : { ...body, y: Math.max(R.GROUND_Y, body.y + (body.vy - R.GRAVITY) * part) };
+        return {
+            ...match,
+            tick: match.tick + part,
+            phaseTick: match.phaseTick + part,
+            roundTick: match.roundTick + (playing ? part : 0),
+            runner: playing ? float(match.runner) : match.runner,
+            attacker: playing ? float(match.attacker) : match.attacker,
+            obstacles: playing ? match.obstacles.map(o => ({ ...o, x: o.x - GameRules.obstacleSpeed(match, o) * part })) : match.obstacles
+        };
     }
 
     /** 라운드 시작부터 땅이 지나간 거리. 속도가 일정하게 빨라지는 것을 그대로 더한 값입니다. */
@@ -128,7 +196,8 @@ const GameView = (() => {
         const overlay = el('div', 'overlay');
         overlay.hidden = true;
         host.append(canvas, overlay);
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const sharpness = makeSharpness();
         const ground = makeGround();
 
         let effects = [];
@@ -137,7 +206,7 @@ const GameView = (() => {
         function resize() {
             const box = host.getBoundingClientRect();
             const ratio = window.devicePixelRatio || 1;
-            const w = Math.max(1, Math.round(box.width * ratio));
+            const w = Math.max(1, Math.round(Math.min(box.width * ratio, sharpness.width())));
             if (canvas.width === w) return;
             canvas.width = w;
             canvas.height = Math.round(w * H / W);
@@ -188,25 +257,27 @@ const GameView = (() => {
 
         function drawScenery(match) {
             Scenery.draw(ctx, match);
+            const tile = ground.tinted(Scenery.groundLight(match));
+            const dots = canvas.width / W;
             const scroll = distance(match) * (match.round === 1 ? 1 : -1);
             const start = -ground.width - (((scroll % ground.width) + ground.width) % ground.width);
             ctx.imageSmoothingEnabled = false;
             for (let x = start; x < W + ground.width; x += ground.width) {
-                ctx.drawImage(ground.tile, Math.round(x), H - R.GROUND_Y, ground.width, R.GROUND_Y);
+                const left = Math.round(x * dots) / dots, right = Math.round((x + ground.width) * dots) / dots; // 타일 사이에 틈이 보이지 않게
+                ctx.drawImage(tile, left, H - R.GROUND_Y, right - left, R.GROUND_Y);
             }
-            Scenery.tintGround(ctx, match, H - R.GROUND_Y, R.GROUND_Y);
         }
 
         /**
          * 공룡 뒤로 번지는 화산빛. 언덕이 어두워진 만큼 공룡이 도드라지게 합니다.
-         * 장애물보다 먼저 그리므로 불덩이나 벽을 가리지 않습니다.
+         * 장애물보다 먼저 그리므로 불덩이나 벽을 가리지 않고, 땅에는 번지지 않습니다.
          */
         function halo(cx, bottom, strength) {
             const y = H - bottom - 30, radius = 60;
             const light = ctx.createRadialGradient(cx, y, 8, cx, y, radius);
             for (const [at, alpha] of [[0, .52], [.4, .43], [.7, .17], [1, 0]]) light.addColorStop(at, `rgba(255,190,112,${alpha * strength})`);
             ctx.fillStyle = light;
-            ctx.fillRect(cx - radius, y - radius, radius * 2, radius * 2);
+            ctx.fillRect(cx - radius, y - radius, radius * 2, Math.min(radius * 2, H - R.GROUND_Y - y + radius));
         }
 
         /** light를 주면 공룡 대신 그 자리의 후광만 그립니다 */
@@ -616,7 +687,9 @@ const GameView = (() => {
                 : owner ? `고기의 주인은 ${info.names[owner]}!` : '비겨서 고기가 땅에 떨어졌다!', W / 2, 265, 14, { maxWidth: 350 });
         }
 
-        function draw(match, info) {
+        function draw(match, info, part = 0) {
+            sharpness.measure(performance.now(), canvas.width);
+            match = between(match, part);
             resize();
             ctx.setTransform(canvas.width / W, 0, 0, canvas.width / W, 0, 0);
             const view = camera(match);
@@ -646,16 +719,103 @@ const GameView = (() => {
 
         // ---------- 겹침 화면 ----------
 
+        let sceneId = 0; // 결과 창 뒤에서 움직이는 장면
+
         function hideOverlay() {
+            cancelAnimationFrame(sceneId);
             overlay.hidden = true;
             overlay.className = 'overlay';
             overlay.replaceChildren();
         }
 
         function showOverlay(className, ...nodes) {
+            cancelAnimationFrame(sceneId);
             overlay.className = `overlay ${className}`.trim();
             overlay.replaceChildren(...nodes);
             overlay.hidden = false;
+        }
+
+        /** 도트 버튼 묶음. buttons: [{ label, onClick, primary }] */
+        function dotButtons(buttons) {
+            const row = el('div', 'dot-buttons');
+            for (const b of buttons) {
+                const button = el('button', b.primary ? 'dot-button go' : 'dot-button', b.label);
+                button.type = 'button';
+                button.addEventListener('click', b.onClick);
+                row.append(button);
+            }
+            return row;
+        }
+
+        /** 일시정지 창. 배경을 어둡게 하지 않고 두 공룡이 없는 가운데 위쪽에만 뜹니다. */
+        function showPause(buttons) {
+            const panel = el('div', 'pause-panel');
+            panel.append(el('h1', 'dot-title', '일시정지'), dotButtons(buttons));
+            showOverlay('pause', panel);
+            panel.querySelector('.go').focus();
+        }
+
+        /**
+         * 결과 창. 밤의 모닥불 장면 왼쪽에 이긴 쪽 색의 판을 세우고 점수와 메뉴를 놓습니다.
+         * winner: 'p1' | 'p2' | 'draw', notes: 점수 아래에 붙일 말들
+         */
+        function showResult({ winner, title, notes = [], chars, skins, names, scores, buttons }) {
+            const card = el('div', 'result-card');
+            const time = id => `${(scores[id] / R.SURVIVE_POINTS_PER_SECOND).toFixed(1)}초 버팀`;
+            const line = (className, id) => {
+                const row = el('div', `result-line ${className}`);
+                row.append(el('span', 'name', names[id]), el('span', 'score', String(scores[id])), el('span', 'time', time(id)));
+                return row;
+            };
+            card.append(el('h1', 'dot-title', title));
+            if (winner === 'draw') {
+                card.append(line('p1', 'p1'), line('p2', 'p2'));
+            } else {
+                const best = el('div', 'result-best');
+                const who = el('div', 'who');
+                who.append(el('span', 'name', names[winner]), el('span', 'time', time(winner)));
+                best.append(who, el('span', 'score', String(scores[winner])));
+                card.append(best, line('', winner === 'p1' ? 'p2' : 'p1'));
+            }
+            card.append(...notes.map(note => el('p', 'result-note', note)));
+
+            const night = Object.assign(GameRules.createMatch(), { round: 2, phase: 'finished', roundTick: R.ROUND_TICKS });
+            const meat = skinsOf({ skins }, GameRules.attackerId(night)).meat; // 마지막까지 다툰 고기
+            const menu = el('div', 'result-menu');
+            for (const b of buttons) { // 고기가 고른 줄을 가리킵니다. 마우스를 올리거나 위아래 키로 옮깁니다
+                const item = el('button', b.primary ? 'go' : '');
+                item.type = 'button';
+                const icon = el('canvas');
+                Meats.paint(icon, meat);
+                item.append(icon, b.label);
+                item.addEventListener('click', b.onClick);
+                item.addEventListener('pointerenter', () => item.focus());
+                menu.append(item);
+            }
+            menu.addEventListener('keydown', e => {
+                const step = { ArrowUp: -1, ArrowDown: 1 }[e.code];
+                if (!step) return;
+                e.preventDefault();
+                const items = [...menu.children];
+                items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus();
+            });
+            card.append(menu);
+            showOverlay('result', card);
+            menu.querySelector('.go').focus();
+
+            const from = performance.now();
+            const paint = now => {
+                sceneId = requestAnimationFrame(paint);
+                sharpness.measure(now, canvas.width);
+                resize();
+                night.tick = Math.max(0, now - from) / TICK_MS;
+                ctx.setTransform(canvas.width / W, 0, 0, canvas.width / W, 0, 0);
+                drawScenery(night);
+                ctx.setTransform(canvas.width / 1280, 0, 0, canvas.width / 1280, 0, 0);
+                Campfire.draw(ctx, night.tick, { winner, chars, meat });
+                Campfire.drawPanel(ctx, night.tick, winner);
+            };
+            sceneId = requestAnimationFrame(paint);
         }
 
         /** 안내 창. buttons: [{ label, onClick, primary }] */
@@ -919,8 +1079,8 @@ const GameView = (() => {
                     if (beforeTick) beforeTick(match);
                     GameRules.step(match);
                 },
-                frame() {
-                    draw(match, info);
+                frame(part) {
+                    draw(match, info, part);
                     if (match.phase !== 'finished') return;
                     stop();
                     if (onFinish) onFinish(match);
@@ -930,11 +1090,7 @@ const GameView = (() => {
             function pause() {
                 if (loop.paused() || match.phase === 'finished') return;
                 loop.pause();
-                showPanel({
-                    title: '잠깐 멈춤',
-                    lines: ['Esc를 누르거나 계속하기를 누르면 이어서 합니다.'],
-                    buttons: [{ label: '계속하기', primary: true, onClick: resume }, ...pauseButtons]
-                });
+                showPause([{ label: '계속하기', primary: true, onClick: resume }, ...pauseButtons]);
             }
             function resume() {
                 if (!loop.paused()) return;
@@ -971,7 +1127,7 @@ const GameView = (() => {
             Scenery.loaded.then(() => { if (!overlay.hidden) paint(); }); // 그사이 경기가 시작됐으면 건드리지 않습니다
         }
 
-        return { draw, drawBackdrop, pickCharacters, play, showPanel, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; } };
+        return { draw, drawBackdrop, pickCharacters, play, showPanel, showResult, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; } };
     }
 
     /** 키보드를 up / down / release 입력으로 바꿉니다. 돌려준 함수를 부르면 연결을 끊습니다. */
@@ -1004,7 +1160,7 @@ const GameView = (() => {
         };
     }
 
-    /** 화면 주사율과 상관없이 1초에 60번 tick을 부릅니다. */
+    /** 화면 주사율과 상관없이 1초에 60번 tick을 부릅니다. frame에는 다음 틱까지 지난 비율을 넘깁니다. */
     function createLoop({ tick, frame }) {
         let id = 0, last = 0, owed = 0, paused = false;
         function run(now) {
@@ -1018,7 +1174,7 @@ const GameView = (() => {
                 owed -= TICK_MS;
                 tick();
             }
-            frame();
+            frame(owed / TICK_MS);
         }
         function start() {
             last = performance.now();

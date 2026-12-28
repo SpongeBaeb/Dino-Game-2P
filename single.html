@@ -13,6 +13,7 @@
     <script src="js/skins.js"></script>
     <script src="js/scenery.js"></script>
     <script src="js/versus.js"></script>
+    <script src="js/campfire.js"></script>
     <script src="js/game-view.js"></script>
     <script src="js/single-ai.js"></script>
 </head>
@@ -51,10 +52,11 @@
         function startMatch(chars, skins, level) {
             const ai = SingleAI.create(level);
             const levelName = LEVELS.find(([id]) => id === level)[1];
+            const names = { p1: '나', p2: `AI (${levelName})` };
             view.play({
                 chars,
                 skins,
-                names: { p1: '나', p2: `AI (${levelName})` },
+                names,
                 keys: { p1: { up: 'W', down: 'S' } },
                 controls: { KeyW: ['p1', 'up'], KeyS: ['p1', 'down'], ArrowUp: ['p1', 'up'], ArrowDown: ['p1', 'down'] },
                 pauseButtons: [toMenu],
@@ -62,10 +64,10 @@
                     for (const action of ai.think(match)) GameRules.input(match, 'p2', action);
                 },
                 onFinish(match) {
-                    const title = { p1: '이겼습니다!', p2: '졌습니다', draw: '비겼습니다!' };
-                    view.showPanel({
-                        title: title[GameRules.winner(match)],
-                        lines: [`나 ${match.scores.p1}점, AI ${match.scores.p2}점`],
+                    const winner = GameRules.winner(match);
+                    view.showResult({
+                        winner, chars, skins, names, scores: match.scores,
+                        title: { p1: '이겼다!', p2: '졌다…', draw: '비겼다!' }[winner],
                         buttons: [
                             { label: '다시 하기', primary: true, onClick: () => startMatch(chars, skins, level) },
                             { label: '난이도 바꾸기', onClick: () => chooseLevel(chars, skins) },

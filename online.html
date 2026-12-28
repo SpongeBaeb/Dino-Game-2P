@@ -15,6 +15,7 @@
     <script src="js/meats.js"></script>
     <script src="js/skins.js"></script>
     <script src="js/versus.js"></script>
+    <script src="js/campfire.js"></script>
     <script src="js/game-view.js"></script>
     <script src="js/net-match.js"></script>
 </head>
@@ -135,6 +136,7 @@
             // 카운트다운이 흐르는 동안 마지막 선택 동작을 보여 준 뒤 닫습니다
             setTimeout(room.picker.close, GameView.PICK_SHOW_MS);
             view.resetEffects();
+            Object.assign(room, { chars, skins });
             const { you, names } = room;
             const info = { chars, skins, names, you, keys: { [you]: { up: 'W, ↑', down: 'S, ↓' } } };
             const net = NetMatch.create({ player: you, send: input => socket.emit('input', input) });
@@ -146,26 +148,25 @@
                 tick() {},
                 frame() {
                     const match = net.view(performance.now());
-                    if (match) view.draw(match, info);
+                    if (match) view.draw(match, info, net.part());
                 }
             });
             room.loop.start();
         }
 
         function showResult({ winner, reason, scores, mmr, saved }) {
-            const { you, names } = room;
+            const { you, names, chars, skins } = room;
             leaveRoom();
             me.mmr = mmr.after;
-            const other = you === 'p1' ? 'p2' : 'p1';
             const change = mmr.after - mmr.before;
-            const lines = [`${names[you]} ${scores[you]}점, ${names[other]} ${scores[other]}점`];
-            if (reason === 'forfeit') lines.push(winner === you ? '상대가 나가서 이겼습니다.' : '경기 중에 나가서 졌습니다.');
-            lines.push(saved
+            const notes = [];
+            if (reason === 'forfeit') notes.push(winner === you ? '상대가 나가서 이겼습니다.' : '경기 중에 나가서 졌습니다.');
+            notes.push(saved
                 ? `${tierOf(mmr.after)}  ${mmr.after} MMR (${change > 0 ? '+' : ''}${change})`
                 : '서버 문제로 이번 결과는 MMR에 반영되지 않았습니다.');
-            view.showPanel({
-                title: winner === 'draw' ? '비겼습니다!' : winner === you ? '이겼습니다!' : '졌습니다',
-                lines,
+            view.showResult({
+                winner, chars, skins, names, scores, notes,
+                title: winner === 'draw' ? '비겼다!' : winner === you ? '이겼다!' : '졌다…',
                 buttons: [
                     { label: '다른 상대 찾기', primary: true, onClick: () => { socket.emit('find'); } },
                     { label: '로비로', onClick: () => showLobby() }

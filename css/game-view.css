@@ -310,3 +310,127 @@ body.game-page {
 .stage .lobby .rating { font-weight: 700; font-size: 2.2cqw; }
 /* 상태가 바뀌어도 버튼이 움직이지 않도록 자리를 미리 둡니다 */
 .stage .lobby .status { min-height: 5.8cqw; display: grid; place-items: center; }
+
+/* 결과 창과 일시정지 창. --u는 1280 너비 화면의 1px입니다 */
+.stage .overlay.result, .stage .overlay.pause {
+    --u: calc(100cqw / 1280);
+    --pixel: Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    --edge: 0 calc(var(--u) * -4) 0 #0a1626, 0 calc(var(--u) * 4) 0 #0a1626, calc(var(--u) * -4) 0 0 #0a1626, calc(var(--u) * 4) 0 0 #0a1626;
+    display: block;
+    padding: 0;
+    background: none;
+    color: #fff;
+    font-family: var(--pixel);
+}
+
+.stage .dot-title {
+    color: #ffd23f;
+    font: 700 calc(var(--u) * 84)/1 'Galmuri Title', var(--pixel);
+    -webkit-text-stroke: .28em var(--ink);
+    paint-order: stroke fill;
+    white-space: nowrap;
+}
+
+.stage .dot-buttons { display: flex; gap: calc(var(--u) * 20); }
+
+.stage .dot-button {
+    height: calc(var(--u) * 64);
+    padding: 0 calc(var(--u) * 28) calc(var(--u) * 8);
+    border-radius: 0;
+    background: #fff6dc;
+    color: var(--ink);
+    font: 700 calc(var(--u) * 26)/1 var(--pixel);
+    -webkit-text-stroke: .04em currentColor;
+    white-space: nowrap;
+    box-shadow: inset 0 calc(var(--u) * -8) 0 #c99a5b, var(--edge);
+}
+
+.stage .dot-button.go { background: #ffd23f; box-shadow: inset 0 calc(var(--u) * -8) 0 #c98a12, var(--edge); }
+.stage .dot-button:active:not(:disabled) { transform: none; padding-bottom: 0; box-shadow: var(--edge); }
+.stage .dot-button:focus-visible { outline: calc(var(--u) * 3) solid #fff; outline-offset: calc(var(--u) * 4); }
+
+.result-card {
+    position: absolute;
+    left: calc(var(--u) * 56);
+    top: calc(var(--u) * 52);
+    width: calc(var(--u) * 400);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(var(--u) * 18);
+    text-align: left;
+    -webkit-text-stroke: .05em currentColor;
+    animation: result-in .27s ease-in-out;
+}
+
+@keyframes result-in { from { transform: translateX(calc(var(--u) * -570)); } }
+.result-card .dot-title { font-size: calc(var(--u) * 88); }
+.result-card .score { font-family: var(--display); font-weight: 400; line-height: 1; -webkit-text-stroke: 0; }
+.result-card .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.result-card .time { white-space: nowrap; }
+.result-best { display: grid; gap: calc(var(--u) * 20); margin-top: calc(var(--u) * 4); }
+.result-best .score { font-size: calc(var(--u) * 124); }
+.result-best .who { display: flex; align-items: center; gap: calc(var(--u) * 12); font-size: calc(var(--u) * 24); }
+.result-best .name { max-width: calc(var(--u) * 220); }
+
+.result-line {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 14);
+    padding: calc(var(--u) * 8) calc(var(--u) * 14);
+    background: rgba(10, 20, 50, .45);
+    font-size: calc(var(--u) * 20);
+}
+
+.result-line .name { max-width: calc(var(--u) * 130); font-size: calc(var(--u) * 22); }
+.result-line .score { font-size: calc(var(--u) * 34); }
+.result-line.p1, .result-line.p2 { width: calc(var(--u) * 370); padding-block: calc(var(--u) * 10); }
+.result-line.p1 { background: var(--p1); margin-top: calc(var(--u) * 12); }
+.result-line.p2 { background: var(--p2); margin-top: calc(var(--u) * -6); }
+.result-line.p1 .score, .result-line.p2 .score { order: 1; font-size: calc(var(--u) * 44); }
+.result-line.p1 .time, .result-line.p2 .time { margin-left: auto; }
+
+.stage .result-note { color: #fff6dc; font-size: calc(var(--u) * 20); line-height: 1.35; }
+.result-note + .result-note { margin-top: calc(var(--u) * -12); }
+
+.result-menu { display: grid; justify-items: start; margin-top: calc(var(--u) * 4); }
+
+.stage .result-menu button {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 16);
+    height: calc(var(--u) * 58);
+    padding: 0 calc(var(--u) * 18) 0 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: #fff;
+    font: 700 calc(var(--u) * 32)/1 var(--pixel);
+    white-space: nowrap;
+    outline: 0;
+}
+
+.stage .result-menu canvas { width: calc(var(--u) * 55); height: calc(var(--u) * 35); image-rendering: pixelated; visibility: hidden; }
+.stage .result-menu button:focus, .stage .result-menu:not(:focus-within) .go { color: #ffd23f; }
+.stage .result-menu button:focus canvas, .stage .result-menu:not(:focus-within) .go canvas { visibility: visible; }
+
+.pause-panel {
+    position: absolute;
+    left: calc(var(--u) * 400);
+    top: calc(var(--u) * 144);
+    width: calc(var(--u) * 480);
+    height: calc(var(--u) * 248);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--u) * 34);
+    background: var(--ink);
+    box-shadow: 0 calc(var(--u) * -8) 0 #fff6dc, 0 calc(var(--u) * 8) 0 #fff6dc, calc(var(--u) * -8) 0 0 #fff6dc, calc(var(--u) * 8) 0 0 #fff6dc;
+}
+
+.pause-panel .dot-title { font-size: calc(var(--u) * 76); }
+
+@media (prefers-reduced-motion: reduce) {
+    .result-card { animation: none; }
+}
