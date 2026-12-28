@@ -19,6 +19,7 @@ const GameView = (() => {
     const PICK_SHOW_MS = 750; // 마지막 사람이 고른 뒤 움직임을 보여 주는 시간
     const KNOCK_BACK = 30; // 맞은 공룡이 밀려나는 거리
     const DOT = 64 / 24; // 공룡 그림의 도트 한 칸
+    const TAIL = 16; // 공룡 가운데에서 꽁무니까지
     // 고기가 넘어가는 장면(맞는 장면이 끝난 뒤의 틱): 화산이 터져 놀라고, 놓치고, 알아채고, 새 주인이 물고, 돌아서 달아납니다
     const BOOM_AT = 14, DROP_AT = 20, NOTICE_AT = 50, SNATCH_AT = 80, FLEE_AT = 90, HOME_AT = 124;
     /** assets/faces.png의 줄. 칸은 공룡 넷 x 서 있는 동작 4칸입니다 */
@@ -41,7 +42,7 @@ const GameView = (() => {
         return img;
     }
     const images = {};
-    for (const name of [...CHARACTERS, 'explosion', 'faces']) images[name] = loadImage(name);
+    for (const name of [...CHARACTERS, 'faces']) images[name] = loadImage(name);
     const ready = img => img.complete && img.naturalWidth > 0;
 
     /** 잠깐 재생하는 움직임. 움직임 줄이기 설정에서는 재생하지 않습니다. */
@@ -695,13 +696,13 @@ const GameView = (() => {
             const now = { round: match.round, phase: match.phase, jumps: match.runner.jumps };
             if (previous && previous.round === now.round) {
                 const x = GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2;
-                if (previous.jumps === 1 && now.jumps === 2) effects.push({ x, y: match.runner.y - 26, size: 48, tick: match.tick });
+                if (previous.jumps === 1 && now.jumps === 2) effects.push({ x: x + (match.round === 2 ? TAIL : -TAIL), y: H - match.runner.y - 8, flip: match.round === 2, tick: match.tick });
             } else {
                 effects = [];
             }
             previous = now;
-            effects = effects.filter(e => match.tick >= e.tick && match.tick - e.tick < 27);
-            for (const e of effects) sprite(images.explosion, Math.floor((match.tick - e.tick) / 3), e.size, e.x, e.y, false, 0);
+            effects = effects.filter(e => match.tick >= e.tick && match.tick - e.tick < Puff.TICKS);
+            for (const e of effects) Puff.draw(ctx, match.tick - e.tick, e.x, e.y, e.flip);
             const a = match.attacker;
             if (match.phase === 'playing' && a.recoil > 0) {
                 const flip = match.round === 2;
@@ -1043,7 +1044,7 @@ const GameView = (() => {
             const OVER_TICKS = 36; // 부딪힌 순간에 누르고 있던 키로 바로 다시 시작하지 않게 합니다
             const skin = Walls.SKINS[Math.floor(Math.random() * Walls.SKINS.length)].id;
             const scene = GameRules.createMatch();
-            let run = DinoRun.create(), running = false, since = 0, best = loadBest(), record = false, onReady = null;
+            let run = DinoRun.create(), running = false, since = 0, best = loadBest(), record = false, onReady = null, puff = null;
 
             function press(action) {
                 if (action !== 'up') return running && DinoRun.input(run, action);
@@ -1053,7 +1054,9 @@ const GameView = (() => {
                     running = true;
                     record = false;
                 }
+                const before = run.runner.jumps;
                 DinoRun.input(run, 'up');
+                if (before === 1 && run.runner.jumps === 2) puff = { y: H - run.runner.y - 8, tick: scene.tick };
             }
             const controls = {};
             for (const code of ['Space', 'ArrowUp', 'KeyW']) controls[code] = ['me', 'up'];
@@ -1111,10 +1114,11 @@ const GameView = (() => {
                 drawScenery(scene, travelled);
                 for (const o of run.obstacles) {
                     const x = o.x - (run.speed + o.extra) * ahead;
-                    if (o.type === 'bullet') Fireball.draw(ctx, scene.tick, x, H - o.y, false);
+                    if (o.type === 'bird') Pterosaur.draw(ctx, run.over ? 0 : scene.tick, x, H - o.y - o.h);
                     else Walls.draw(ctx, skin, { x, base: H - o.y, w: o.w, h: o.h, age: 99, flip: false });
                 }
                 const r = run.runner, x = r.x + R.BODY / 2;
+                if (puff) Puff.draw(ctx, scene.tick - puff.tick, x - TAIL, puff.y, false);
                 if (running) {
                     const { frame, angle, flat } = stride(r, travelled);
                     const y = r.y > R.GROUND_Y ? Math.max(R.GROUND_Y, r.y + (r.vy - R.GRAVITY) * ahead) : r.y;
