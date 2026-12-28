@@ -65,34 +65,35 @@ const Versus = (() => {
     }
 
     const CAP = DOT * 1.12, CAP_GAP = 6;
-    const TOUCH_KEYS = { up: ['화면 왼쪽'], down: ['화면 오른쪽'] }; // 터치로 할 때 keys 대신 넣으면 휴대폰 그림이 나옵니다
+    // 터치로 할 때 keys에 키 이름 대신 넣으면 휴대폰 그림이 나옵니다. 화면을 count칸으로 나눈 at번째(0부터) 칸을 누르라는 뜻입니다
+    const touchLabel = (at, count) => `touch:${at}/${count}`;
+    const isPhone = label => label.startsWith('touch:');
     const PHONE_W = 15 * CAP + 8;
-    const isPhone = label => label === TOUCH_KEYS.up[0] || label === TOUCH_KEYS.down[0];
     const labelWidth = label => isPhone(label) ? PHONE_W : Keycap.width(label, CAP);
 
-    /** 누를 쪽 절반이 노란 휴대폰 */
-    function phone(ctx, right, x, y, down) {
-        const w = PHONE_W, h = 32;
+    /** 누를 칸이 노란 휴대폰 */
+    function phone(ctx, label, x, y, down) {
+        const [at, count] = label.slice('touch:'.length).split('/').map(Number);
+        const w = PHONE_W, h = 32, part = (w - 6) / count;
         y += 6;
         ctx.fillStyle = INK;
         ctx.fillRect(x, y, w, h);
         ctx.fillStyle = CREAM;
         ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
         ctx.fillStyle = down ? '#ff9d1f' : YELLOW;
-        ctx.fillRect(right ? x + w / 2 : x + 3, y + 3, w / 2 - 3, h - 6);
+        ctx.fillRect(x + 3 + part * at, y + 3, part, h - 6);
         ctx.fillStyle = INK;
-        ctx.fillRect(x + w / 2 - 1.5, y, 3, h);
-        const dot = down ? 12 : 8;
-        ctx.fillRect(x + w * (right ? .74 : .26) - dot / 2, y + h / 2 - dot / 2, dot, dot);
+        for (let i = 1; i < count; i++) ctx.fillRect(x + 3 + part * i - 1.5, y, 3, h);
+        const dot = (down ? 12 : 8) * (count > 2 ? .6 : 1);
+        ctx.fillRect(x + 3 + part * (at + .5) - dot / 2, y + h / 2 - dot / 2, dot, dot);
     }
-
 
     const rowWidth = row => row.reduce((sum, label) => sum + labelWidth(label) + CAP_GAP, 0);
 
     /** 같은 동작을 하는 키캡(터치로 할 때는 휴대폰 그림)들을 한 줄로 그립니다. 너비는 rowWidth */
     function keyRow(ctx, labels, x, y, down) {
         for (const label of labels) {
-            if (isPhone(label)) phone(ctx, label === TOUCH_KEYS.down[0], x, y, down);
+            if (isPhone(label)) phone(ctx, label, x, y, down);
             else Keycap.draw(ctx, label, x, y, CAP, down, (value, tx, ty, maxWidth) => text(ctx, value, tx, ty, 18, INK, { maxWidth }));
             x += labelWidth(label) + CAP_GAP;
         }
@@ -191,7 +192,9 @@ const Versus = (() => {
         const holder = GameRules.attackerId(match), chaser = GameRules.runnerId(match);
         const flight = match.round === 1 || calm.matches ? 1 : smooth((tick - THROW_AT) / FLY_TICKS);
         const frame = calm.matches ? 0 : 4 + Math.floor(tick / 6) % 6;
-        const place = id => ({ x: id === 'p1' ? 150 : W - 150, floor: 432, scale: info.keys && info.keys[id] ? 3 : 4.5 });
+        const touch = info.keys && Object.values(info.keys).some(keys => keys.up.some(isPhone));
+        const floor = touch ? 412 : 432; // 터치 버튼이 발을 가리지 않는 높이
+        const place = id => ({ x: id === 'p1' ? 150 : W - 150, floor, scale: info.keys && info.keys[id] ? 3 : 4.5 });
 
         for (const id of ['p1', 'p2']) {
             const cx = id === 'p1' ? 186 : W - 186;
@@ -219,5 +222,5 @@ const Versus = (() => {
         count(ctx, tick);
     }
 
-    return { draw, TOUCH_KEYS, keyRow, rowWidth };
+    return { draw, touchLabel, keyRow, rowWidth };
 })();

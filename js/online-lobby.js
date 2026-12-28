@@ -87,6 +87,7 @@ const OnlineLobby = (() => {
             input.maxLength = GUEST_NAME_LENGTH;
             input.autocomplete = 'off';
             input.spellcheck = false;
+            input.enterKeyHint = 'go';
             input.placeholder = '닉네임';
             input.setAttribute('aria-label', '닉네임');
             input.value = name;
@@ -104,7 +105,7 @@ const OnlineLobby = (() => {
             show('온라인 대결', { menu: true, onClick: onMenu },
                 [meat('middle'), dino('doux', 'left').node, dino('mort', 'right flip').node], form);
             render();
-            input.focus();
+            if (!view.touched()) input.focus(); // 휴대폰에서는 화면 키보드가 버튼을 가리므로, 누를 때만 엽니다
         }
 
         function home({ name, rating, guest, locked, status = '' }) {
@@ -152,6 +153,8 @@ const OnlineLobby = (() => {
             input.setAttribute('aria-label', `방 코드 ${CODE_LENGTH}글자`);
             input.autocomplete = 'off';
             input.spellcheck = false;
+            input.autocapitalize = 'characters';
+            input.enterKeyHint = 'go';
             const box = el('div', 'tiles entry', ...tiles, input);
             const help = el('p', 'note');
             help.setAttribute('role', 'status');
@@ -168,7 +171,8 @@ const OnlineLobby = (() => {
                 enter.disabled = input.value.length !== CODE_LENGTH;
             };
             input.addEventListener('input', () => {
-                input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
+                const code = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
+                if (input.value !== code) input.value = code; // 휴대폰 키보드는 글자를 다시 넣으면 겹쳐 쓰기도 합니다
                 tell('영어와 숫자 4글자예요');
                 render();
             });

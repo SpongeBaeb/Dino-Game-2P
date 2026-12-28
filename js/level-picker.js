@@ -296,7 +296,7 @@ const LevelPicker = (() => {
                 levelName(ctx, i, 150, mid - 40, 2.5, '#ffffff');
                 text(ctx, l.shout, 150, mid + 18 - hop, 44, YELLOW, { outline: 12 });
             });
-            hints(ctx, [[[upName, downName], '고르기'], [[okName], '결정']], s.pressed);
+            hints(ctx, view.touched() ? [[[], '화면을 눌러 고르기']] : [[[upName, downName], '고르기'], [[okName], '결정']], s.pressed);
             bite(ctx, (s.picked - BITE_AT) / 16);
         }
 
