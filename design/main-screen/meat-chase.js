@@ -43,10 +43,10 @@ class MeatChase {
   }
   reach(d) { return Math.abs(Math.cos(d.a)) * 85 + Math.abs(Math.sin(d.a)) * 75; }
   mouth(d) {
-    const c = Math.cos(d.a), s = Math.sin(d.a), hx = 72 * d.dir, hy = -28;
+    const c = Math.cos(d.a), s = Math.sin(d.a), hx = 70 * d.dir, hy = -20;
     return [d.x + hx * c - hy * s, d.y + hx * s + hy * c];
   }
-  carry() { const m = this.meat; [m.x, m.y] = this.mouth(this.holder); m.a = this.holder.a + Math.sin(this.time * 17) * 0.22; }
+  carry() { const m = this.meat; [m.x, m.y] = this.mouth(this.holder); m.a = this.holder.a; }
 
   run(d, dt) {
     const chasing = d === this.chaser, tau = Math.PI * 2;
@@ -110,7 +110,7 @@ class MeatChase {
       });
       m.flying = true; m.t = T;
       this.give(next); this.chaser.t = 1.5;
-      m.vx = (next.home + this.way * 72 - m.x) / T; m.vy = (552 - m.y) / T - 1520 * T / 2; m.spin = this.way * tau / T;
+      m.vx = (next.home + this.way * 70 - m.x) / T; m.vy = (560 - m.y) / T - 1520 * T / 2; m.spin = this.way * tau / T;
     }
     if (m.flying) {
       m.t -= dt; m.vy += 1520 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.a += m.spin * dt;
@@ -122,10 +122,16 @@ class MeatChase {
 
   draw() {
     [[this.redEl, this.red], [this.blueEl, this.blue]].forEach(([el, d]) => {
-      if (el) el.style.transform = `translate(${d.x - 135}px, ${d.y - 125}px) rotate(${d.a}rad) scale(${d.dir * (1 + 0.16 * d.sq)}, ${1 - 0.3 * d.sq})`;
+      if (!el) return;
+      el.classList.toggle('bite', d === this.holder && !this.meat.flying);
+      el.style.transform = `translate(${d.x - 135}px, ${d.y - 125}px) rotate(${d.a}rad) scale(${d.dir * (1 + 0.16 * d.sq)}, ${1 - 0.3 * d.sq})`;
     });
     const m = this.meat;
-    if (this.meatEl) this.meatEl.style.transform = `translate(${m.x - 55}px, ${m.y - 35}px) rotate(${m.a}rad)`;
+    if (this.meatEl) {
+      // While held, the meat is part of the biting sprite.
+      this.meatEl.style.visibility = m.flying ? 'visible' : 'hidden';
+      this.meatEl.style.transform = `translate(${m.x - 55}px, ${m.y - 35}px) rotate(${m.a}rad)`;
+    }
     if (this.groundEl) this.groundEl.style.backgroundPositionX = `${-(this.scroll % 1280)}px`;
   }
 }
