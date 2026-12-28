@@ -24,10 +24,10 @@
 
     const chase = new MeatChase({
         red: byId('red'), blue: byId('blue'), meat: byId('meat'),
-        dust: byId('dust'), ground: byId('ground'), hills: byId('hills'),
+        dust: byId('dust'), ground: byId('ground'), hills: byId('hills'), chunk: byId('chunk'),
     });
     chase.start();
-    new SteveEgg({ button: byId('credit'), egg: byId('egg'), steve: byId('steve'), chase, menu });
+    new TitleBite({ title: byId('title'), chase, menu });
 
     const username = localStorage.getItem('username');
     const signedIn = Boolean(localStorage.getItem('authToken') && username);

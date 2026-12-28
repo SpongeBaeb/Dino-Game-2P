@@ -30,15 +30,8 @@
     position: absolute;
     right: 72px;
     top: 50px;
-    height: 52px;
-    padding: 0 24px;
-    background: #fff;
-    color: #1d3a5c;
-    font-size: 20px;
-    box-shadow: 0 6px 0 #b9c9d8;
 }
 
-.account-page .back,
 .account-page .go {
     display: flex;
     align-items: center;
@@ -50,12 +43,10 @@
     transition: transform .38s cubic-bezier(.3, 2.1, .45, 1);
 }
 
-.account-page .back:hover,
 .account-page .go:enabled:hover {
     transform: translateY(-3px) scale(1.02);
 }
 
-.account-page .back:active,
 .account-page .go:enabled:active {
     transform: translateY(4px) scale(1.03, .9);
     transition-duration: .07s;

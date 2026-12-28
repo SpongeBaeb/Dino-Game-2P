@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DinoJam - 싱글 플레이</title>
     <link rel="stylesheet" href="css/game-view.css">
+    <link rel="stylesheet" href="css/to-menu.css">
     <link rel="stylesheet" href="css/sound.css">
     <link rel="stylesheet" href="css/settings.css">
     <link rel="stylesheet" href="css/level-picker.css">
@@ -38,7 +39,7 @@
     <script>
         const LEVEL_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' };
         const view = GameView.mount(document.getElementById('stage'));
-        const toMenu = { label: '메인 메뉴', onClick: () => { location.href = 'index.html'; } };
+        const { toMenu } = GameView;
 
         function chooseCharacter() {
             view.drawBackdrop();

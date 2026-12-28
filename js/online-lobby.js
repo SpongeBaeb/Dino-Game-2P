@@ -76,7 +76,7 @@ const OnlineLobby = (() => {
             const scene = el('div', 'scene', el('div', 'ground'), ...actors);
             scene.setAttribute('aria-hidden', 'true');
             view.showOverlay('online-lobby', scene, el('h1', '', title),
-                button('corner', corner.onClick, corner.label), ...content);
+                corner.menu ? GameView.menuButton('corner', corner.onClick) : button('corner', corner.onClick, corner.label), ...content);
         }
 
         const menuButton = (className, title, note, onClick) =>
@@ -101,7 +101,7 @@ const OnlineLobby = (() => {
                 e.preventDefault();
                 onGuest(input.value.trim());
             });
-            show('온라인 대결', { label: '메인 메뉴', onClick: onMenu },
+            show('온라인 대결', { menu: true, onClick: onMenu },
                 [meat('middle'), dino('doux', 'left').node, dino('mort', 'right flip').node], form);
             render();
             input.focus();
@@ -112,7 +112,7 @@ const OnlineLobby = (() => {
                 ? el('p', 'pill notice', status)
                 : el('p', 'pill', el('span', 'name', name), el('span', '', rating));
             info.setAttribute('role', 'status');
-            show('온라인 대결', { label: '메인 메뉴', onClick: onMenu },
+            show('온라인 대결', { menu: true, onClick: onMenu },
                 [meat('middle'), dino('doux', 'left').node, dino('mort', 'right flip').node],
                 el('div', 'column',
                     menuButton('primary', '방 만들기', '코드를 보내 친구를 불러요', onHost),

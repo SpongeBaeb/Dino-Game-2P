@@ -1198,11 +1198,12 @@ const GameView = (() => {
             overlay.hidden = false;
         }
 
-        /** 도트 버튼 묶음. buttons: [{ label, onClick, primary }]이고, 만들어 둔 버튼을 넣어도 됩니다 */
+        /** 도트 버튼 묶음. buttons: [{ label, onClick, primary }]이고, toMenu나 만들어 둔 버튼을 넣어도 됩니다 */
         function dotButtons(buttons) {
             const row = el('div', 'dot-buttons');
             for (const b of buttons) {
                 if (b instanceof HTMLElement) { row.append(b); continue; }
+                if (b === toMenu) { row.append(menuButton('', b.onClick)); continue; }
                 const button = el('button', b.primary ? 'dot-button go' : 'dot-button', b.label);
                 button.type = 'button';
                 button.addEventListener('click', b.onClick);
@@ -1299,12 +1300,12 @@ const GameView = (() => {
             const meat = skinsOf({ skins }, GameRules.attackerId(night)).meat; // 마지막까지 다툰 고기
             const menu = el('div', 'result-menu');
             const itemFor = b => { // 고기가 고른 줄을 가리킵니다. 마우스를 올리거나 위아래 키로 옮깁니다
-                const item = el('button', b.primary ? 'go' : '');
+                const item = b === toMenu ? menuButton('', b.onClick) : el('button', b.primary ? 'go' : '', b.label);
                 item.type = 'button';
                 const icon = el('canvas');
                 Meats.paint(icon, meat);
-                item.append(icon, b.label);
-                item.addEventListener('click', b.onClick);
+                item.prepend(icon);
+                if (b !== toMenu) item.addEventListener('click', b.onClick);
                 item.addEventListener('pointerenter', () => item.focus());
                 return item;
             };
@@ -1788,7 +1789,7 @@ const GameView = (() => {
                 }
             }
 
-            const leave = back && backButton(back.label, () => { close(); back.onClick(); });
+            const leave = back && backButton(back.label, () => { close(); back.onClick(); }, back === toMenu);
             let closed = false;
             function close() {
                 if (closed) return;
@@ -1994,13 +1995,29 @@ const GameView = (() => {
         return { draw, drawBackdrop, pickCharacters, play, showPanel, showOffline, endMatch, showResult, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; dust = []; } };
     }
 
-    /** 화면 구석의 돌아가기 버튼. Esc를 눌러도 됩니다. 화면을 닫을 때 remove()를 부릅니다. */
-    function backButton(label, onClick) {
+    /** 메인 메뉴로 돌아가기. 버튼을 받는 곳에 이것을 그대로 넘기면 어디서나 css/to-menu.css의 모양으로 나옵니다. */
+    const toMenu = { label: '메인 메뉴', onClick: () => { location.href = 'index.html'; } };
+
+    function menuButton(className, onClick) {
         const node = document.createElement('button');
+        const face = document.createElement('span');
         node.type = 'button';
-        node.className = 'dot-button back';
-        node.textContent = label;
+        node.className = `to-menu ${className}`.trim();
+        face.textContent = toMenu.label;
+        node.append(face);
         node.addEventListener('click', onClick);
+        return node;
+    }
+
+    /** 화면 구석의 돌아가기 버튼. Esc를 눌러도 됩니다. 화면을 닫을 때 remove()를 부릅니다. */
+    function backButton(label, onClick, menu = false) {
+        const node = menu ? menuButton('back', onClick) : document.createElement('button');
+        if (!menu) {
+            node.type = 'button';
+            node.className = 'dot-button back';
+            node.textContent = label;
+            node.addEventListener('click', onClick);
+        }
         const onKey = e => {
             if (e.code !== 'Escape' || e.repeat) return;
             e.preventDefault();
@@ -2071,5 +2088,5 @@ const GameView = (() => {
         };
     }
 
-    return { mount, backButton, bindControls, createLoop, CHARACTERS, PICK_SHOW_MS };
+    return { mount, toMenu, menuButton, backButton, bindControls, createLoop, CHARACTERS, PICK_SHOW_MS };
 })();

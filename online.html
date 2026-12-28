@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DinoJam - 온라인 대전</title>
     <link rel="stylesheet" href="css/game-view.css">
+    <link rel="stylesheet" href="css/to-menu.css">
     <link rel="stylesheet" href="css/sound.css">
     <link rel="stylesheet" href="css/settings.css">
     <link rel="stylesheet" href="css/online-lobby.css">
@@ -41,7 +42,7 @@
     <main id="stage"></main>
     <script>
         const view = GameView.mount(document.getElementById('stage'));
-        const toMenu = { label: '메인 메뉴', onClick: () => { location.href = 'index.html'; } };
+        const { toMenu } = GameView;
         const tierOf = mmr => Tiers.tierOf(mmr).ko;
 
         // 끊겼다가 다시 들어온 손님을 서버가 알아보게 합니다. 창마다 다릅니다
