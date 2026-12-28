@@ -232,3 +232,27 @@ test('스태미나가 모자랄 때 누른 벽은 계속 누르고 있으면 충
     assert.equal(tapped.obstacles.length, 0);
     assert.equal(tapped.attacker.charging, false);
 });
+
+test('공룡마다 능력치가 다르고, 라운드가 바뀌면 역할을 따라간다', () => {
+    const m = G.createMatch({ p1: 'vita', p2: 'tard' });
+    assert.equal(m.attacker.stamina, G.NUMBERS.tard.MAX_STAMINA);
+    run(m, R.COUNTDOWN_TICKS);
+    G.input(m, 'p1', 'up');
+    assert.equal(m.runner.vy, G.NUMBERS.vita.JUMP_SPEED);
+    fire(m);
+    assert.equal(m.attacker.stamina, G.NUMBERS.tard.MAX_STAMINA - G.NUMBERS.tard.FIRE_COST);
+    while (m.round === 1) G.step(m);
+    assert.deepEqual([m.runner.char, m.attacker.char], ['tard', 'vita']);
+});
+
+test('한 번 뛰어 큰 벽을 넘을 수 있는 공룡은 vita뿐이고, 작은 벽은 모두 넘는다', () => {
+    for (const char in G.TRAITS) {
+        const m = G.createMatch({ p1: char, p2: null });
+        run(m, R.COUNTDOWN_TICKS);
+        G.input(m, 'p1', 'up');
+        let top = 0;
+        do { G.step(m); top = Math.max(top, m.runner.y - R.GROUND_Y); } while (m.runner.jumps);
+        assert.equal(top > R.BIG_WALL_H, char === 'vita', `${char} ${top}`);
+        assert.ok(top > R.SMALL_WALL_H * 2);
+    }
+});
