@@ -35,7 +35,7 @@ const GameView = (() => {
         return img;
     }
     const images = {};
-    for (const name of [...CHARACTERS, 'background', 'explosion']) images[name] = loadImage(name);
+    for (const name of [...CHARACTERS, 'explosion']) images[name] = loadImage(name);
     const ready = img => img.complete && img.naturalWidth > 0;
 
     /** 잠깐 재생하는 움직임. 움직임 줄이기 설정에서는 재생하지 않습니다. */
@@ -173,32 +173,30 @@ const GameView = (() => {
         // ---------- 장면 ----------
 
         function drawScenery(match) {
-            ctx.fillStyle = '#3f9df5';
-            ctx.fillRect(-W, 0, W * 3, H);
-            const bg = images.background;
-            if (ready(bg)) {
-                const h = 440, w = h * bg.naturalWidth / bg.naturalHeight;
-                ctx.imageSmoothingEnabled = true;
-                const x = (W - w) / 2, y = H - R.GROUND_Y - h + 16;
-                ctx.drawImage(bg, x, y, w, h);
-                // 확대하면 화면 밖이 조금 보이므로, 양옆에 뒤집은 배경을 이어 붙입니다
-                for (const edge of [x, x + w]) {
-                    ctx.save();
-                    ctx.translate(edge, 0);
-                    ctx.scale(-1, 1);
-                    ctx.drawImage(bg, edge === x ? 0 : -w, y, w, h);
-                    ctx.restore();
-                }
-            }
+            Scenery.draw(ctx, match);
             const scroll = distance(match) * (match.round === 1 ? 1 : -1);
             const start = -ground.width - (((scroll % ground.width) + ground.width) % ground.width);
             ctx.imageSmoothingEnabled = false;
             for (let x = start; x < W + ground.width; x += ground.width) {
                 ctx.drawImage(ground.tile, Math.round(x), H - R.GROUND_Y, ground.width, R.GROUND_Y);
             }
+            Scenery.tintGround(ctx, match, H - R.GROUND_Y, R.GROUND_Y);
         }
 
-        function drawDinos(match, info) {
+        /**
+         * 공룡 뒤로 번지는 화산빛. 언덕이 어두워진 만큼 공룡이 도드라지게 합니다.
+         * 장애물보다 먼저 그리므로 불덩이나 벽을 가리지 않습니다.
+         */
+        function halo(cx, bottom, strength) {
+            const y = H - bottom - 30, radius = 60;
+            const light = ctx.createRadialGradient(cx, y, 8, cx, y, radius);
+            for (const [at, alpha] of [[0, .52], [.4, .43], [.7, .17], [1, 0]]) light.addColorStop(at, `rgba(255,190,112,${alpha * strength})`);
+            ctx.fillStyle = light;
+            ctx.fillRect(cx - radius, y - radius, radius * 2, radius * 2);
+        }
+
+        /** light를 주면 공룡 대신 그 자리의 후광만 그립니다 */
+        function drawDinos(match, info, light = 0) {
             const mirrored = match.round === 2;
             const running = match.phase === 'playing';
             const runFrame = 4 + Math.floor(distance(match) / 30) % 6;
@@ -241,7 +239,8 @@ const GameView = (() => {
                 frame = act.running ? 4 + Math.floor(after / 3) % 6 : idleFrame;
                 angle = 0;
             }
-            sprite(images[info.chars[GameRules.runnerId(match)]], frame, 64, runnerX, runnerY - (flat ? 8 : 10), runnerFlip, angle, flat ? .78 : 1);
+            if (light) halo(runnerX, runnerY - 10, light);
+            else sprite(images[info.chars[GameRules.runnerId(match)]], frame, 64, runnerX, runnerY - (flat ? 8 : 10), runnerFlip, angle, flat ? .78 : 1);
 
             // 공격자는 앞서 달리다가, 공격할 때만 주자를 돌아봅니다
             const a = match.attacker;
@@ -251,6 +250,7 @@ const GameView = (() => {
             const attackerY = act.hop + (!over ? a.y : match.phase === 'finished' ? R.GROUND_Y : settle(a.y, blow ? slowTicks(match) : match.phaseTick));
             const attackerFrame = running ? runFrame : idleFrame;
             const attackerFlip = facingRunner !== mirrored;
+            if (light) return halo(center(a), attackerY - 10, light);
             sprite(images[info.chars[GameRules.attackerId(match)]], attackerFrame, 64,
                 center(a) + shake, attackerY - 10, attackerFlip, 0, act.squash);
 
@@ -560,6 +560,7 @@ const GameView = (() => {
                 text((running === id ? '추격' : '도망') + (info.you === id ? ' (나)' : ''), edge, 49, 13, { color: '#fff', align: left ? 'left' : 'right' });
                 text(String(match.scores[id]), other, 40, 28, { color: '#fff', font: DISPLAY, align: left ? 'right' : 'left' });
             }
+            if (Scenery.busy(match)) return; // 화산이 솟는 자리라 시계를 잠깐 숨깁니다
             const seconds = GameRules.secondsLeft(match);
             const hurry = match.phase === 'playing' && seconds <= 10;
             text(String(seconds), W / 2, 34, 40, { font: DISPLAY, color: hurry ? '#ffd23f' : '#fff', outline: COLORS.ink });
@@ -587,12 +588,13 @@ const GameView = (() => {
 
         function drawRoundOver(match, info) {
             const id = GameRules.runnerId(match);
-            box(W / 2 - 190, 140, 380, 128, 16, 'rgba(255,255,255,.95)');
-            text(match.endReason === 'hit' ? '맞았다!' : '60초를 버텼다!', W / 2, 172, 30, { color: match.endReason === 'hit' ? COLORS.p2 : COLORS.p1 });
-            text(`${info.names[id]}  ${match.scores[id]}점`, W / 2, 210, 20, { maxWidth: 350 });
+            // 위로는 분화구, 아래로는 날아가는 고기를 가리지 않는 자리입니다
+            box(W / 2 - 190, 180, 380, 106, 16, 'rgba(255,255,255,.95)');
+            text(match.endReason === 'hit' ? '맞았다!' : '60초를 버텼다!', W / 2, 205, 26, { color: match.endReason === 'hit' ? COLORS.p2 : COLORS.p1 });
+            text(`${info.names[id]}  ${match.scores[id]}점`, W / 2, 237, 18, { maxWidth: 350 });
             const owner = meatOwner(match);
             text(match.round === 1 ? (match.endReason === 'hit' ? '웃다가 고기를 놓쳤다!' : '지친 틈에 고기를 빼앗았다!') + ' 이제 서로 바꿔서 달립니다'
-                : owner ? `고기의 주인은 ${info.names[owner]}!` : '비겨서 고기가 땅에 떨어졌다!', W / 2, 243, 15, { maxWidth: 350 });
+                : owner ? `고기의 주인은 ${info.names[owner]}!` : '비겨서 고기가 땅에 떨어졌다!', W / 2, 265, 14, { maxWidth: 350 });
         }
 
         function draw(match, info) {
@@ -604,6 +606,8 @@ const GameView = (() => {
             ctx.scale(view.scale, view.scale);
             ctx.translate(-view.x, -view.y);
             drawScenery(match);
+            const lavaLight = Scenery.lavaLight(match);
+            if (lavaLight > 0) drawDinos(match, info, lavaLight);
             // 라운드가 끝나면 장애물은 고기가 날아가기 전에 사라집니다
             const fade = match.phase === 'roundOver' ? 1 - match.phaseTick / FADE_TICKS : match.phase === 'finished' ? 0 : 1;
             if (fade > 0) {
@@ -915,7 +919,7 @@ const GameView = (() => {
                 drawScenery(GameRules.createMatch());
             };
             paint();
-            if (!ready(images.background)) images.background.addEventListener('load', paint, { once: true });
+            Scenery.loaded.then(() => { if (!overlay.hidden) paint(); }); // 그사이 경기가 시작됐으면 건드리지 않습니다
         }
 
         return { draw, drawBackdrop, pickCharacters, play, showPanel, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; } };
