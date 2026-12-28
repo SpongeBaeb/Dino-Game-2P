@@ -102,23 +102,54 @@ body.game-page {
 
 /* 캐릭터 선택 */
 .picker { color: #fff; }
+/* 고른 공룡이 뛰어올라도 제목에 닿지 않는 간격 */
+.stage .picker h1 { margin-bottom: 2.6cqw; }
 
-.picker .cards { display: flex; gap: 2cqw; }
+.picker .cards { display: flex; gap: 2.4cqw; }
 
-.picker .card {
+/* 버튼 자체는 움직이지 않고 안의 .face만 움직입니다. 그래야 카드가 떠올라도 마우스가 벗어나지 않습니다. */
+.stage .picker-card {
+    width: 15cqw;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.stage .picker-card:focus { outline: none; }
+.stage .picker-card:hover:not(:disabled) { filter: none; }
+.stage .picker-card:active:not(:disabled) { transform: none; }
+
+.picker .face {
+    --ring: 0 0 0 0 transparent;
+    --edge: #b9c9d8;
     display: grid;
     justify-items: center;
     gap: .8cqw;
-    width: 15cqw;
     padding: 1.2cqw 1cqw 1.4cqw;
+    border-radius: 1.1cqw;
     background: #fff;
     color: var(--ink);
     font-family: var(--display);
     font-size: 1.8cqw;
+    box-shadow: var(--ring), 0 .45cqw 0 var(--edge);
+    transform-origin: 50% 100%;
+    /* 목표를 지나쳤다가 돌아오는 탄력 */
+    transition: transform .38s cubic-bezier(.3, 2.1, .45, 1), box-shadow .15s, background-color .15s, color .15s;
 }
 
-.picker .card:disabled { opacity: 1; }
-.picker .card.taken .dino { filter: grayscale(1); opacity: .45; }
+.picker-card.active .face { transform: translateY(-1cqw) scale(1.05); --edge: #8fa6bb; }
+.picker-card.sel-p1 .face { --ring: 0 0 0 .4cqw var(--p1); }
+.picker-card.sel-p2 .face { --ring: 0 0 0 .4cqw var(--p2); }
+.picker-card.sel-p1.sel-p2 .face { --ring: 0 0 0 .4cqw var(--p1), 0 0 0 .8cqw var(--p2); }
+.picker-card.ready-p1 .face { background: var(--p1); color: #fff; --edge: #124a8c; }
+.picker-card.ready-p2 .face { background: var(--p2); color: #fff; --edge: #862518; }
+.picker-card:active:not(.ready-p1, .ready-p2) .face {
+    transform: translateY(.3cqw) scale(1.08, .88);
+    transition-duration: .07s;
+    transition-timing-function: ease-out;
+}
+
+.picker .body { position: relative; transform-origin: 50% 88%; }
 
 .picker .dino {
     width: 9.6cqw;
@@ -128,8 +159,21 @@ body.game-page {
     animation: dino-idle .8s steps(4) infinite;
 }
 
-/* 24칸짜리 그림의 앞 4칸 */
+.picker-card.active .dino { animation: dino-run .42s steps(6) infinite; }
+
+/* 24칸짜리 그림에서 0~3칸은 서 있기, 4~9칸은 달리기 */
 @keyframes dino-idle { to { background-position-x: calc(400% / 23); } }
+@keyframes dino-run { from { background-position-x: calc(400% / 23); } to { background-position-x: calc(1000% / 23); } }
+
+.picker .bit {
+    position: absolute;
+    left: 50%;
+    top: 70%;
+    width: .9cqw;
+    height: .9cqw;
+    margin: -.45cqw;
+    pointer-events: none;
+}
 
 /* 이름표 자리는 항상 비워 두어 카드끼리, 카드와 이름표가 겹치지 않습니다 */
 .picker .tags { display: flex; gap: .5cqw; justify-content: center; min-height: 2.9cqw; }
@@ -143,11 +187,16 @@ body.game-page {
 
 .tag.p1 { background: var(--p1); }
 .tag.p2 { background: var(--p2); }
+/* 같은 색으로 채워진 카드 위에서도 이름표가 보이게 */
+.ready-p1 .tag.p1 { background: #fff; color: var(--p1); }
+.ready-p2 .tag.p2 { background: #fff; color: var(--p2); }
 
 .picker .hints { display: flex; gap: 4cqw; justify-content: center; }
 
 @media (prefers-reduced-motion: reduce) {
-    .picker .dino { animation: none; }
+    .picker .dino, .picker-card.active .dino { animation: none; }
+    .picker .face { transition: none; }
+    .picker-card.active .face, .picker-card:active .face { transform: none; }
 }
 
 /* 온라인 로비 */
