@@ -1,8 +1,8 @@
 /**
  * 공룡마다 다른 벽. 배경의 블렌더 그림처럼 각진 입체 기둥을 코드로 그립니다.
- *   mort 용암이 비치는 화산암   doux 얼음 수정   tard 번개 수정이 박힌 바위   vita 꽃 핀 선인장
+ *   mort 마그마 바위   doux 얼음 가시   tard 번개 수정이 박힌 바위   vita 꽃 핀 선인장
  *
- * 규칙의 벽 크기(20x40, 20x140)는 어느 공룡이나 같고 모습만 다릅니다. 몸통이 판정보다 좁지 않고, 넓어도 양옆으로 4px쯤입니다
+ * 규칙의 벽 크기(20x40, 20x140)는 어느 공룡이나 같고 모습만 다릅니다. 몸통이 판정보다 좁지 않고, 넓어도 양옆으로 5px쯤입니다
  * (선인장 가시 끝만 더 나옵니다). 공룡에 따라 유불리가 생기지 않게 지켜 주세요.
  * 빛은 늘 왼쪽 위에서 오므로 2라운드에도 좌우를 뒤집지 않습니다.
  *
@@ -14,11 +14,11 @@
 const Walls = (() => {
     'use strict';
 
-    const NAMES = { mort: '화산암', doux: '얼음 수정', tard: '번개 수정', vita: '선인장' };
+    const NAMES = { mort: '마그마 바위', doux: '얼음 가시', tard: '번개 수정', vita: '선인장' };
 
     const DOT = 64 / 24, TAU = Math.PI * 2;
     const WIDTH = 20, SMALL = 40, BIG = 140; // GameRules의 WALL_W, SMALL_WALL_H, BIG_WALL_H
-    const FINE = 5, PAD = 8; // 게임 1px을 몇 칸으로 그릴지, 둘레의 여백(px)
+    const FINE = 5, PAD = 12; // 게임 1px을 몇 칸으로 그릴지, 둘레의 여백(px)
     const noise = (i, n) => { const v = Math.sin((i + 1) * n) * 43758.5; return v - Math.floor(v); };
 
     const LIGHT = (() => { const v = [-.55, .55, .63], n = Math.hypot(...v); return v.map(a => a / n); })();
@@ -68,34 +68,94 @@ const Walls = (() => {
     }
 
     const TONES = {
-        rock: ['#4a2a34', '#96604f', '#eab492'], lava: ['#e23a12', '#ff8a1f', '#ffe272'],
+        rock: ['#2c1a28', '#6e4648', '#d8a08c'], lava: ['#e23a12', '#ff8a1f', '#ffe272'],
         ice: ['#2b71c4', '#7fcdf6', '#f6feff'], deep: ['#1f519c', '#4f9fe0', '#b8ecff'],
         slate: ['#383158', '#6b61a0', '#b9b2e6'], amber: ['#e07d0a', '#ffc828', '#fffbd0'],
         cactus: ['#12606a', '#2fae84', '#d9ff9a'], thorn: ['#d9a86a', '#fff0c4', '#ffffff'], bloom: ['#b02a78', '#ff6fb2', '#ffd6ea']
     };
     const plain = name => () => ({ tones: TONES[name] });
 
-    const SOLIDS = {
-        /** 갈라진 틈으로 용암이 비치는 화산암 */
-        mort(c, h) {
-            const rings = [], layers = Math.round(h / 17), hot = [];
-            for (let i = 0; i <= layers; i++) {
-                const y = i / layers * (h - 3);
-                rings.push([y, 12.6 - (i % 2) * .5]);
-                if (i < layers) { hot.push(rings.length - 1); rings.push([y + 4.2, 11.6]); }
+    /** 다각형에서 (p - at)·n <= 0인 쪽만 남깁니다 */
+    function cut(shape, at, n) {
+        const side = p => (p[0] - at[0]) * n[0] + (p[1] - at[1]) * n[1], kept = [];
+        shape.forEach((a, i) => {
+            const b = shape[(i + 1) % shape.length], u = side(a), v = side(b);
+            if (u <= 0) kept.push(a);
+            if (u * v < 0) kept.push([a[0] + (b[0] - a[0]) * u / (u - v), a[1] + (b[1] - a[1]) * u / (u - v)]);
+        });
+        return kept;
+    }
+
+    function fill(c, points, color) {
+        c.beginPath();
+        points.forEach(([x, y]) => c.lineTo(x, -y));
+        c.closePath();
+        c.fillStyle = c.strokeStyle = color;
+        c.lineWidth = .25;
+        c.fill();
+        c.stroke();
+    }
+
+    /** 금이 간 바위들. 이웃한 바위끼리 틈을 두고 맞물리고, 모서리를 깎아 도톰하게 보입니다 */
+    function stones(c, h) {
+        const seeds = [], rows = Math.max(2, Math.round(h / 13));
+        for (let i = 0; i < rows; i++) {
+            const y = (i + .5) / rows * h, shift = i % 2 ? 3.4 : -3.4;
+            if (i % 3 === 2) seeds.push([shift * .5, y]);
+            else for (const x of [-7.4, 7.4]) seeds.push([x + shift + (noise(i, 5.3) - .5) * 3, y + (noise(i * 2 + (x > 0 ? 1 : 0), 7.9) - .5) * 9]);
+        }
+        const tone = t => t < .5 ? mix(TONES.rock[0], TONES.rock[1], Math.max(0, t) * 2) : mix(TONES.rock[1], TONES.rock[2], Math.min(1, t) * 2 - 1);
+        seeds.forEach((seed, i) => {
+            const wide = 12.4 + noise(i, 3.1) * 1.6;
+            let shape = [[-wide, 0], [wide, 0], [wide, h], [-wide, h]];
+            seeds.forEach((other, k) => {
+                if (k === i) return;
+                const d = [other[0] - seed[0], other[1] - seed[1]], long = Math.hypot(...d), n = d.map(v => v / long);
+                const gap = .9 + noise(i + k, 9.1) * .9;
+                shape = cut(shape, [seed[0] + n[0] * (long / 2 - gap), seed[1] + n[1] * (long / 2 - gap)], n);
+            });
+            if (shape.length < 3) return;
+            // 바깥 모서리를 쳐 내 네모나지 않게
+            for (const [sx, sy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+                const reach = Math.max(...shape.map(p => p[0] * sx * .8 + p[1] * sy * .6)) - 1.3 - noise(i + sx + sy * 2, 6.7) * 1.2;
+                shape = cut(shape, [sx * .8 * reach, sy * .6 * reach], [sx * .8, sy * .6]);
             }
-            prism(c, rings, 7, i => hot.includes(i) ? { tones: TONES.lava, glow: .62 } : { tones: TONES.rock }, { rough: .16, turn: .3 });
-            prism(c, [[h - 6, 8.5], [h - 1, 9.5]], 7, () => ({ tones: TONES.lava, glow: .7 }), { rough: .1 });
-            prism(c, [[h - 7, 12.4], [h - 3, 11.6]], 7, plain('rock'), { rough: .2, tip: [0, h - 3, 9] });
-            for (const [x, w, long] of [[-5, 1.7, 13], [2.5, 2.1, 20], [8, 1.3, 9]]) prism(c, [[h - 3 - Math.min(long, h * .35), w * .8, x], [h - 2, w, x]], 5, () => ({ tones: TONES.lava, glow: .66 }), { turn: .4 });
+            const mid = [0, 1].map(a => shape.reduce((sum, p) => sum + p[a], 0) / shape.length);
+            const inner = shape.map(p => [mid[0] + (p[0] - mid[0]) * .58 - .4, mid[1] + (p[1] - mid[1]) * .58 + .6]);
+            const round = -mid[0] * .012; // 기둥의 오른쪽일수록 그늘
+            fill(c, shape.map(p => [mid[0] + (p[0] - mid[0]) * 1.07, mid[1] + (p[1] - mid[1]) * 1.07 - .3]), '#b8260f'); // 틈의 열기로 달아오른 가장자리
+            shape.forEach((a, k) => {
+                const m = (k + 1) % shape.length, b = shape[m], dx = b[0] - a[0], dy = b[1] - a[1], long = Math.hypot(dx, dy) || 1;
+                fill(c, [a, b, inner[m], inner[k]], tone(.42 + round + .55 * (-.6 * dy - .8 * dx) / long));
+            });
+            fill(c, inner, tone(.56 + round + (noise(i, 2.3) - .5) * .16));
+            fill(c, [inner[0], inner[1], inner[2]], tone(.64 + round));
+        });
+    }
+    const SOLIDS = {
+        /** 벌겋게 녹은 속을 갈라진 바위가 감싼 마그마 바위. hot은 틈이 달아오른 정도(0~1) */
+        mort(c, h, hot = 0) {
+            const layers = Math.round(h / 12), rings = [];
+            for (let i = 0; i <= layers; i++) rings.push([i / layers * (h - 1), 11 - (i % 2) * .6]);
+            prism(c, rings, 7, () => ({ tones: TONES.lava, glow: .45 + hot * .25 }), { rough: .14, seed: 9 });
+            for (const [x, w, tip] of [[-7, 4, 2.5], [6.8, 4.2, 3.5], [0, 5, 6]]) prism(c, [[h - 6, w * .8, x], [h - 1.5, w, x]], 5, () => ({ tones: TONES.lava, glow: .6 + hot * .2 }), { tip: [x + 1, h + tip, 1], turn: x });
+            stones(c, h - 3);
         },
-        /** 모여 자란 얼음 수정 */
+        /** 보석처럼 깎인 큰 얼음에 날카로운 얼음 가시가 돋은 벽 */
         doux(c, h) {
-            const crystal = (x, r, top, tones, turn) => prism(c, [[0, r * .92, x], [top - r * .9, r, x]], 6, plain(tones), { turn, tip: [x - r * .2, top, r * .35] });
-            crystal(6.5, 6.5, h + 4, 'deep', .2);
-            crystal(-6.5, 6.5, h + 3, 'deep', .5);
-            crystal(0, 9, h + 5, 'ice', .35);
-            for (let y = h * .62; y > 14; y -= 30) { crystal(-7, 5.2, y, 'ice', .1); crystal(7.4, 4.8, y - 13, 'ice', .6); }
+            // y에서 솟아 lean만큼 기운 가시. 아래쪽도 뾰족해 몸통에 박힌 듯 보입니다
+            const spike = (x, y, r, long, lean, tones, foot = .1) => prism(c, [[y, r * foot, x], [y + long * .5, r, x + lean * .5]], 5, plain(tones), { turn: .35, tip: [x + lean, y + long, r * .3] });
+            prism(c, [[0, 7, 6], [h - 7, 6.6, 6.4]], 5, plain('deep'), { turn: .2, tip: [8.5, h + 4, 2] });
+            prism(c, [[0, 7, -6], [h - 4, 6.6, -6.2]], 5, plain('deep'), { turn: .5, tip: [-8.5, h + 6.5, 2] });
+            const layers = Math.max(1, Math.round(h / 28)), rings = [];
+            for (let i = 0; i <= layers; i++) rings.push([i / layers * (h - 9), 11.2]);
+            prism(c, rings, 5, plain('ice'), { rough: .001, turn: .55, tip: [-.5, h + 9, 2] });
+            if (h > 60) {
+                spike(6, h * .5, 5.4, 44, 8.5, 'ice');
+                spike(-6, h * .27, 5.4, 46, -8.5, 'ice');
+            }
+            spike(8, -4, 6, Math.min(44, h * .72), 4.5, 'deep', .8);
+            spike(-8.5, -4, 5.6, Math.min(30, h * .56), -4, 'ice', .8);
         },
         /** 번개를 머금은 호박 수정이 박힌 바위 */
         tard(c, h) {
@@ -120,15 +180,15 @@ const Walls = (() => {
         }
     };
     const OUTLINE = { mort: '#26121a', doux: '#12305e', tard: '#1f1838', vita: '#102c26' };
-    const CHIPS = { mort: ['#eab492', '#ff8a1f', '#96604f'], doux: ['#f6feff', '#7fcdf6', '#4f9fe0'], tard: ['#ffc828', '#6b61a0', '#b9b2e6'], vita: ['#d9ff9a', '#2fae84', '#ff6fb2'] };
+    const CHIPS = { mort: ['#d8a08c', '#ff8a1f', '#6e4648'], doux: ['#f6feff', '#7fcdf6', '#4f9fe0'], tard: ['#ffc828', '#6b61a0', '#b9b2e6'], vita: ['#d9ff9a', '#2fae84', '#ff6fb2'] };
 
     const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
-    function bake(char, h) {
+    function bake(char, h, hot) {
         const w = WIDTH + PAD * 2, body = canvasOf(w * FINE, (h + PAD) * FINE), c = body.getContext('2d');
         c.scale(FINE, FINE);
         c.translate(w / 2, h + PAD);
-        SOLIDS[char](c, h);
+        SOLIDS[char](c, h, hot);
         // 도트 공룡과 어울리게 어두운 테두리를 두릅니다
         const canvas = canvasOf(body.width, body.height), g = canvas.getContext('2d');
         for (let i = 0; i < 24; i++) g.drawImage(body, Math.cos(i / 24 * TAU) * 1.7 * FINE, Math.sin(i / 24 * TAU) * 1.7 * FINE);
@@ -164,8 +224,9 @@ const Walls = (() => {
     }
 
     const lazy = make => { const made = {}; return (char, h) => made[char + h] || (made[char + h] = make(char, h)); };
-    const art = lazy(bake), pieces = lazy((char, h) => split(art(char, h), h));
-    for (const char in SOLIDS) { art(char, SMALL); art(char, BIG); } // 경기 중에 처음 그리느라 끊기지 않게 미리 굽습니다
+    const art = lazy((char, h) => bake(char, h)), heated = lazy((char, h) => bake(char, h, 1)), pieces = lazy((char, h) => split(art(char, h), h));
+    for (const char in SOLIDS) { art(char, SMALL); art(char, BIG); }
+    for (const h of [SMALL, BIG]) heated('mort', h); // 경기 중에 처음 그리느라 끊기지 않게 미리 굽습니다
     const sizeOf = h => h > 60 ? BIG : SMALL;
 
     /** 땅을 뚫고 솟았다가 한 번 출렁이는 높이 */
@@ -185,6 +246,11 @@ const Walls = (() => {
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(image, -width / 2, -height, width, height);
+        if (char === 'mort') { // 틈이 숨 쉬듯 달아올랐다 식습니다
+            ctx.globalAlpha = .5 - .5 * Math.cos(Math.max(0, age) * .09);
+            ctx.drawImage(heated(char, sizeOf(h)), -width / 2, -height, width, height);
+            ctx.globalAlpha = 1;
+        }
         // 밀려 올라온 흙
         const mound = [[-7, 0, 14, 1, '#5a3a20'], [-6, -1, 2, 1, '#8a5a32'], [4, -1, 3, 1, '#8a5a32'], [-6, 0, 3, 1, '#a8733f'], [2, 0, 3, 1, '#8a5a32']];
         for (const [mx, my, mw, mh, color] of mound) {

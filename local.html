@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DinoJam - 로컬 2인</title>
     <link rel="stylesheet" href="css/game-view.css">
+    <link rel="stylesheet" href="css/to-menu.css">
     <link rel="stylesheet" href="css/sound.css">
     <link rel="stylesheet" href="css/settings.css">
     <script src="js/pixels.js"></script>
@@ -20,7 +21,7 @@
     <script src="js/skins.js"></script>
     <script src="js/versus.js"></script>
     <script src="js/campfire.js"></script>
-    <script src="js/puff.js"></script>
+    <script src="js/double-jump.js"></script>
     <script src="js/sound-effects.js"></script>
     <script src="js/sound.js"></script>
     <script src="js/music-tracks.js"></script>
@@ -34,7 +35,7 @@
     <script>
         const view = GameView.mount(document.getElementById('stage'));
         const names = { p1: 'P1', p2: 'P2' };
-        const toMenu = { label: '메인 메뉴', onClick: () => { location.href = 'index.html'; } };
+        const { toMenu } = GameView;
 
         function chooseCharacters() {
             view.drawBackdrop();

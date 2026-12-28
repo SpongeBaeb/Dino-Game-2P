@@ -16,10 +16,16 @@ const GameView = (() => {
     const H = 450;
     const TICK_MS = 1000 / R.TICKS_PER_SECOND;
     const CHARACTERS = ['mort', 'doux', 'tard', 'vita'];
+    /** 캐릭터 선택 화면에 보여 줄 능력치(GameRules.TRAITS). 앞의 둘은 장점, 마지막은 단점 */
+    const TRAIT_WORDS = {
+        mort: ['빨리 착지', '큰 벽 빨리', '불덩이 비쌈'],
+        doux: ['오래 떠 있기', '얼음 싸게', '작은 벽 비쌈'],
+        tard: ['순간 착지', '기력 빨리 참', '기력 통 작음'],
+        vita: ['높이 점프', '큰 벽 싸게', '독 비쌈']
+    };
     const PICK_SHOW_MS = 750; // 마지막 사람이 고른 뒤 움직임을 보여 주는 시간
     const KNOCK_BACK = 30; // 맞은 공룡이 밀려나는 거리
     const DOT = 64 / 24; // 공룡 그림의 도트 한 칸
-    const TAIL = 16; // 공룡 가운데에서 꽁무니까지
     // 고기가 넘어가는 장면(맞는 장면이 끝난 뒤의 틱): 화산이 터져 놀라고, 놓치고, 알아채고, 새 주인이 물고, 돌아서 달아납니다
     const BOOM_AT = 14, DROP_AT = 20, NOTICE_AT = 50, SNATCH_AT = 80, FLEE_AT = 90, HOME_AT = 124;
     /** assets/faces.png의 줄. 칸은 공룡 넷 x 서 있는 동작 4칸입니다 */
@@ -229,8 +235,11 @@ const GameView = (() => {
     function between(match, part) {
         if (!(part > 0) || match.phase === 'finished') return match;
         const playing = match.phase === 'playing';
-        const float = body => body.y <= R.GROUND_Y && body.vy === 0 ? body
-            : { ...body, y: Math.max(R.GROUND_Y, body.y + (body.vy - GameRules.numbersOf(body).GRAVITY) * part) };
+        const float = body => {
+            if (body.y <= R.GROUND_Y && body.vy === 0) return body;
+            const { GRAVITY } = GameRules.numbersOf(body);
+            return { ...body, y: Math.max(R.GROUND_Y, body.y + (body.vy - GRAVITY) * part), vy: body.vy - GRAVITY * part };
+        };
         return {
             ...match,
             tick: match.tick + part,
@@ -561,6 +570,8 @@ const GameView = (() => {
             let angle = 0;
             let flat = false;
             let dash = false; // 땅에서 달리는 중
+            let leap = { angle: 0, squash: 1, stretch: 1 }; // 공룡마다 다른 더블 점프의 몸짓
+            const runnerId = info.chars[GameRules.runnerId(match)];
             let runnerX = center(r);
             // 라운드가 끝난 뒤에는 공중에 멈추지 않고 땅에 내려앉습니다
             let runnerY = over ? R.GROUND_Y : r.y;
@@ -576,6 +587,8 @@ const GameView = (() => {
                 const look = stride(r, distance(match));
                 if (look.flat || r.y > R.GROUND_Y) {
                     ({ frame, angle, flat } = look);
+                    if (!flat && !calm.matches) leap = DoubleJump.pose(runnerId, DoubleJump.age(r));
+                    angle += leap.angle;
                     if (flat && !calm.matches) frame = 14 + runFrame; // 미끄러질 때도 달리는 발놀림에 맞춥니다
                 } else if (running) {
                     dash = true;
@@ -583,7 +596,7 @@ const GameView = (() => {
                     angle = run.chase;
                 }
             }
-            const runnerSquash = flat ? .78 : dash ? run.squash : 1, runnerStretch = dash ? run.stretch : 1;
+            const runnerSquash = flat ? .78 : dash ? run.squash : leap.squash, runnerStretch = dash ? run.stretch : leap.stretch;
             let runnerFlip = mirrored;
             if (scene && scene.runner) {
                 const act = scene.runner;
@@ -593,7 +606,6 @@ const GameView = (() => {
                 frame = act.running ? 4 + Math.floor(after / 3) % 6 : idleFrame;
                 angle = 0;
             }
-            const runnerId = info.chars[GameRules.runnerId(match)];
             const holder = biter(match);
             const runnerImg = holder === 'runner' || (dash && run.surge) ? openMouth(runnerId) : images[runnerId];
             if (light) {
@@ -946,18 +958,27 @@ const GameView = (() => {
             }
         }
 
-        /** 상태가 바뀐 순간을 보고 효과를 붙입니다. 온라인에서 장면이 건너뛰어도 안전합니다. */
-        function updateEffects(match, info) {
-            const now = { round: match.round, phase: match.phase, jumps: match.runner.jumps };
-            if (previous && previous.round === now.round) {
-                const x = GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2;
-                if (previous.jumps === 1 && now.jumps === 2) effects.push({ x: x + (match.round === 2 ? TAIL : -TAIL), y: H - match.runner.y - 8, flip: match.round === 2, tick: match.tick });
-            } else {
-                effects = [];
+        /** 더블 점프의 효과. 상태가 바뀐 순간을 보고 붙이므로, 온라인에서 장면이 건너뛰어도 안전합니다. */
+        function drawDoubleJumps(match, info) {
+            const now = { round: match.round, jumps: match.runner.jumps };
+            const r = match.runner, flip = match.round === 2;
+            if (!previous || previous.round !== now.round) effects = [];
+            else if (previous.jumps < 2 && now.jumps === 2) {
+                const height = DoubleJump.launchHeight(r);
+                effects.push({ x: GameRules.screenX(match, r.x, R.BODY) + R.BODY / 2, height, tick: match.tick - Math.max(0, DoubleJump.age(r)) });
             }
             previous = now;
-            effects = effects.filter(e => match.tick >= e.tick && match.tick - e.tick < Puff.TICKS);
-            for (const e of effects) Puff.draw(ctx, match.tick - e.tick, e.x, e.y, e.flip);
+            effects = effects.filter(e => match.tick >= e.tick && match.tick - e.tick < DoubleJump.TICKS);
+            const char = info.chars[GameRules.runnerId(match)];
+            effects.forEach((e, i) => {
+                const flying = match.phase === 'playing' && i === effects.length - 1 && DoubleJump.age(r) >= 0;
+                DoubleJump.draw(ctx, char, match.tick - e.tick,
+                    { x: e.x, y: H - e.height + 2, lift: flying ? r.y - e.height : null, flip, image: images[char] });
+            });
+        }
+
+        /** 공격자가 쏘는 순간의 불꽃 */
+        function drawLaunch(match, info) {
             const a = match.attacker;
             if (match.phase === 'playing' && a.recoil > 0) {
                 const flip = match.round === 2;
@@ -970,13 +991,14 @@ const GameView = (() => {
             if (match.phase !== 'playing') return;
             const a = match.attacker;
             const big = GameRules.bigWallReady(match);
-            const width = 72;
+            const { MAX_STAMINA, FIRE_COST } = GameRules.numbersOf(a);
+            const width = 72 * MAX_STAMINA / R.MAX_STAMINA; // 기력 통이 작은 공룡은 막대도 짧습니다
             const x = GameRules.screenX(match, a.x, R.BODY) + R.BODY / 2 - width / 2;
             const y = H - a.y - 62;
             plate(x, y, width, 8, COLORS.ink, COLORS.ink, 2);
-            const low = a.stamina < GameRules.numbersOf(a).FIRE_COST;
+            const low = a.stamina < FIRE_COST;
             if (a.stamina > 0) {
-                const filled = Math.max(4, Math.round(width * a.stamina / R.MAX_STAMINA));
+                const filled = Math.max(4, Math.round(width * a.stamina / MAX_STAMINA));
                 ctx.fillStyle = big ? '#ffffff' : low ? '#ff6a4d' : YELLOW;
                 ctx.fillRect(x, y, filled, 8);
                 ctx.fillStyle = 'rgba(20,40,63,.28)';
@@ -1109,6 +1131,7 @@ const GameView = (() => {
             drawScenery(match);
             drawDust(match);
             for (const light of Scenery.backlight(match)) drawDinos(match, info, light);
+            drawDoubleJumps(match, info); // 장애물을 가리지 않게 먼저 그립니다
             // 라운드가 끝나면 장애물은 고기가 날아가기 전에 사라집니다
             const fade = match.phase === 'roundOver' ? 1 - match.phaseTick / FADE_TICKS : match.phase === 'finished' ? 0 : 1;
             if (fade > 0) {
@@ -1118,7 +1141,7 @@ const GameView = (() => {
             }
             drawDinos(match, info);
             drawImpact(match, info);
-            updateEffects(match, info);
+            drawLaunch(match, info);
             drawStamina(match);
             ctx.restore();
             drawHud(match, info);
@@ -1167,11 +1190,12 @@ const GameView = (() => {
             overlay.hidden = false;
         }
 
-        /** 도트 버튼 묶음. buttons: [{ label, onClick, primary }]이고, 만들어 둔 버튼을 넣어도 됩니다 */
+        /** 도트 버튼 묶음. buttons: [{ label, onClick, primary }]이고, toMenu나 만들어 둔 버튼을 넣어도 됩니다 */
         function dotButtons(buttons) {
             const row = el('div', 'dot-buttons');
             for (const b of buttons) {
                 if (b instanceof HTMLElement) { row.append(b); continue; }
+                if (b === toMenu) { row.append(menuButton('', b.onClick)); continue; }
                 const button = el('button', b.primary ? 'dot-button go' : 'dot-button', b.label);
                 button.type = 'button';
                 button.addEventListener('click', b.onClick);
@@ -1268,12 +1292,12 @@ const GameView = (() => {
             const meat = skinsOf({ skins }, GameRules.attackerId(night)).meat; // 마지막까지 다툰 고기
             const menu = el('div', 'result-menu');
             const itemFor = b => { // 고기가 고른 줄을 가리킵니다. 마우스를 올리거나 위아래 키로 옮깁니다
-                const item = el('button', b.primary ? 'go' : '');
+                const item = b === toMenu ? menuButton('', b.onClick) : el('button', b.primary ? 'go' : '', b.label);
                 item.type = 'button';
                 const icon = el('canvas');
                 Meats.paint(icon, meat);
-                item.append(icon, b.label);
-                item.addEventListener('click', b.onClick);
+                item.prepend(icon);
+                if (b !== toMenu) item.addEventListener('click', b.onClick);
                 item.addEventListener('pointerenter', () => item.focus());
                 return item;
             };
@@ -1413,7 +1437,7 @@ const GameView = (() => {
             const OVER_TICKS = 36; // 부딪힌 순간에 누르고 있던 키로 바로 다시 시작하지 않게 합니다
             const wallOf = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)]; // 이번에는 누구의 벽이 나올지
             const scene = GameRules.createMatch();
-            let run = DinoRun.create(), running = false, since = 0, best = loadBest(), record = false, onReady = null, puff = null;
+            let run = DinoRun.create(), running = false, since = 0, best = loadBest(), record = false, onReady = null, leap = null;
 
             function press(action) {
                 if (action !== 'up') return running && DinoRun.input(run, action);
@@ -1425,7 +1449,7 @@ const GameView = (() => {
                 }
                 const before = run.runner.jumps;
                 DinoRun.input(run, 'up');
-                if (before === 1 && run.runner.jumps === 2) puff = { y: H - run.runner.y - 8, tick: scene.tick };
+                if (before === 1 && run.runner.jumps === 2) leap = { height: run.runner.y, tick: scene.tick };
             }
             const controls = { Space: ['me', 'up'], ...Settings.controls({ me: ['p1', 'p2'] }) };
             const unbind = bindControls(controls, (who, action) => press(action));
@@ -1479,17 +1503,20 @@ const GameView = (() => {
                 const travelled = run.travelled + run.speed * ahead;
                 scene.roundTick = R.ROUND_TICKS * .9 * (.5 - .5 * Math.cos(travelled / 18000 * Math.PI)); // 달릴수록 낮과 노을이 바뀝니다
                 drawScenery(scene, travelled);
+                const flying = running ? DoubleJump.age(run.runner) : -1;
+                if (leap) DoubleJump.draw(ctx, 'mort', scene.tick + ahead - leap.tick,
+                    { x: run.runner.x + R.BODY / 2, y: H - leap.height + 2, lift: flying < 0 ? null : run.runner.y - leap.height, flip: false });
                 for (const o of run.obstacles) {
                     const x = o.x - (run.speed + o.extra) * ahead;
                     if (o.type === 'bird') Pterosaur.draw(ctx, run.over ? 0 : scene.tick, x, H - o.y - o.h);
                     else Walls.draw(ctx, wallOf, { x, base: H - o.y, w: o.w, h: o.h, age: 99 });
                 }
                 const r = run.runner, x = r.x + R.BODY / 2;
-                if (puff) Puff.draw(ctx, scene.tick - puff.tick, x - TAIL, puff.y, false);
                 if (running) {
                     const { frame, angle, flat } = stride(r, travelled);
                     const y = r.y > R.GROUND_Y ? Math.max(R.GROUND_Y, r.y + (r.vy - R.GRAVITY) * ahead) : r.y;
-                    sprite(images.mort, frame, 64, x, y - (flat ? 8 : 10), false, angle, flat ? .78 : 1);
+                    const pose = DoubleJump.pose('mort', calm.matches || flat ? -1 : flying);
+                    sprite(images.mort, frame, 64, x, y - (flat ? 8 : 10), false, angle + pose.angle, flat ? .78 : pose.squash, pose.stretch);
                 } else {
                     sprite(images.mort, run.over ? 14 : Math.floor(scene.tick / 10) % 4, 64, x, (run.over ? settle(r.y, since) : r.y) - 10, false, 0);
                 }
@@ -1604,7 +1631,9 @@ const GameView = (() => {
                 attackWords.append(wallName, fireName);
                 attack.append(wall, fire, attackWords);
                 group.append(attack);
-                attacks[p.id] = { wall, fire, wallName, fireName, shown: null };
+                const traits = el('div', 'traits');
+                pad.append(traits);
+                attacks[p.id] = { wall, fire, wallName, fireName, traits, shown: null };
                 nextSkin[p.id] = {};
                 for (const kind in Skins.KINDS) {
                     const { label, art } = Skins.KINDS[kind];
@@ -1640,11 +1669,12 @@ const GameView = (() => {
 
             function showAttack(attack, char) {
                 if (attack.shown === char) return;
-                const { wall, fire, wallName, fireName } = attack;
+                const { wall, fire, wallName, fireName, traits } = attack;
                 Walls.paint(wall, char);
                 Fireball.paint(fire, char);
                 wallName.textContent = Walls.NAMES[char];
                 fireName.textContent = Fireball.NAMES[char];
+                traits.replaceChildren(...TRAIT_WORDS[char].map((words, i) => el('span', i < 2 ? 'good' : 'bad', words)));
                 if (attack.shown) [wall, fire].forEach(picture => bounce(picture, HOP, 420));
                 attack.shown = char;
             }
@@ -1754,7 +1784,7 @@ const GameView = (() => {
                 }
             }
 
-            const leave = back && backButton(back.label, () => { close(); back.onClick(); });
+            const leave = back && backButton(back.label, () => { close(); back.onClick(); }, back === toMenu);
             let closed = false;
             function close() {
                 if (closed) return;
@@ -1960,13 +1990,29 @@ const GameView = (() => {
         return { draw, drawBackdrop, pickCharacters, play, showPanel, showOffline, endMatch, showResult, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; dust = []; } };
     }
 
-    /** 화면 구석의 돌아가기 버튼. Esc를 눌러도 됩니다. 화면을 닫을 때 remove()를 부릅니다. */
-    function backButton(label, onClick) {
+    /** 메인 메뉴로 돌아가기. 버튼을 받는 곳에 이것을 그대로 넘기면 어디서나 css/to-menu.css의 모양으로 나옵니다. */
+    const toMenu = { label: '메인 메뉴', onClick: () => { location.href = 'index.html'; } };
+
+    function menuButton(className, onClick) {
         const node = document.createElement('button');
+        const face = document.createElement('span');
         node.type = 'button';
-        node.className = 'dot-button back';
-        node.textContent = label;
+        node.className = `to-menu ${className}`.trim();
+        face.textContent = toMenu.label;
+        node.append(face);
         node.addEventListener('click', onClick);
+        return node;
+    }
+
+    /** 화면 구석의 돌아가기 버튼. Esc를 눌러도 됩니다. 화면을 닫을 때 remove()를 부릅니다. */
+    function backButton(label, onClick, menu = false) {
+        const node = menu ? menuButton('back', onClick) : document.createElement('button');
+        if (!menu) {
+            node.type = 'button';
+            node.className = 'dot-button back';
+            node.textContent = label;
+            node.addEventListener('click', onClick);
+        }
         const onKey = e => {
             if (e.code !== 'Escape' || e.repeat) return;
             e.preventDefault();
@@ -2037,5 +2083,5 @@ const GameView = (() => {
         };
     }
 
-    return { mount, backButton, bindControls, createLoop, CHARACTERS, PICK_SHOW_MS };
+    return { mount, toMenu, menuButton, backButton, bindControls, createLoop, CHARACTERS, PICK_SHOW_MS };
 })();

@@ -239,125 +239,75 @@ body {
     white-space: nowrap;
 }
 
-/* 크레딧 팻말. 아래에 붙어 있어 줄을 더 넣으면 위로 자랍니다. 알은 js/steve-egg.js가 그립니다. */
+/* 크레딧. 아래에 붙어 있어 줄을 더 넣으면 위로 자랍니다. */
 .credit {
     position: absolute;
     left: 72px;
-    bottom: 10px;
+    bottom: 9px;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+    gap: 4px;
     transform-origin: 0 100%;
 }
 
-.credit button {
-    position: relative;
+.credit p {
     display: flex;
-    align-items: flex-end;
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    color: inherit;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation; /* 연달아 눌러도 휴대폰이 확대하지 않게 */
-}
-
-.egg {
-    position: relative;
-    z-index: 1;
-    width: 45px;
-    height: 55px;
-    margin-bottom: -5px;
-    image-rendering: pixelated;
-    transform-origin: 50% 100%;
-    animation: egg-stir 7s 3s infinite;
-}
-
-.egg.knock { animation: egg-knock .3s; }
-
-@keyframes egg-stir {
-    0%, 93%, 100% { transform: none; }
-    94.5%, 97.5% { transform: rotate(-9deg); }
-    96%, 99% { transform: rotate(9deg); }
-}
-
-@keyframes egg-knock {
-    25% { transform: rotate(-16deg); }
-    50% { transform: rotate(13deg); }
-    75% { transform: rotate(-7deg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .egg, .egg.knock { animation: none; }
-}
-
-.plank {
-    display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: 10px;
-    height: 35px;
-    margin-left: -5px;
-    padding: 0 20px 0 18px;
-    background: #c98a4b;
-    color: #4a2a18;
-    font-size: 16px;
+    margin: 0;
+    color: #ffe9c4;
+    font-size: 18px;
+    line-height: 30px;
     white-space: nowrap;
-    /* 안쪽은 나뭇결의 밝은 면과 그늘, 바깥쪽은 모서리가 빈 5px 외곽선 */
-    box-shadow: inset 0 5px #e0a865, inset 0 -5px #a5683a,
-        0 -5px #2b1a12, 0 5px #2b1a12, -5px 0 #2b1a12, 5px 0 #2b1a12;
-}
-
-.plank b {
-    font-size: 26px;
-    font-weight: 400;
-    letter-spacing: 1px;
-    color: #ffd23f;
+    /* 글자 둘레 3px 외곽선 */
     text-shadow: 3px 0 #2b1a12, 2px 2px #2b1a12, 0 3px #2b1a12, -2px 2px #2b1a12,
         -3px 0 #2b1a12, -2px -2px #2b1a12, 0 -3px #2b1a12, 2px -2px #2b1a12;
 }
 
-.credit button:hover .plank { background: #d69a5a; }
+.credit b {
+    color: #ffd23f;
+    font-size: 26px;
+    font-weight: 400;
+    letter-spacing: 1px;
+}
 
-/* 알에서 나온 스티브 */
-.steve {
+/* 제목을 베어 먹는 이스터 에그: js/title-bite.js */
+.menu h1 {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation; /* 연달아 눌러도 휴대폰이 확대하지 않게 */
+}
+
+.menu h1.bitten {
+    color: transparent;
+    text-shadow: none;
+}
+
+.menu h1 canvas,
+.crumb {
+    position: absolute;
+    pointer-events: none;
+}
+
+.crumb {
+    box-sizing: border-box;
+    border: 3px solid #14283f;
+    background: #ffd23f;
+}
+
+/* 뛰어오른 공룡은 제목과 버튼 앞을 지나갑니다. */
+.menu.leaping .chase { z-index: 1; }
+
+.chunk {
     position: absolute;
     left: 0;
     top: 0;
-    width: 120px;
-    height: 120px;
-    will-change: transform;
-}
-
-.steve[hidden] { display: none; }
-
-.steve::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: url('../assets/vita.png') var(--frame, 0) 0 / 2880px 120px no-repeat;
+    width: 70px;
+    height: 60px;
     image-rendering: pixelated;
-    transform: scaleX(var(--dir, 1));
+    visibility: hidden;
 }
-
-.steve::after {
-    content: 'Steve!';
-    position: absolute;
-    left: 50%;
-    bottom: 100px;
-    padding: 6px 12px;
-    background: #fff;
-    color: #1d3a5c;
-    font-size: 20px;
-    box-shadow: 0 -5px #14283f, 0 5px #14283f, -5px 0 #14283f, 5px 0 #14283f;
-    transform: translateX(-50%);
-    opacity: 0;
-    transition: opacity .2s;
-}
-
-.steve.named::after { opacity: 1; }
 
 /* 세로로 긴 창: 메뉴 아래에 추격 장면을 둡니다. */
 .menu.tall .chase { right: -63px; }

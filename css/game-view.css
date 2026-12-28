@@ -273,6 +273,10 @@ body.game-page {
 .stage .attack .fire { width: 6.3cqw; height: 2.7cqw; }
 .picker .attack { display: flex; align-items: center; gap: .9cqw; padding: .6cqw 1cqw; text-align: left; }
 .stage .skin.meat canvas { width: 3.96cqw; height: 2.52cqw; }
+.picker .traits { display: flex; justify-content: center; gap: .7cqw; }
+.picker .traits span { padding: .3cqw .8cqw; font-size: 1.5cqw; color: #fff; background: rgba(10, 20, 50, .35); white-space: nowrap; }
+.picker .traits span::before { content: '▲'; margin-right: .4cqw; color: #9dff6a; }
+.picker .traits .bad::before { content: '▼'; color: #ff9d7a; }
 .picker .words { display: grid; gap: .3cqw; min-width: 7.6cqw; white-space: nowrap; }
 .picker .kind { font-size: 1.35cqw; color: #fff6dc; }
 .picker .skins strong { font-size: 1.7cqw; }
@@ -327,6 +331,17 @@ body.game-page {
     padding-inline: calc(var(--u) * 20);
     font-size: calc(var(--u) * 22);
 }
+
+.stage .to-menu.back {
+    position: absolute;
+    right: calc(100cqw / 1280 * 40);
+    top: calc(100cqw / 1280 * 40);
+}
+
+/* 옆의 도트 버튼과 높이를 맞춥니다(아래 테두리 6px 포함) */
+.dot-buttons .to-menu { --tall: 58; --text: 24; align-self: flex-start; }
+.notice-panel.offline .to-menu { --tall: 48; --text: 21; }
+.result-menu .to-menu { --tall: 46; --text: 26; }
 
 .result-card {
     position: absolute;
