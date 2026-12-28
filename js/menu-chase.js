@@ -2,11 +2,13 @@
 // catches up and takes it, and that swaps the roles and the direction.
 class MeatChase {
   // Outline corners that can touch the ground, measured from the sprite's pivot: heel, toe, then the snout's
-  // lower and upper corner. Taken from run frame 3 with the mouth open and shut. flat is the angle that lays toe and snout down.
-  static RED = { open: [[-65, 75], [35, 75], [75, -35], [75, -75]], shut: [[-65, 75], [35, 75], [75, -5], [75, -75]], flat: 1.11 };
-  static BLUE = { open: [[-65, 75], [35, 75], [55, -35], [55, -65]], shut: [[-65, 75], [35, 75], [55, -5], [55, -65]], flat: 1.33 };
+  // lower and upper corner. open and shut are run frame 3, flat is the drawing with the snout
+  // squashed against the ground (dino lying at a right angle).
+  static RED = { open: [[-65, 75], [35, 75], [75, -35], [75, -75]], shut: [[-65, 75], [35, 75], [75, -5], [75, -75]], flat: [[-65, 75], [35, 75], [45, 25], [45, -105]] };
+  static BLUE = { open: [[-65, 75], [35, 75], [55, -35], [55, -65]], shut: [[-65, 75], [35, 75], [55, -5], [55, -65]], flat: [[-65, 75], [35, 75], [35, 25], [35, -105]] };
   static MEAT = [[-55, 25], [-25, 35], [25, 35], [55, 25], [55, -25], [25, -35], [-25, -35], [-55, -25]];
   static FALL = 0.3;
+  static RISE = 1.1;
 
   constructor({ red, blue, meat, dust, ground, hills }) {
     this.redEl = red; this.blueEl = blue; this.meatEl = meat; this.dustEl = dust;
@@ -94,31 +96,36 @@ class MeatChase {
     }
   }
 
-  // Falls onto its belly and chin, slides to a stop, then gets up and joins the chase. The height always
+  // Falls flat on its face, which squashes the snout, slides to a stop, then peels the snout off, gets up and
+  // joins the chase. The height always
   // comes from the outline, so no part of it sinks into the ground.
   lie(d, dt) {
-    const FALL = MeatChase.FALL, RISE = 1.1, UP = 1.4, flat = d.dir * d.body.flat, was = d.down;
+    const FALL = MeatChase.FALL, RISE = MeatChase.RISE, UP = 1.4, flat = d.dir * Math.PI / 2, was = d.down;
     d.down += dt; d.vx *= Math.exp(-5 * dt);
     d.x += (d.vx - this.speed) * dt;
-    let lift;
+    let lift = 0, shape = d.body.open;
     if (d.down < FALL) {
       const p = d.down / FALL;
       d.a = d.from.a + (flat - d.from.a) * p * p;
       lift = d.from.lift * (1 - p) + Math.sin(p * Math.PI) * 24;
     } else if (d.down < RISE) {
-      if (was < FALL) { d.sx = 0.86; for (let i = 0; i < 9; i++) this.kick(d.x + d.dir * (Math.random() * 130 - 40), (Math.random() - 0.5) * 420, 90); }
-      const p = Math.min(1, (d.down - FALL) / 0.2);
-      d.a = flat; lift = Math.sin(p * Math.PI) * 12;
-      d.sx += (1 - d.sx) * Math.min(1, 14 * dt);
+      if (was < FALL) { d.sx = 0.75; d.boing = 0; for (let i = 0; i < 9; i++) this.kick(d.x + d.dir * (Math.random() * 130 - 40), (Math.random() - 0.5) * 420, 90); }
+      // The squash springs back a little, then the stuck snout stretches just before it comes loose.
+      shape = d.body.flat; d.a = flat;
+      this.spring(d, d.down > RISE - 0.16 ? 1.2 : 1, dt);
     } else {
+      shape = d.body.shut;
+      if (was < RISE) { d.sx = 0.75; d.boing = 0; }
+      this.spring(d, 1, dt);
       const p = Math.min(1, (d.down - RISE) / (UP - RISE));
       d.a = flat * (1 - p) * (1 - p);
       lift = p * 18 + Math.sin(p * Math.PI) * 26;
     }
     d.sy = 2 - d.sx;
-    d.y = this.FLOOR - this.reach(d.down < FALL ? d.body.open : d.body.shut, d) - lift;
+    d.y = this.FLOOR - this.reach(shape, d) - lift;
     if (d.down >= UP) { d.down = 0; d.dir = this.way; d.vx = -this.speed; }
   }
+  spring(d, goal, dt) { d.boing += ((goal - d.sx) * 900 - d.boing * 26) * dt; d.sx += d.boing * dt; }
   kick(x, vx, up) {
     this.dust.push({ x, y: this.FLOOR - 8, vx: vx - this.speed * 0.5, vy: -up - Math.random() * 120, t: 0, life: 0.3 + Math.random() * 0.25, size: Math.random() < 0.6 ? 20 : 10 });
   }
@@ -177,9 +184,11 @@ class MeatChase {
     const m = this.meat;
     [[this.redEl, this.red], [this.blueEl, this.blue]].forEach(([el, d]) => {
       const bite = d === this.holder && !m.loose, gape = !bite && (d.down > 0 ? d.down < MeatChase.FALL : m.loose || this.surge);
+      const flat = d.down >= MeatChase.FALL && d.down < MeatChase.RISE;
+      el.classList.toggle('flat', flat);
       el.classList.toggle('bite', bite);
       el.classList.toggle('gape', gape);
-      el.style.backgroundPositionX = `${-this.frame(d) * (bite || gape ? 280 : 240)}px`;
+      el.style.backgroundPositionX = `${flat ? 0 : -this.frame(d) * (bite || gape ? 280 : 240)}px`;
       el.style.transform = `translate(${d.x - 135}px, ${d.y - 125}px) rotate(${d.a}rad) scale(${d.dir * d.sx}, ${d.sy})`;
     });
     // While held, the meat is part of the biting sprite.

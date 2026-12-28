@@ -119,9 +119,14 @@ body {
 .blue.bite { background-image: url('../assets/menu/doux-bite.png'); }
 .blue.gape { background-image: url('../assets/menu/doux-gape.png'); }
 
+/* 땅에 눌린 주둥이. 옆으로 90도 누운 자세로만 쓰는 한 장짜리 그림입니다. */
+.dino.flat { background-size: 240px 240px; }
+.red.flat { background-image: url('../assets/menu/mort-flat.png'); }
+.blue.flat { background-image: url('../assets/menu/doux-flat.png'); }
+
 /* 처음 입을 벌릴 때 깜빡이지 않게 미리 불러옵니다. */
 .chase::before {
-    content: url('../assets/menu/mort-bite.png') url('../assets/menu/mort-gape.png') url('../assets/menu/doux-bite.png') url('../assets/menu/doux-gape.png');
+    content: url('../assets/menu/mort-bite.png') url('../assets/menu/mort-gape.png') url('../assets/menu/doux-bite.png') url('../assets/menu/doux-gape.png') url('../assets/menu/mort-flat.png') url('../assets/menu/doux-flat.png');
     position: absolute;
     visibility: hidden;
 }
