@@ -1,9 +1,9 @@
 /**
- * 소리 재생과 소리 끄는 버튼. 소리의 내용은 sound-effects.js에 있습니다.
+ * 효과음 재생과 소리 끄는 버튼. 소리의 내용은 sound-effects.js에 있고, 배경음악은 music.js가 맡습니다.
  *
  *   Sound.play('jump', { pan: -.4 })   // pan은 왼쪽 -1에서 오른쪽 1. stop()이 있는 객체를 돌려줍니다
  *   Sound.hush()                       // 지금 나는 소리를 모두 멈춥니다(일시정지)
- *   Sound.button()                     // 소리 끄는 버튼. M 키와 같고, 고른 값은 브라우저에 저장됩니다
+ *   Sound.buttons()                    // 음악(N 키)과 효과음(M 키)을 끄는 버튼 묶음. 고른 값은 브라우저에 저장됩니다
  *
  * 브라우저는 첫 클릭이나 키 입력 전에는 소리를 막습니다. 그 전에 낸 소리는 나중에 몰아서 나지 않게 버립니다.
  * 링크와 버튼의 소리는 여기서 한꺼번에 붙이므로 새 버튼을 만들어도 따로 할 일이 없습니다.
@@ -11,15 +11,11 @@
 const Sound = (() => {
     'use strict';
 
-    const KEY = 'soundOff';
     const VARIED = new Set(['jump', 'jump2', 'land', 'slide', 'fire', 'wallSmall', 'move']); // 자주 나는 소리는 조금씩 다르게
     const OWN_SOUND = '.picker-card, .skin, .spot, .sound-toggle'; // 소리를 스스로 내는 버튼
 
-    let muted = false;
-    try { muted = localStorage.getItem(KEY) === '1'; } catch (error) { /* 저장을 막아 둔 브라우저 */ }
-
-    let context = null, master = null, unlockedAt = -Infinity;
-    const buffers = {}, voices = new Set(), lastPlayed = {}, buttons = new Set();
+    let context = null, limiter = null, unlockedAt = -Infinity;
+    const buffers = {}, voices = new Set(), lastPlayed = {}, toggles = [], listeners = [];
 
     function buffer(name) {
         if (buffers[name]) return buffers[name];
@@ -39,24 +35,26 @@ const Sound = (() => {
         if (!window.AudioContext) return;
         if (!context) {
             context = new AudioContext({ latencyHint: 'interactive' });
-            const limiter = context.createDynamicsCompressor(); // 여러 소리가 겹쳐도 찢어지지 않게
+            limiter = context.createDynamicsCompressor(); // 여러 소리가 겹쳐도 찢어지지 않게
             limiter.threshold.value = -8;
             limiter.ratio.value = 12;
             limiter.attack.value = .002;
             limiter.release.value = .12;
-            master = context.createGain();
-            master.gain.value = muted ? 0 : 1;
-            master.connect(limiter).connect(context.destination);
+            limiter.connect(context.destination);
+            context.addEventListener('statechange', () => { if (output()) listeners.forEach(call => call()); });
         }
         if (context.state === 'running') return;
         unlockedAt = performance.now();
         context.resume().catch(() => {}); // 아직 허락되지 않은 입력이면 다음 입력에서 다시 합니다
     }
 
+    /** 소리를 낼 수 있게 됐으면 오디오 장치와 이어 붙일 곳, 아니면 null */
+    function output() { return context && context.state === 'running' ? { context, node: limiter } : null; }
+
     const SILENT = { stop() {} };
 
     function play(name, { pan = 0 } = {}) {
-        if (muted || !context) return SILENT;
+        if (effects.off() || !context) return SILENT;
         if (context.state !== 'running' && performance.now() - unlockedAt > 250) return SILENT;
         const now = performance.now();
         if (now - lastPlayed[name] < 25) return SILENT;
@@ -69,8 +67,8 @@ const Sound = (() => {
         if (pan && context.createStereoPanner) {
             const side = context.createStereoPanner();
             side.pan.value = pan;
-            gain.connect(side).connect(master);
-        } else gain.connect(master);
+            gain.connect(side).connect(limiter);
+        } else gain.connect(limiter);
         const voice = {
             stop() {
                 if (!voices.delete(voice)) return;
@@ -86,42 +84,68 @@ const Sound = (() => {
 
     function hush() { [...voices].forEach(voice => voice.stop()); }
 
-    function setMuted(value) {
-        muted = value;
-        try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch (error) { /* 이번 화면에서만 적용됩니다 */ }
-        if (master) master.gain.setTargetAtTime(muted ? 0 : 1, context.currentTime, .01);
-        if (muted) hush();
-        else play('select');
-        buttons.forEach(show);
-    }
-
     // ---------- 소리 끄는 버튼 ----------
+
+    const dots = rows => (rows || []).flatMap((row, y) => [...row].map((dot, x) => dot === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('');
+
+    /**
+     * 끄고 켜는 버튼을 하나 더합니다. 그림은 8x7 도트 두 겹이고, on과 off는 [늘 같은 색, 꺼지면 붉은 색]입니다.
+     * 돌려준 객체의 off()로 꺼져 있는지 봅니다.
+     */
+    function addToggle({ name, key, saved, on, off, change }) {
+        let isOff = false;
+        try { isOff = localStorage.getItem(saved) === '1'; } catch (error) { /* 저장을 막아 둔 브라우저 */ }
+        const nodes = [];
+
+        function show(node) {
+            const label = `${name} ${isOff ? '켜기' : '끄기'} (${key.slice(3)})`;
+            node.title = label;
+            node.setAttribute('aria-label', label);
+            node.classList.toggle('off', isOff);
+            const [base, mark] = isOff ? off : on;
+            node.querySelector('.base').setAttribute('d', dots(base));
+            node.querySelector('.mark').setAttribute('d', dots(mark));
+        }
+        const toggle = {
+            key,
+            off: () => isOff,
+            flip() {
+                isOff = !isOff;
+                try { localStorage.setItem(saved, isOff ? '1' : '0'); } catch (error) { /* 이번 화면에서만 적용됩니다 */ }
+                nodes.forEach(show);
+                change();
+            },
+            button() {
+                const node = document.createElement('button');
+                node.type = 'button';
+                node.className = 'sound-toggle';
+                node.innerHTML = '<svg viewBox="0 0 8 7" shape-rendering="crispEdges" aria-hidden="true"><path class="base"/><path class="mark"/></svg>';
+                node.addEventListener('click', e => {
+                    toggle.flip();
+                    if (e.detail) node.blur(); // 이어서 누른 스페이스가 이 버튼을 다시 누르지 않게
+                });
+                nodes.push(node);
+                show(node);
+                return node;
+            }
+        };
+        toggles.unshift(toggle);
+        return toggle;
+    }
 
     const SPEAKER = ['...#....', '..##....', '####....', '####....', '####....', '..##....', '...#....'];
     const WAVES = ['......#.', '.......#', '.....#.#', '.....#.#', '.....#.#', '.......#', '......#.'];
     const CROSS = ['........', '........', '.....#.#', '......#.', '.....#.#', '........', '........'];
-    const dots = rows => rows.flatMap((row, y) => [...row].map((dot, x) => dot === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('');
+    const effects = addToggle({
+        name: '효과음', key: 'KeyM', saved: 'soundOff', on: [SPEAKER, WAVES], off: [SPEAKER, CROSS],
+        change() { if (effects.off()) hush(); else play('select'); }
+    });
 
-    function show(button) {
-        const name = muted ? '소리 켜기 (M)' : '소리 끄기 (M)';
-        button.title = name;
-        button.setAttribute('aria-label', name);
-        button.classList.toggle('off', muted);
-        button.querySelector('.waves').setAttribute('d', dots(muted ? CROSS : WAVES));
-    }
-
-    function button() {
-        const node = document.createElement('button');
-        node.type = 'button';
-        node.className = 'sound-toggle';
-        node.innerHTML = `<svg viewBox="0 0 8 7" shape-rendering="crispEdges" aria-hidden="true"><path d="${dots(SPEAKER)}"/><path class="waves"/></svg>`;
-        node.addEventListener('click', e => {
-            setMuted(!muted);
-            if (e.detail) node.blur(); // 이어서 누른 스페이스가 이 버튼을 다시 누르지 않게
-        });
-        buttons.add(node);
-        show(node);
-        return node;
+    function buttons() {
+        const group = document.createElement('div');
+        group.className = 'sound-buttons';
+        group.append(...toggles.map(toggle => toggle.button()));
+        return group;
     }
 
     // ---------- 모든 화면에 공통인 입력 ----------
@@ -130,7 +154,7 @@ const Sound = (() => {
         const node = e.target instanceof Element && e.target.closest('a[href], button');
         return node && !node.disabled && !node.matches(OWN_SOUND) ? node : null;
     };
-    const press = node => play(node.matches('.corner') ? 'cancel' : 'select');
+    const press = node => play(node.matches('.corner, .back') ? 'cancel' : 'select');
 
     for (const type of ['pointerdown', 'pointerup', 'keydown', 'click']) window.addEventListener(type, unlock, true);
 
@@ -153,11 +177,12 @@ const Sound = (() => {
     window.addEventListener('keydown', e => {
         if (['Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) steppedAt = performance.now();
         const typing = e.target instanceof Element && e.target.matches('input, textarea, select');
-        if (e.code === 'KeyM' && !typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) setMuted(!muted);
+        if (typing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+        for (const toggle of toggles) if (toggle.key === e.code) toggle.flip();
     }, true);
     window.addEventListener('focusin', e => { if (control(e) && performance.now() - steppedAt < 50) play('move'); });
 
     prepare(Object.keys(SoundEffects.EFFECTS));
 
-    return { play, hush, button };
+    return { play, hush, buttons, addToggle, output, wake: unlock, onReady(call) { listeners.push(call); } };
 })();

@@ -1,5 +1,5 @@
 /**
- * 경기 장면을 보고 알맞은 소리를 냅니다. 규칙은 바꾸지 않습니다.
+ * 경기 장면을 보고 알맞은 소리와 음악을 냅니다. 규칙은 바꾸지 않습니다.
  *
  *   MatchSound.follow(match, { owner, boom, drop, snatch })   // 장면을 그릴 때마다 부릅니다
  *     owner 라운드 끝에 고기를 갖는 쪽, 나머지는 고기가 넘어가는 장면에서 일이 일어나는 틱(game-view.js)
@@ -8,15 +8,16 @@
  */
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory(require('./game-rules.js'));
-    else root.MatchSound = factory(root.GameRules, root.Sound || Sound);
-})(typeof self !== 'undefined' ? self : this, function (GameRules, sound) {
+    else root.MatchSound = factory(root.GameRules, Sound, Music);
+})(typeof self !== 'undefined' ? self : this, function (GameRules, sound, song) {
     'use strict';
 
     const R = GameRules.RULES;
     const SKIPPED_TICKS = 30; // 이보다 많이 건너뛰었으면(가려 둔 탭) 지나간 소리를 내지 않습니다
-    const HURRY_SECONDS = 5;
+    const HURRY_SECONDS = 5;       // 초마다 소리가 나는 때
+    const FAST_MUSIC_SECONDS = 10; // 음악이 빨라지는 때. 화면의 시계가 노랗게 바뀌는 때와 같습니다
 
-    function create(player) {
+    function create(player, music) {
         let was = null, charging = null;
 
         function look(match) {
@@ -35,8 +36,17 @@
             charging = null;
         }
 
+        /** 1라운드는 낮, 2라운드는 밤의 곡. 라운드가 끝나는 순간 끊겨 맞는 소리와 화산이 또렷이 들립니다 */
+        function chooseMusic(now) {
+            if (now.phase === 'countdown' || now.phase === 'playing') {
+                music.play(now.round === 1 ? 'day' : 'night');
+                music.hurry(now.phase === 'playing' && now.seconds <= FAST_MUSIC_SECONDS);
+            } else if (now.phase === 'roundOver') music.stop();
+        }
+
         function follow(match, cues) {
             const now = look(match);
+            chooseMusic(now);
             if (was && now.tick < was.tick) {
                 if (was.tick - now.tick < SKIPPED_TICKS) return; // 온라인에서 잠깐 되돌아간 장면
                 was = null; // 새 경기
@@ -103,5 +113,5 @@
         return { follow };
     }
 
-    return sound ? { create, ...create(sound) } : { create };
+    return sound ? { create, ...create(sound, song) } : { create };
 });

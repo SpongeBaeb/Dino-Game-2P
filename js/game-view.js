@@ -201,7 +201,8 @@ const GameView = (() => {
         const canvas = el('canvas');
         const overlay = el('div', 'overlay');
         overlay.hidden = true;
-        host.append(canvas, overlay, Sound.button());
+        host.append(canvas, overlay, Sound.buttons());
+        Music.play('menu');
         const ctx = canvas.getContext('2d', { alpha: false });
         const sharpness = makeSharpness();
         const ground = makeGround();
@@ -878,6 +879,7 @@ const GameView = (() => {
             const panel = el('div', 'pause-panel');
             panel.append(el('h1', 'dot-title', '일시정지'), dotButtons(buttons));
             Sound.hush();
+            Music.pause();
             Sound.play('pause');
             showOverlay('pause', panel);
             panel.querySelector('.go').focus();
@@ -930,6 +932,7 @@ const GameView = (() => {
             });
             card.append(menu);
             Sound.play(winner === 'draw' ? 'draw' : you && winner !== you ? 'lose' : 'win');
+            Music.play('menu', { after: 2.4 }); // 결과 음악이 끝난 뒤에
             showOverlay('result', card);
             menu.querySelector('.go').focus();
 
@@ -1262,6 +1265,7 @@ const GameView = (() => {
             function resume() {
                 if (!loop.paused()) return;
                 hideOverlay();
+                Music.resume();
                 loop.resume();
             }
             function onKey(e) {
@@ -1308,6 +1312,7 @@ const GameView = (() => {
         const onKey = e => {
             if (e.code !== 'Escape' || e.repeat) return;
             e.preventDefault();
+            Sound.play('cancel');
             onClick();
         };
         window.addEventListener('keydown', onKey);

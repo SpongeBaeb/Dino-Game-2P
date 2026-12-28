@@ -43,7 +43,8 @@
         .line { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 16px; }
         a.key { display: inline-grid; place-items: center; text-decoration: none; }
         output { display: block; margin-top: 14px; padding: 14px; background: var(--deep); overflow-wrap: anywhere; user-select: all; }
-        header button.sound-toggle.sound-toggle.sound-toggle { z-index: 1; bottom: 5px; width: 48px; height: 38px; box-shadow: none; }
+        header .sound-buttons { bottom: 5px; }
+        header button.sound-toggle.sound-toggle.sound-toggle { height: 38px; box-shadow: none; }
         footer { padding-bottom: 56px !important; }
         @media (max-width: 640px) {
             .sets { grid-template-columns: minmax(0, 1fr); }
@@ -109,6 +110,8 @@
         SoundEffects.EFFECTS.music = SoundSets.music;
     </script>
     <script src="../../js/sound.js"></script>
+    <script src="../../js/music-tracks.js"></script>
+    <script src="../../js/music.js"></script>
     <script>
         // 경기 한 판을 줄인 순서. [몇 초에, 소리]
         const DEMO = [[0, 'count'], [.6, 'count'], [1.2, 'count'], [1.8, 'go'], [2.5, 'jump'], [3.1, 'jump'], [3.35, 'jump2'], [4.1, 'land'], [4.4, 'fire'], [4.9, 'slide'], [5.3, 'charge'], [5.7, 'ready'], [5.95, 'wallBig'],
@@ -180,7 +183,7 @@
             byId('copy').textContent = done ? '복사했어요' : '아래 글을 복사해 주세요';
             setTimeout(() => { byId('copy').textContent = '고른 것 복사'; }, 1800);
         });
-        document.querySelector('header').append(Sound.button());
+        document.querySelector('header').append(Sound.buttons());
         render();
     </script>
 </body>
