@@ -81,7 +81,7 @@ const Versus = (() => {
         const capsWidth = Math.max(...labels.map(row => row.length)) * (CAP_W + 6);
         const left = cx - (capsWidth + 104) / 2;
         list.forEach((action, i) => {
-            const y = 122 + i * 56;
+            const y = 140 + i * 54;
             const down = !calm.matches && action.pressed.some(([from, to]) => tick >= from && tick < to);
             labels[i].forEach((label, n) => cap(ctx, label, left + n * (CAP_W + 6), y, down));
             text(ctx, action.word, left + capsWidth + 8, y + 14, 22, '#fff', { align: 'left' });
@@ -137,6 +137,14 @@ const Versus = (() => {
         ctx.restore();
     }
 
+    /** 이기려면 해야 할 일. 2라운드에는 1라운드 점수가 기준이 됩니다. */
+    function goal(match, running) {
+        if (match.round === 1) return running ? '맞지 않고 오래 버티기' : '빨리 맞힐수록 유리';
+        const record = match.scores.p1;
+        if (record >= R.SURVIVE_POINTS_PER_SECOND * R.ROUND_TICKS / R.TICKS_PER_SECOND) return running ? '끝까지 버티면 무승부' : '맞히면 승리';
+        return running ? `${record}점을 넘으면 승리` : `${record}점이 되기 전에 맞히면 승리`;
+    }
+
     function draw(ctx, match, info, stage) {
         const tick = match.phaseTick;
         const away = calm.matches ? 0 : 1 - smooth(tick / ENTER) + smooth((tick - LEAVE) / LEAVE_TICKS);
@@ -152,7 +160,8 @@ const Versus = (() => {
             ctx.translate((id === 'p1' ? -520 : 520) * away, 0);
             panel(ctx, id);
             text(ctx, info.names[id] + (info.you === id ? ' (나)' : ''), cx, 36, 20, '#fff', { maxWidth: 280 });
-            text(ctx, id === chaser ? '쫓아라!' : '도망쳐!', cx, 82, 46, YELLOW, { outline: 13 });
+            text(ctx, id === chaser ? '피해라!' : '맞혀라!', cx, 80, 46, YELLOW, { outline: 13 });
+            text(ctx, goal(match, id === chaser), cx, 121, 17, '#fff', { maxWidth: 270 });
             if (info.keys && info.keys[id]) actions(ctx, ACTIONS[GameRules.roleOf(match, id)], info.keys[id], cx, tick % LOOP);
             stage.dino(id, at.x, at.floor, at.scale, frame, flight === 1 ? id === holder : flight === 0 && id === chaser);
             ctx.restore();
