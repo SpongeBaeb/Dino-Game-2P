@@ -33,10 +33,10 @@ function playMatch(humanLevel, aiLevel, seed) {
 
 const average = list => list.reduce((sum, n) => sum + n, 0) / list.length;
 
-test('AI는 사람이 쓰는 세 가지 입력만 돌려주고, 경기 중에만 움직인다', () => {
+test('AI는 사람이 쓰는 네 가지 입력만 돌려주고, 경기 중에만 움직인다', () => {
     const { log } = playMatch('normal', 'hard', 1);
     assert.ok(log.length > 0);
-    assert.ok(log.every(([, a]) => ['up', 'down', 'release'].includes(a)));
+    assert.ok(log.every(([, a]) => ['up', 'down', 'release', 'feint'].includes(a)));
     const match = GameRules.createMatch();
     assert.deepStrictEqual(SingleAI.create('hard').think(match), []);
 });

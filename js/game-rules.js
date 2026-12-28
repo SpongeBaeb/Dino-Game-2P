@@ -62,6 +62,13 @@
         BIG_WALL_COST: 55,
         BIG_WALL_CHARGE_TICKS: 24,
 
+        // 가짜 벽: 큰 벽과 똑같이 나가다가, 닿기 전에 흐려지며 사라집니다. 맞지 않습니다.
+        // 시각은 "주자에게 닿기 몇 틱 전"이라 라운드 내내 읽을 시간이 같습니다.
+        // 큰 벽은 닿기 18틱 전까지만 뛰면 넘을 수 있으므로, 신호를 보고(약 18틱) 뛰어도 늦지 않습니다.
+        FAKE_WALL_COST: 25, // 나갈 때는 큰 벽만큼 쓰고, 사라질 때 차이를 돌려받습니다. 기력 막대로는 알 수 없습니다
+        FAKE_TELL_TICKS: 46,
+        FAKE_GONE_TICKS: 30,
+
         // 조금 일찍 누른 점프와 파이어볼은 이만큼 기억했다가, 할 수 있게 되는 순간 합니다
         EARLY_PRESS_TICKS: 6,
 
@@ -102,6 +109,7 @@
             charging: false,
             chargeTicks: 0,
             released: false,
+            feint: false, // 쿨다운이 끝나면 나갈 벽이 가짜인지
             earlyFire: 0,
             wallWaiting: false // 아직 충전할 수 없을 때 누른 아래 키를 계속 누르고 있는지
         };
@@ -134,10 +142,11 @@
     }
 
     /**
-     * 입력. 모든 플레이어는 버튼이 두 개뿐이고, 역할에 따라 뜻이 달라집니다.
+     * 입력. 모든 플레이어는 같은 버튼을 쓰고, 역할에 따라 뜻이 달라집니다.
      *   'up'      주자: 점프, 2단 점프        공격자: 파이어볼
      *   'down'    주자: 슬라이드, 빠른 낙하   공격자: 벽 충전 시작
      *   'release' 아래 키를 뗌: 슬라이드 끝 / 벽 발사
+     *   'feint'   옆 키. 공격자가 큰 벽을 낼 수 있을 때 누르면 가짜 벽이 나갑니다. 주자에게는 뜻이 없습니다
      * 바로 반영됐으면 true를 돌려줍니다. 조금 일찍 눌러 기억해 둔 입력은 false입니다.
      */
     function input(match, player, action) {
@@ -198,13 +207,20 @@
             startCharge(a);
             return true;
         }
+        if (action === 'feint') {
+            if (a.released || !bigWallReady(match)) return false;
+            a.released = true;
+            a.feint = true;
+            if (a.wallCooldown <= 0) spawnWall(match);
+            return true;
+        }
         if (action === 'release') {
             if (a.wallWaiting) {
                 a.wallWaiting = false;
                 if (a.charging || a.stamina < R.SMALL_WALL_COST) return false;
                 startCharge(a);
             }
-            if (!a.charging) return false;
+            if (!a.charging || a.released) return false;
             a.released = true; // 쿨다운이 남아 있으면 끝나는 순간 나갑니다
             if (a.wallCooldown <= 0) spawnWall(match);
             return true;
@@ -216,6 +232,7 @@
         a.charging = true;
         a.chargeTicks = 0;
         a.released = false;
+        a.feint = false;
         a.wallWaiting = false;
     }
 
@@ -247,12 +264,15 @@
     function spawnWall(match) {
         const a = match.attacker;
         const big = bigWallReady(match);
+        const fake = a.feint && big; // 기다리는 동안 기력이 모자라졌으면 작은 진짜 벽이 나갑니다
         const cost = big ? R.BIG_WALL_COST : R.SMALL_WALL_COST;
         a.charging = false;
         a.released = false;
+        a.feint = false;
         a.chargeTicks = 0;
         if (a.stamina < cost) return; // 충전 중에 파이어볼로 스태미나를 다 쓴 경우
         addObstacle(match, 'wall', R.GROUND_Y, R.WALL_W, big ? R.BIG_WALL_H : R.SMALL_WALL_H);
+        if (fake) match.obstacles[match.obstacles.length - 1].fake = true;
         a.stamina -= cost;
         a.wallCooldown = cooldownTicks(match);
         a.idleTicks = 0;
@@ -260,6 +280,18 @@
 
     function obstacleSpeed(match, obstacle) {
         return speed(match) + (obstacle.type === 'bullet' ? R.FIRE_EXTRA_SPEED : 0);
+    }
+
+    /** 장애물의 앞면이 주자에게 닿기까지 남은 틱 */
+    function ticksToRunner(match, obstacle) {
+        return (obstacle.x - R.RUNNER_X - R.BODY) / obstacleSpeed(match, obstacle);
+    }
+
+    /** 가짜 벽이 사라진 정도. 0이면 아직 진짜와 똑같고, 1이면 다 사라졌습니다 */
+    function fading(match, obstacle) {
+        if (!obstacle.fake) return 0;
+        const left = ticksToRunner(match, obstacle);
+        return Math.min(1, Math.max(0, (R.FAKE_TELL_TICKS - left) / (R.FAKE_TELL_TICKS - R.FAKE_GONE_TICKS)));
     }
 
     function runnerBox(match) {
@@ -346,7 +378,11 @@
                 match.dodged++;
             }
         }
-        match.obstacles = match.obstacles.filter(o => o.x > -100);
+        match.obstacles = match.obstacles.filter(o => {
+            if (fading(match, o) < 1) return o.x > -100;
+            a.stamina = Math.min(R.MAX_STAMINA, a.stamina + R.BIG_WALL_COST - R.FAKE_WALL_COST);
+            return false;
+        });
         match.scores[runnerId(match)] =
             Math.floor(match.roundTick * R.SURVIVE_POINTS_PER_SECOND / R.TICKS_PER_SECOND);
 
@@ -398,6 +434,6 @@
     return {
         RULES, createMatch, input, step, forfeit, winner, clone,
         runnerId, attackerId, roleOf, speed, obstacleSpeed, cooldownTicks,
-        secondsLeft, bigWallReady, runnerInput, fall, runnerBox, overlaps, screenX
+        secondsLeft, bigWallReady, fading, ticksToRunner, runnerInput, fall, runnerBox, overlaps, screenX
     };
 });

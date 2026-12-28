@@ -1,7 +1,7 @@
 /**
  * 싱글 플레이의 AI 상대
  *
- * AI는 경기를 직접 바꾸지 않고, 사람과 똑같은 입력('up' | 'down' | 'release')만 돌려준다.
+ * AI는 경기를 직접 바꾸지 않고, 사람과 똑같은 입력('up' | 'down' | 'release' | 'feint')만 돌려준다.
  * 스태미나, 쿨다운, 점프 횟수 같은 제한도 GameRules가 사람과 똑같이 적용한다.
  *
  *   const ai = SingleAI.create('normal');
@@ -24,18 +24,20 @@
      *  rest        공격과 공격 사이에 쉬는 시간 [최소, 최대]
      *  combo       연속 공격을 고를 확률
      *  bigWall     2단 점프가 필요한 큰 벽을 고를 확률
+     *  feint       그 큰 벽을 가짜로 낼 확률
+     *  leap        큰 벽이 닿기 몇 칸 전에 뛰는지 [최소, 최대]. 일찍 뛰면 가짜에 속는다
      */
     const LEVELS = {
-        easy: { reaction: 20, timingError: 3, lapse: 0.09, rest: [75, 130], combo: 0, bigWall: 0 },
-        normal: { reaction: 16, timingError: 2, lapse: 0.04, rest: [50, 95], combo: 0.35, bigWall: 0.2 },
-        hard: { reaction: 12, timingError: 1.2, lapse: 0.012, rest: [30, 65], combo: 0.6, bigWall: 0.35 }
+        easy: { reaction: 20, timingError: 3, lapse: 0.09, rest: [75, 130], combo: 0, bigWall: 0, feint: 0, leap: [28, 28] },
+        normal: { reaction: 16, timingError: 2, lapse: 0.04, rest: [50, 95], combo: 0.35, bigWall: 0.2, feint: 0.3, leap: [28, 28] },
+        hard: { reaction: 12, timingError: 1.2, lapse: 0.012, rest: [30, 65], combo: 0.6, bigWall: 0.35, feint: 0.3, leap: [28, 28] }
     };
 
     const HORIZON = 70;             // 몇 칸 앞까지 내다볼지
     const ACT_WITHIN = 15;          // 부딪히기 몇 칸 전에 움직일지
     const PLAN_WITHIN = 28;         // 2단 점프가 필요하면 이만큼 일찍 뛴다
     const HOLD_SLIDE = 8;           // 위험이 지나간 뒤에도 잠깐 더 숙인다
-    const SECOND_JUMPS = [8, 12, 16, 20, 24];
+    const SECOND_JUMPS = [8, 12, 16, 20, 24, 28, 32, 36];
 
     function gaussian(rng) {
         return Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
@@ -66,7 +68,9 @@
     }
 
     function createRunner(level, rng) {
-        const seen = new Map();     // 장애물 id -> { noticeAt, error }
+        const seen = new Map();     // 장애물 id -> { noticeAt, error, leap, fakeAt }
+        let ghosts = [];            // 이미 사라졌지만 아직 가짜인 줄 모르는 벽
+        let fakes = [];             // 지난 틱에 있던 가짜 벽
         let tick = 0;
         let secondJumpTick = 0;
         let standAt = 0;
@@ -74,18 +78,26 @@
         /** 이미 알아차린 장애물만, 거리를 조금 잘못 잰 채로 돌려준다 */
         function perceive(match) {
             const known = [];
-            for (const o of match.obstacles) {
+            ghosts = ghosts.concat(fakes.filter(o => !match.obstacles.some(other => other.id === o.id)))
+                .filter(o => tick < seen.get(o.id).fakeAt);
+            for (const o of ghosts) o.x -= GameRules.obstacleSpeed(match, o);
+            fakes = match.obstacles.filter(o => o.fake).map(o => ({ ...o }));
+            for (const o of match.obstacles.concat(ghosts)) {
                 if (!seen.has(o.id)) {
                     const lapse = rng() < level.lapse ? 25 + rng() * 25 : 0;
                     seen.set(o.id, {
                         noticeAt: tick + level.reaction * (0.8 + rng() * 0.4) + lapse,
-                        error: gaussian(rng) * level.timingError
+                        error: gaussian(rng) * level.timingError,
+                        leap: level.leap[0] + rng() * (level.leap[1] - level.leap[0]),
+                        fakeAt: Infinity
                     });
                 }
                 const memory = seen.get(o.id);
-                if (tick < memory.noticeAt) continue;
+                // 가짜도 흐려지기 시작한 것을 알아차릴 때까지는 진짜로 안다
+                if (memory.fakeAt === Infinity && GameRules.fading(match, o) > 0) memory.fakeAt = tick + level.reaction * (0.8 + rng() * 0.4);
+                if (tick < memory.noticeAt || tick >= memory.fakeAt) continue;
                 const speed = GameRules.obstacleSpeed(match, o);
-                known.push({ x: o.x + speed * memory.error, y: o.y, w: o.w, h: o.h, speed });
+                known.push({ x: o.x + speed * memory.error, y: o.y, w: o.w, h: o.h, speed, leap: memory.leap });
             }
             return known;
         }
@@ -116,7 +128,8 @@
             }
 
             const stay = timeToHit(upright, obstacles, {});
-            if (stay > PLAN_WITHIN) return actions;
+            const leap = Math.max(PLAN_WITHIN, ...obstacles.filter(o => o.h > R.SMALL_WALL_H).map(o => o.leap));
+            if (stay > leap) return actions;
 
             const slide = timeToHit(upright, obstacles, { sliding: true });
             const jump = me.jumps < R.MAX_JUMPS ? timeToHit(upright, obstacles, { jump: true }) : 0;
@@ -143,6 +156,7 @@
         let queue = [];             // [{ type, charge, arriveAt }] 주자에게 닿을 시각을 정해 둔 공격들
         let nextPlanAt = 45;        // 시작하자마자 쏘지 않는다
         let releaseAt = 0;
+        let letGo = 'release';
 
         const between = (min, max) => min + rng() * (max - min);
 
@@ -155,7 +169,7 @@
         function pickWall(big) {
             const ready = R.BIG_WALL_CHARGE_TICKS;
             return {
-                type: 'wall', big,
+                type: 'wall', big, feint: big && rng() < level.feint,
                 charge: Math.round(big ? between(ready + 2, ready + 12) : between(ready * 0.4, ready * 0.75))
             };
         }
@@ -176,7 +190,7 @@
         return function think(match) {
             tick++;
             const me = match.attacker;
-            if (me.charging) return !me.released && tick >= releaseAt ? ['release'] : [];
+            if (me.charging) return !me.released && tick >= releaseAt ? [letGo] : [];
 
             if (!queue.length) {
                 if (tick < nextPlanAt) return [];
@@ -197,6 +211,7 @@
             }
             if (next.type === 'bullet') return ['up'];
             releaseAt = tick + next.charge;
+            letGo = next.feint ? 'feint' : 'release';
             return ['down'];
         };
     }
