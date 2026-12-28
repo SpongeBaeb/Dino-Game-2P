@@ -10,6 +10,7 @@
 | `meats.js` | 고기 스킨의 그림 |
 | `skins.js` | 고른 벽과 고기 스킨의 기본값과 브라우저 저장 |
 | `scenery.js` | 경기 배경. 낮, 노을, 화산 폭발, 밤. 그림은 `tools/bake-scenery.py`로 굽는다 |
+| `versus.js` | 경기 시작 전 카운트다운의 대결 화면. 역할과 조작 키를 보여 준다. 키캡은 `tools/bake-guide.py`로 굽는다 |
 | `net-match.js` | 온라인 대전 화면이 서버와 경기를 맞추는 코드 |
 | `single-ai.js` | 싱글 플레이의 AI 상대와 난이도 |
 | `level-picker.js` | 싱글 플레이의 난이도 고르기 화면 |

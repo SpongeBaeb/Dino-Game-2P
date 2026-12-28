@@ -13,6 +13,7 @@
     <script src="js/meats.js"></script>
     <script src="js/skins.js"></script>
     <script src="js/scenery.js"></script>
+    <script src="js/versus.js"></script>
     <script src="js/game-view.js"></script>
     <script src="js/single-ai.js"></script>
     <script src="js/dino-faces.js"></script>
@@ -31,8 +32,7 @@
             view.pickCharacters({
                 players: [{
                     id: 'p1', label: '나',
-                    keys: { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], ok: ['Space', 'Enter'], wall: ['KeyW', 'ArrowUp'], wallLabel: 'W', meat: ['KeyS', 'ArrowDown'], meatLabel: 'S' },
-                    hint: 'A, D 또는 ←, →로 고르고 스페이스로 결정'
+                    keys: { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], ok: ['Space', 'Enter'], wall: ['KeyW', 'ArrowUp'], meat: ['KeyS', 'ArrowDown'] }
                 }],
                 onDone({ p1 }, mine) {
                     const others = ['mort', 'doux', 'tard', 'vita'].filter(char => char !== p1);
