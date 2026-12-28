@@ -17,16 +17,17 @@
     const gaussian = rng => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
 
     /** 장애물이 앞으로 지나갈 자리들. [틱][장애물] */
-    function foresee(match, seen) {
+    function foresee(match, seen, ticks = HORIZON) {
         const now = seen.map(({ o, error }) => {
             const speed = G.obstacleSpeed(match, o);
             const copy = { ...o, kind: o.kind === 'feint' ? null : o.kind }; // 속임수인 줄 모릅니다
-            return { copy, speed, shift: speed * error };
+            copy.x += speed * error; // 거리를 잘못 재면 휘는 공격의 높이도 그만큼 이르거나 늦게 봅니다
+            return { copy, speed };
         });
         const path = [];
-        for (let t = 0; t < HORIZON; t++) path.push(now.map(({ copy, speed, shift }) => {
+        for (let t = 0; t < ticks; t++) path.push(now.map(({ copy, speed }) => {
             if (copy.kind) G.moveSpecial(copy, speed); else copy.x -= speed;
-            return { x: copy.x + shift, y: copy.y, w: copy.w, h: copy.h };
+            return { x: copy.x, y: copy.y, w: copy.w, h: copy.h };
         }));
         return path;
     }
@@ -107,16 +108,32 @@
         const level = SingleAI.LEVELS[levelName];
         const runner = createRunner(level, rng);
         const attacker = SingleAI.create(levelName, { player, rng });
+        let charging = 0; // 익룡을 부르려고 벽 키를 누르고 있는 틱
+        /** 셋 중 하나를 골라 씁니다 */
+        function mixed(match) {
+            const pick = rng(), { stamina } = match.attacker;
+            if (pick < .4 && stamina >= R.SMALL_WALL_COST) { charging = 1; return ['down']; }
+            if (pick < .75 && stamina >= R.SMALL_WALL_COST) return SPECIAL;
+            return ['up', 'fake'];
+        }
         return {
             think(match) {
+                if (match.phase !== 'playing' || G.roleOf(match, player) === 'runner') charging = 0;
+                if (charging) {
+                    if (charging++ <= R.BIG_WALL_CHARGE_TICKS + 1) return [];
+                    if (!G.canSpecial(match, 'swoop') && charging < 90) return [];
+                    charging = 0;
+                    return ['up', 'release'];
+                }
                 if (match.phase !== 'playing') return [];
                 if (G.roleOf(match, player) === 'runner') return runner(match);
                 const actions = attacker.think(match);
                 if (actions[0] !== 'up' || !match.special || rng() >= specialRate) return actions;
+                if (match.special === 'all') return mixed(match);
                 return match.attacker.stamina >= G.SPECIALS[match.special].cost ? SPECIAL : actions;
             }
         };
     }
 
-    return { create, createRunner, SPECIAL };
+    return { create, createRunner, foresee, SPECIAL };
 });

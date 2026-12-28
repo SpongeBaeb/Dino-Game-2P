@@ -37,12 +37,16 @@
         .trial > div { width: min(960px, 100%); }
         .trial h1 { margin: 0; font-size: 30px; color: #ffd23f; }
         .trial p { margin: 4px 0 0; }
-        .trial .kinds, .trial .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 16px; }
+        .trial .kinds, .trial .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 16px; }
         .trial button { min-height: 48px; padding: 14px; border: 4px solid #0a1626; background: #24476b; color: inherit; font: inherit; text-align: left; cursor: pointer; }
         .trial button b { display: block; font-size: 21px; color: #ffd23f; }
         .trial button[aria-pressed=true] { background: #1c6fd1; border-color: #ffd23f; }
         .trial .modes button { background: #ffd23f; color: #14283f; text-align: center; font-weight: 700; }
         .trial button:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+        .trial table { width: 100%; margin-top: 12px; border-collapse: collapse; background: rgba(10, 22, 38, .6); font-size: 15px; }
+        .trial th, .trial td { padding: 3px 12px; text-align: left; }
+        .trial th, .trial td:first-child { color: #ffd23f; }
+        .trial table[hidden] { display: none; }
         .trial a { color: #a5e6ff; }
         .trial-hint { position: absolute; left: 50%; top: 20%; z-index: 3; transform: translateX(-50%); padding: 4px 12px; background: rgba(20, 40, 63, .85); color: #fff6dc; font: clamp(12px, 2.4vmin, 22px)/1.5 Galmuri, 'Malgun Gothic', sans-serif; white-space: nowrap; pointer-events: none; }
         .trial-hint b { color: #ffd23f; }
@@ -61,11 +65,22 @@
                 <button type="button" data-mode="attack">AI와: 공격부터</button>
                 <button type="button" data-mode="two">둘이서 (키보드)</button>
             </div>
+            <table id="guide">
+                <tr><th>공격</th><th>누르는 법</th><th>피하는 법</th></tr>
+                <tr><td>불덩이</td><td>불덩이 톡</td><td>숙이거나 점프</td></tr>
+                <tr><td>작은 벽</td><td>벽 톡</td><td>점프</td></tr>
+                <tr><td>큰 벽</td><td>벽 꾹</td><td>2단 점프</td></tr>
+                <tr><td>튀는 불덩이</td><td>벽 누르자마자 불덩이</td><td>높으면 가만히, 낮으면 점프</td></tr>
+                <tr><td>익룡 급습</td><td>벽 꾹 누른 채 불덩이</td><td>숙이기</td></tr>
+                <tr><td>속임수</td><td>불덩이 꾹</td><td>맞지 않으니 서두르지 않기</td></tr>
+            </table>
             <p><a href="index.html">메인 메뉴로</a></p>
         </div>
     </div>
     <script>
+        const FAKE_TICKS = 14; // 불덩이 키를 이만큼 누르고 있으면 속임수가 됩니다
         const KINDS = {
+            all: ['모두 쓰기', '지금 공격까지 여섯 가지를 섞어 써요. 벽 바로 다음의 불덩이는 0.5초 뒤에 나가요.', '점프, 숙이기, 가만히! 보고 골라요'],
             swoop: ['익룡 급습', '하늘에서 머리 높이로 내려와요. 뛰면 맞고, 숙이면 지나가요.', '숙이세요!'],
             bounce: ['튀는 불덩이', '통통 튀며 굴러와요. 높으면 밑으로 지나가고, 낮으면 뛰어넘어요.', '높으면 그대로, 낮으면 점프!'],
             feint: ['속임수', '진짜 같은 불덩이가 코앞에서 꺼져요. 놀라 뛴 순간을 노려요.', '진짜일 수도, 가짜일 수도 있어요']
@@ -77,7 +92,7 @@
         hint.hidden = true;
         stage.append(hint);
         const asked = new URLSearchParams(location.search).get('attack');
-        let kind = KINDS[asked] ? asked : 'swoop';
+        let kind = KINDS[asked] ? asked : 'all';
 
         for (const id in KINDS) {
             const button = document.createElement('button');
@@ -91,6 +106,7 @@
         }
         function mark() {
             for (const button of document.querySelectorAll('[data-kind]')) button.setAttribute('aria-pressed', button.dataset.kind === kind);
+            document.getElementById('guide').hidden = kind !== 'all';
         }
 
         function openMenu() {
@@ -114,6 +130,7 @@
             const game = view.play({
                 chars, skins, names, hands,
                 touchPlayer: two ? undefined : me,
+                onHold(match, player, ticks) { if (ticks === FAKE_TICKS) GameRules.input(match, player, 'fake'); },
                 pauseButtons: [{ label: '다른 공격 고르기', onClick: () => { game.stop(); openMenu(); } }],
                 beforeTick(match) {
                     if (brain) for (const action of brain.think(match)) GameRules.input(match, ai, action);
@@ -140,8 +157,9 @@
                 if (shown === key) return;
                 shown = key;
                 const seat = two ? attacker : null;
-                const name = action => (seat ? [seat] : ['p1', 'p2']).map(p => Settings.keyName(Settings.key(p, action))).join(' 또는 ');
-                const how = touch ? '오른쪽 누른 채 왼쪽 톡' : `${name('down')} 누른 채 ${name('up')}`;
+                const name = action => (seat ? [seat] : ['p1', 'p2']).map(p => Settings.keyName(Settings.key(p, action))).join('/');
+                const up = touch ? '왼쪽' : name('up'), down = touch ? '오른쪽' : name('down');
+                const how = kind === 'all' ? `${down} 톡+${up} 튀는 불, ${down} 꾹+${up} 익룡, ${up} 꾹 속임수` : `${down} 누른 채 ${up}`;
                 hint.innerHTML = '';
                 const title = document.createElement('b');
                 title.textContent = KINDS[kind][0];

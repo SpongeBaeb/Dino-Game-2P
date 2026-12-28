@@ -1817,8 +1817,9 @@ const GameView = (() => {
          * beforeTick(match): 매 틱 직전에 부릅니다. AI가 여기서 GameRules.input을 넣습니다.
          * onFinish(match): 두 라운드가 끝나면 부릅니다.
          * pauseButtons: 일시정지 창에 더할 버튼들
+         * onHold(match, player, ticks): 위 키를 누르고 있는 동안 매 틱 부릅니다. 새 공격 체험판에서만 씁니다
          */
-        function play({ chars, skins, names, hands, beforeTick, onFinish, pauseButtons = [], touchPlayer }) {
+        function play({ chars, skins, names, hands, beforeTick, onFinish, pauseButtons = [], touchPlayer, onHold }) {
             const match = GameRules.createMatch();
             const info = { chars, skins, names };
             previous = null;
@@ -1827,12 +1828,13 @@ const GameView = (() => {
             hideOverlay();
 
             // 멈춘 동안 뗀 키도 알려야 이어 할 때 계속 누른 것으로 남지 않습니다
-            const onInput = (player, action) => { if (!loop.paused() || action === 'release') GameRules.input(match, player, action); };
+            const onInput = (player, action) => { if (!loop.paused() || action === 'release') { if (action === 'up') upHeld[player] = 0; GameRules.input(match, player, action); } };
+            const upHeld = {}, onLift = player => { delete upHeld[player]; };
             let unbind = () => {}, keyLabels;
             /** 설정에서 고른 키를 경기와 화면의 안내에 적용합니다 */
             function useKeys() {
                 unbind();
-                unbind = bindControls(Settings.controls(hands), onInput);
+                unbind = bindControls(Settings.controls(hands), onInput, onLift);
                 info.keys = keyLabels = Settings.labels(hands);
             }
             useKeys();
@@ -1875,7 +1877,7 @@ const GameView = (() => {
                         if (!active.delete(e.pointerId)) return;
                         if (active.size > 0) return;
                         btn.classList.remove('pressed');
-                        if (action === 'down') onInput(touchPlayer, 'release');
+                        if (action === 'down') onInput(touchPlayer, 'release'); else onLift(touchPlayer);
                     };
                     btn.addEventListener('pointerup', end);
                     btn.addEventListener('pointercancel', end);
@@ -1915,6 +1917,7 @@ const GameView = (() => {
             const loop = createLoop({
                 tick() {
                     if (beforeTick) beforeTick(match);
+                    if (onHold) for (const player in upHeld) onHold(match, player, ++upHeld[player]);
                     GameRules.step(match);
                 },
                 frame(part) {
@@ -2029,13 +2032,14 @@ const GameView = (() => {
     }
 
     /** 키보드를 up / down / release 입력으로 바꿉니다. 돌려준 함수를 부르면 연결을 끊습니다. */
-    function bindControls(controls, onInput) {
+    function bindControls(controls, onInput, onLift = () => {}) {
         const down = new Set();
         const release = code => {
             if (!down.delete(code)) return;
             const [player, action] = controls[code];
             const stillHeld = [...down].some(c => controls[c][0] === player && controls[c][1] === 'down');
             if (action === 'down' && !stillHeld) onInput(player, 'release');
+            if (action === 'up') onLift(player);
         };
         const onDown = e => {
             const control = controls[e.code];
