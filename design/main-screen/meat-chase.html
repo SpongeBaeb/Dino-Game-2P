@@ -10,16 +10,15 @@ a{color:inherit;text-decoration:none}a:hover{opacity:.85}
 .meadow{background-image:url("img/meadow3.jpg");background-size:1500px 750px;background-position:right top}
 .ground{background:url("img/ground14.png") 0 0/1280px 70px repeat-x;image-rendering:pixelated}
 .dino,.meat{position:absolute;left:0;top:0;image-rendering:pixelated;will-change:transform}
-.dino{width:240px;height:240px;transform-origin:135px 125px;background-size:1440px 240px;animation:kick .24s steps(6) infinite}
+.dino{width:240px;height:240px;transform-origin:135px 125px;background-size:1440px 240px}
 .red{background-image:url("img/mort-run.png")}
 .blue{background-image:url("img/doux-run.png")}
-.dino.bite{width:280px;background-size:1680px 240px;animation-name:kick-bite}
+.dino.bite,.dino.gape{width:280px;background-size:1680px 240px}
 .red.bite{background-image:url("img/mort-bite.png")}
 .blue.bite{background-image:url("img/doux-bite.png")}
-.ground::before{content:url("img/mort-bite.png") url("img/doux-bite.png");position:absolute;visibility:hidden}
-@keyframes kick-bite{to{background-position:-1680px 0}}
-@keyframes kick{to{background-position:-1440px 0}}
-@media (prefers-reduced-motion:reduce){.dino,.dino.bite{animation:none}}
+.red.gape{background-image:url("img/mort-gape.png")}
+.blue.gape{background-image:url("img/doux-gape.png")}
+.ground::before{content:url("img/mort-gape.png") url("img/doux-gape.png") url("img/mort-bite.png") url("img/doux-bite.png");position:absolute;visibility:hidden}
 </style>
 </head>
 <body>
@@ -35,6 +34,7 @@ a{color:inherit;text-decoration:none}a:hover{opacity:.85}
 <div style="position: absolute; right: 48px; top: 40px; display: flex; gap: 28px; font-size: 18px; color: #12304f"><a href="#" style="padding: 12px 0">Login</a><a href="#" style="padding: 12px 0">Register</a></div>
 
 <div id="ground" class="ground" style="position: absolute; left: 0; top: 650px; width: 1280px; height: 70px"></div>
+<canvas id="dust" width="1280" height="720" style="position: absolute; left: 0; top: 0; pointer-events: none" aria-hidden="true"></canvas>
 <div id="red" class="dino red" role="img" aria-label="Red dino chasing the meat" style="transform: translate(505px, 455px)"></div>
 <div id="blue" class="dino blue bite" role="img" aria-label="Blue dino running with the meat" style="transform: translate(835px, 455px)"></div>
 <img id="meat" class="meat" src="img/meat.png" alt="Meat" style="width: 110px; height: 70px; visibility: hidden; transform: translate(987px, 517px)">
@@ -42,7 +42,7 @@ a{color:inherit;text-decoration:none}a:hover{opacity:.85}
 <script src="meat-chase.js"></script>
 <script>
 const byId = (id) => document.getElementById(id);
-new MeatChase(byId('red'), byId('blue'), byId('meat'), byId('ground')).start();
+new MeatChase(byId('red'), byId('blue'), byId('meat'), byId('ground'), byId('dust')).start();
 </script>
 </body>
 </html>
