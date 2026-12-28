@@ -177,7 +177,7 @@
         // ---------- 서버 연결 ----------
 
         function connect() {
-            view.showPanel({ title: '서버에 연결하고 있습니다', buttons: [toMenu] });
+            view.showPanel({ title: '서버에 연결하고 있습니다', busy: true, buttons: [toMenu] });
             socket = io({ auth: { token } });
             let blocked = false; // 다시 연결해도 소용없는 이유로 멈춘 상태
 

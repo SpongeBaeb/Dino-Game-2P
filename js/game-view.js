@@ -25,7 +25,10 @@ const GameView = (() => {
     const HIT_STOP_TICKS = 6, SLOW_END = 62, SLOW_SPEED = .16, FADE_TICKS = 24;
     const COLORS = { p1: '#1c6fd1', p2: '#c93a26', ink: '#14283f' };
     const DISPLAY = "'Supply Center', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif";
-    const BODY = "'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif";
+    const PIXEL = "Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif";
+    const PIXEL_TITLE = `'Galmuri Title', ${PIXEL}`;
+    const YELLOW = '#ffd23f', CREAM = '#fff6dc';
+    const SMUG = 0; // faces.png에서 의기양양한 표정의 줄
 
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -35,7 +38,7 @@ const GameView = (() => {
         return img;
     }
     const images = {};
-    for (const name of [...CHARACTERS, 'explosion']) images[name] = loadImage(name);
+    for (const name of [...CHARACTERS, 'explosion', 'faces']) images[name] = loadImage(name);
     const ready = img => img.complete && img.naturalWidth > 0;
 
     /** 잠깐 재생하는 움직임. 움직임 줄이기 설정에서는 재생하지 않습니다. */
@@ -216,10 +219,10 @@ const GameView = (() => {
 
         function text(value, x, y, size, options) {
             const o = options || {};
-            ctx.font = `700 ${size}px ${o.font || BODY}`;
+            ctx.font = `700 ${size}px ${o.font || PIXEL}`;
             if (o.maxWidth && ctx.measureText(value).width > o.maxWidth) { // 칸을 넘으면 글자를 줄입니다
                 size *= o.maxWidth / ctx.measureText(value).width;
-                ctx.font = `700 ${size}px ${o.font || BODY}`;
+                ctx.font = `700 ${size}px ${o.font || PIXEL}`;
             }
             ctx.textAlign = o.align || 'center';
             ctx.textBaseline = 'middle';
@@ -230,14 +233,49 @@ const GameView = (() => {
                 ctx.strokeText(value, x, y);
             }
             ctx.fillStyle = o.color || COLORS.ink;
+            if (!o.font) { // Galmuri 14는 가늘어서 같은 색 테두리로 굵게 합니다
+                ctx.lineJoin = 'miter';
+                ctx.lineWidth = size * .05;
+                ctx.strokeStyle = ctx.fillStyle;
+                ctx.strokeText(value, x, y);
+            }
             ctx.fillText(value, x, y);
         }
 
-        function box(x, y, w, h, radius, color) {
+        /** 칸에 맞는 이름 크기. 12보다 작아져야 하면 shorten으로 뒤를 줄입니다 */
+        function nameSize(name, size, maxWidth) {
+            ctx.font = `700 ${size}px ${PIXEL}`;
+            return Math.max(12, Math.min(size, size * maxWidth / ctx.measureText(name).width));
+        }
+
+        /** 칸을 넘는 이름은 뒤를 줄여 적습니다 */
+        function shorten(name, size, maxWidth) {
+            ctx.font = `700 ${size}px ${PIXEL}`;
+            if (ctx.measureText(name).width <= maxWidth) return name;
+            while (name.length > 1 && ctx.measureText(name + '…').width > maxWidth) name = name.slice(0, -1);
+            return name + '…';
+        }
+
+        /** 모서리를 한 도트 깎은 판. 테두리는 x, y, w, h의 바깥에 그립니다. */
+        function plate(x, y, w, h, color, edge = COLORS.ink, dot = 3) {
+            ctx.fillStyle = edge;
+            ctx.fillRect(x, y - dot, w, h + dot * 2);
+            ctx.fillRect(x - dot, y, w + dot * 2, h);
             ctx.fillStyle = color;
-            ctx.beginPath();
-            ctx.roundRect(x, y, w, h, radius);
-            ctx.fill();
+            ctx.fillRect(x, y, w, h);
+        }
+
+        /** 공룡의 얼굴 쪽 16x16칸을 잘라 그린 초상화. row는 faces.png의 표정, 없으면 원래 그림의 frame번째 칸 */
+        function portrait(char, x, y, dot, { row = -1, frame = 0, flip = false } = {}) {
+            const img = row < 0 ? images[char] : images.faces;
+            if (!ready(img)) return;
+            const cell = row < 0 ? frame * 24 : CHARACTERS.indexOf(char) * 96;
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.translate(x + 8 * dot, y);
+            if (flip) ctx.scale(-1, 1);
+            ctx.drawImage(img, cell + 6, Math.max(0, row) * 24 + 3, 16, 16, -8 * dot, 0, 16 * dot, 16 * dot);
+            ctx.restore();
         }
 
         function sprite(img, frame, size, cx, bottom, flip, angle, squash = 1) {
@@ -255,11 +293,11 @@ const GameView = (() => {
 
         // ---------- 장면 ----------
 
-        function drawScenery(match) {
+        function drawScenery(match, travelled = distance(match)) {
             Scenery.draw(ctx, match);
             const tile = ground.tinted(Scenery.groundLight(match));
             const dots = canvas.width / W;
-            const scroll = distance(match) * (match.round === 1 ? 1 : -1);
+            const scroll = travelled * (match.round === 1 ? 1 : -1);
             const start = -ground.width - (((scroll % ground.width) + ground.width) % ground.width);
             ctx.imageSmoothingEnabled = false;
             for (let x = start; x < W + ground.width; x += ground.width) {
@@ -473,7 +511,7 @@ const GameView = (() => {
         function drawFeelings(match, scene, t, attackerX, attackerY, runnerX, runnerY) {
             const say = (value, x, y, since, color) => {
                 const size = 20 * (calm.matches ? 1 : Math.min(1, .5 + since / 8));
-                text(value, x, H - y - 66, size, { color, outline: COLORS.ink, outlineWidth: 5 });
+                text(value, x, H - y - 66, size, { color, font: PIXEL_TITLE, outline: COLORS.ink, outlineWidth: 6 });
             };
             const { mood } = scene.attacker;
             if (mood === 'laugh') say(['하', '하하', '하하하!'][Math.min(2, Math.floor(t / 8))], attackerX, attackerY, 8, '#fff');
@@ -620,11 +658,17 @@ const GameView = (() => {
             const width = 72;
             const x = GameRules.screenX(match, a.x, R.BODY) + R.BODY / 2 - width / 2;
             const y = H - a.y - 62;
-            box(x - 2, y - 2, width + 4, 12, 6, COLORS.ink);
+            plate(x, y, width, 8, COLORS.ink, COLORS.ink, 2);
             const low = a.stamina < R.FIRE_COST;
-            if (a.stamina > 0) box(x, y, Math.max(8, width * a.stamina / R.MAX_STAMINA), 8, 4, big ? '#ffffff' : low ? '#ff6a4d' : '#ffd23f');
+            if (a.stamina > 0) {
+                const filled = Math.max(4, Math.round(width * a.stamina / R.MAX_STAMINA));
+                ctx.fillStyle = big ? '#ffffff' : low ? '#ff6a4d' : YELLOW;
+                ctx.fillRect(x, y, filled, 8);
+                ctx.fillStyle = 'rgba(20,40,63,.28)';
+                ctx.fillRect(x, y + 5, filled, 3);
+            }
             if (a.charging) {
-                text(big ? '큰 벽!' : '벽 충전', x + width / 2, y - 16, 14, { color: big ? '#ffd23f' : '#fff', outline: COLORS.ink });
+                text(big ? '큰 벽!' : '벽 충전', x + width / 2, y - 16, 15, { font: PIXEL_TITLE, color: big ? YELLOW : '#fff', outline: COLORS.ink, outlineWidth: 4 });
             }
         }
 
@@ -632,23 +676,25 @@ const GameView = (() => {
             const running = GameRules.runnerId(match);
             for (const id of ['p1', 'p2']) {
                 const left = id === 'p1';
-                const x = left ? 16 : W - 16 - 230;
-                const edge = left ? x + 14 : x + 216;
-                const other = left ? x + 216 : x + 14;
-                box(x, 14, 230, 50, 12, COLORS[id]);
-                let name = info.names[id];
-                ctx.font = `700 15px ${BODY}`;
-                while (name.length > 1 && ctx.measureText(name).width > 110) name = name.slice(0, -1);
-                if (name !== info.names[id]) name += '…';
-                text(name, edge, 30, 15, { color: '#fff', align: left ? 'left' : 'right' });
-                text((running === id ? '추격' : '도망') + (info.you === id ? ' (나)' : ''), edge, 49, 13, { color: '#fff', align: left ? 'left' : 'right' });
-                text(String(match.scores[id]), other, 40, 28, { color: '#fff', font: DISPLAY, align: left ? 'right' : 'left' });
+                const x = left ? 19 : W - 19 - 224;
+                const face = left ? x : x + 224 - 48; // 얼굴은 바깥쪽, 점수는 안쪽
+                const edge = left ? x + 58 : x + 224 - 58;
+                const other = left ? x + 212 : x + 12;
+                const align = left ? 'left' : 'right';
+                plate(x, 17, 224, 48, COLORS[id]);
+                ctx.fillStyle = 'rgba(10,20,50,.28)';
+                ctx.fillRect(face, 17, 48, 48);
+                portrait(info.chars[id], face, 17, 3, { flip: !left });
+                const size = nameSize(info.names[id], 16, 72);
+                text(shorten(info.names[id], size, 73), edge, 32, size, { color: '#fff', align });
+                text((running === id ? '추격' : '도망') + (info.you === id ? ' (나)' : ''), edge, 51, 14, { color: CREAM, align });
+                text(String(match.scores[id]), other, 42, 26, { color: '#fff', font: DISPLAY, align: left ? 'right' : 'left' });
             }
             if (Scenery.busy(match)) return; // 화산이 솟는 자리라 시계를 잠깐 숨깁니다
             const seconds = GameRules.secondsLeft(match);
             const hurry = match.phase === 'playing' && seconds <= 10;
             text(String(seconds), W / 2, 34, 40, { font: DISPLAY, color: hurry ? '#ffd23f' : '#fff', outline: COLORS.ink });
-            text(`라운드 ${match.round} / 2`, W / 2, 68, 13, { color: '#fff', outline: COLORS.ink, outlineWidth: 4 });
+            text(`라운드 ${match.round} / 2`, W / 2, 68, 14, { color: '#fff', outline: COLORS.ink, outlineWidth: 5 });
         }
 
         function drawCountdown(match, info) {
@@ -675,15 +721,25 @@ const GameView = (() => {
             });
         }
 
+        /** 라운드가 끝난 이유와 점수만 알립니다. 고기에 얽힌 이야기는 글 대신 공룡들의 움직임으로 보여 줍니다. */
         function drawRoundOver(match, info) {
             const id = GameRules.runnerId(match);
+            const hit = match.endReason === 'hit';
             // 위로는 분화구, 아래로는 날아가는 고기를 가리지 않는 자리입니다
-            box(W / 2 - 190, 180, 380, 106, 16, 'rgba(255,255,255,.95)');
-            text(match.endReason === 'hit' ? '맞았다!' : '60초를 버텼다!', W / 2, 205, 26, { color: match.endReason === 'hit' ? COLORS.p2 : COLORS.p1 });
-            text(`${info.names[id]}  ${match.scores[id]}점`, W / 2, 237, 18, { maxWidth: 350 });
-            const owner = meatOwner(match);
-            text(match.round === 1 ? (match.endReason === 'hit' ? '웃다가 고기를 놓쳤다!' : '지친 틈에 고기를 빼앗았다!') + ' 이제 서로 바꿔서 달립니다'
-                : owner ? `고기의 주인은 ${info.names[owner]}!` : '비겨서 고기가 땅에 떨어졌다!', W / 2, 265, 14, { maxWidth: 350 });
+            const w = 456, h = 64, x = (W - w) / 2, y = 190;
+            const t = calm.matches ? 99 : afterShow(match);
+            const grow = 1 - Math.pow(1 - Math.min(1, t / 12), 3);
+            ctx.save();
+            ctx.translate(W / 2, y + h / 2);
+            ctx.scale(1, grow + .16 * Math.sin(Math.PI * grow)); // 가운데에서 펼쳐지며 한 번 출렁입니다
+            ctx.translate(-W / 2, -y - h / 2);
+            plate(x, y, w, h, COLORS.ink, CREAM, 5);
+            ctx.fillStyle = COLORS[id];
+            ctx.fillRect(x, y, h, h);
+            portrait(info.chars[id], x, y, 4, hit ? { frame: 14 + Math.floor(t / 8) % 2 * 2 } : { row: SMUG });
+            text(hit ? '맞았다!' : '60초 버텼다!', x + h + 16, y + h / 2 + 1, 34, { color: YELLOW, font: PIXEL_TITLE, align: 'left' });
+            text(String(match.scores[id]), x + w - 14, y + h / 2 + 2, 42, { color: '#fff', font: DISPLAY, align: 'right' });
+            ctx.restore();
         }
 
         function draw(match, info, part = 0) {
@@ -718,17 +774,38 @@ const GameView = (() => {
 
         // ---------- 겹침 화면 ----------
 
-        let sceneId = 0; // 결과 창 뒤에서 움직이는 장면
+        let sceneId = 0; // 결과 창과 안내 창 뒤에서 움직이는 장면
+
+        /** 창 뒤의 장면을 창이 닫히거나 바뀔 때까지 그립니다. paint(t)의 t는 지난 시간(1/60초) */
+        function playScene(paint) {
+            const from = performance.now();
+            const frame = now => {
+                sceneId = requestAnimationFrame(frame);
+                sharpness.measure(now, canvas.width);
+                resize();
+                ctx.setTransform(canvas.width / W, 0, 0, canvas.width / W, 0, 0);
+                paint(Math.max(0, now - from) / TICK_MS);
+            };
+            sceneId = requestAnimationFrame(frame);
+        }
+
+        /** 장면을 멈추고, 다음 화면 뒤에 공룡이 남지 않게 배경만 다시 그립니다 */
+        function endScene() {
+            if (!sceneId) return;
+            cancelAnimationFrame(sceneId);
+            sceneId = 0;
+            paintBackdrop();
+        }
 
         function hideOverlay() {
-            cancelAnimationFrame(sceneId);
+            endScene();
             overlay.hidden = true;
             overlay.className = 'overlay';
             overlay.replaceChildren();
         }
 
         function showOverlay(className, ...nodes) {
-            cancelAnimationFrame(sceneId);
+            endScene();
             overlay.className = `overlay ${className}`.trim();
             overlay.replaceChildren(...nodes);
             overlay.hidden = false;
@@ -789,21 +866,46 @@ const GameView = (() => {
             sceneId = requestAnimationFrame(paint);
         }
 
-        /** 안내 창. buttons: [{ label, onClick, primary }] */
-        function showPanel({ title, lines = [], buttons = [] }) {
-            const panel = el('div', 'panel');
-            panel.append(el('h1', '', title), ...lines.map(line => el('p', '', line)));
-            const row = el('div', 'buttons');
-            for (const b of buttons) {
-                const button = el('button', b.primary ? 'primary' : '', b.label);
-                button.type = 'button';
-                button.addEventListener('click', b.onClick);
-                row.append(button);
-            }
-            if (buttons.length) panel.append(row);
-            showOverlay('', panel);
-            const first = row.querySelector('.primary');
+        /**
+         * 안내 창. 아래 빈 땅에서 공룡이 움직입니다.
+         * busy: true면 기다리는 중이라 고기 추격전을, 아니면 혼자 두리번거리는 공룡을 보여 줍니다.
+         * buttons: [{ label, onClick, primary }]
+         */
+        function showPanel({ title, lines = [], buttons = [], busy = false }) {
+            const panel = el('div', 'notice-panel');
+            panel.setAttribute('role', 'status');
+            panel.append(el('h1', 'dot-title', title), ...lines.map(line => el('p', '', line)));
+            if (buttons.length) panel.append(dotButtons(buttons));
+            showOverlay('notice', panel);
+            const first = panel.querySelector('.go');
             if (first) first.focus();
+            const day = GameRules.createMatch();
+            playScene(t => {
+                day.tick = t;
+                drawScenery(day, busy && !calm.matches ? t * 5 : 0);
+                if (busy) drawChase(t);
+                else drawLost(t);
+            });
+        }
+
+        function drawChase(t) {
+            const frame = calm.matches ? 0 : 4 + Math.floor(t / 5) % 6;
+            const gap = calm.matches ? 0 : Math.sin(t / 34) * 14; // 잡힐 듯 말 듯
+            sprite(images.mort, frame, 64, 325 + gap, R.GROUND_Y - 10, false, 0);
+            const blue = { img: images.doux, x: 475 - gap / 2, y: R.GROUND_Y, frame, flip: false, meat: Meats.SKINS[0].id };
+            sprite(blue.img, frame, 64, blue.x, blue.y - 10, false, 0);
+            drawBite(blue);
+        }
+
+        function drawLost(t) {
+            const WALK = 100, LOOK = 70, HALF = WALK + LOOK;
+            const at = calm.matches ? WALK : t % (HALF * 2);
+            const back = at >= HALF, step = at % HALF, walking = step < WALK;
+            const p = Math.min(1, step / WALK);
+            const x = 400 + (back ? 1 - 2 * p : 2 * p - 1) * 80;
+            const flip = walking ? back : back !== (Math.floor((step - WALK) / 24) % 2 === 1);
+            sprite(images.mort, walking ? 4 + Math.floor(t / 7) % 6 : Math.floor(t / 10) % 4, 64, x, R.GROUND_Y - 10, flip, 0);
+            if (!walking) text('?', x, H - R.GROUND_Y - 66, 24, { color: YELLOW, font: PIXEL_TITLE, outline: COLORS.ink, outlineWidth: 6 });
         }
 
         /**
@@ -1086,15 +1188,16 @@ const GameView = (() => {
             return { match, pause, resume, stop };
         }
 
+        function paintBackdrop() {
+            resize();
+            ctx.setTransform(canvas.width / W, 0, 0, canvas.width / W, 0, 0);
+            drawScenery(GameRules.createMatch());
+        }
+
         /** 경기 뒤에 비칠 배경만 그립니다(로비, 캐릭터 선택). */
         function drawBackdrop() {
-            const paint = () => {
-                resize();
-                ctx.setTransform(canvas.width / W, 0, 0, canvas.width / W, 0, 0);
-                drawScenery(GameRules.createMatch());
-            };
-            paint();
-            Scenery.loaded.then(() => { if (!overlay.hidden) paint(); }); // 그사이 경기가 시작됐으면 건드리지 않습니다
+            paintBackdrop();
+            Scenery.loaded.then(() => { if (!overlay.hidden && !sceneId) paintBackdrop(); }); // 그사이 경기가 시작됐으면 건드리지 않습니다
         }
 
         return { draw, drawBackdrop, pickCharacters, play, showPanel, showResult, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; } };
