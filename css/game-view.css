@@ -1,0 +1,223 @@
+@font-face {
+    font-family: 'Supply Center';
+    src: url('../assets/fonts/supply-center.regular.ttf') format('truetype');
+}
+
+:root {
+    --ink: #14283f;
+    --p1: #1c6fd1;
+    --p2: #c93a26;
+    --display: 'Supply Center', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    --body: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body.game-page {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: #14283f;
+    color: var(--ink);
+    font-family: var(--body);
+    word-break: keep-all;
+}
+
+/* 무대는 항상 16:9이고, 안의 글자와 간격은 무대 너비에 비례합니다(1cqw = 무대 너비의 1%). */
+.stage {
+    position: relative;
+    width: min(100vw, 177.78vh);
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    container-type: inline-size;
+    user-select: none;
+}
+
+.stage canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.stage .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2.4cqw;
+    padding: 3cqw;
+    text-align: center;
+    background: rgba(20, 40, 63, .55);
+}
+
+.stage .overlay[hidden] { display: none; }
+
+.stage .panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.8cqw;
+    padding: 3cqw 4.5cqw;
+    border-radius: 1.6cqw;
+    background: #fff;
+}
+
+.stage h1, .stage h2, .stage p { margin: 0; }
+.stage h1, .stage h2 { font-weight: 700; line-height: 1.15; }
+.stage h1 { font-size: 4.4cqw; }
+.stage h2 { font-size: 3cqw; }
+.stage p { font-size: 1.9cqw; line-height: 1.5; }
+
+.stage .buttons { display: flex; gap: 1.4cqw; }
+
+.stage button, .stage a.button {
+    font-family: var(--body);
+    font-size: 2cqw;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 1.3cqw 2.6cqw;
+    border: 0;
+    border-radius: 1.1cqw;
+    background: #e6edf4;
+    color: #1d3a5c;
+    box-shadow: 0 .45cqw 0 #b9c9d8;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.stage button.primary, .stage a.button.primary {
+    background: #d13a25;
+    color: #fff;
+    box-shadow: 0 .45cqw 0 #8f2416;
+}
+
+.stage button:hover:not(:disabled), .stage a.button:hover { filter: brightness(1.06); }
+.stage button:active:not(:disabled) { transform: translateY(.25cqw); }
+.stage button:disabled { opacity: .5; cursor: default; }
+.stage :focus-visible { outline: .35cqw solid #ffd23f; outline-offset: .3cqw; }
+
+/* 캐릭터 선택 */
+.picker { color: #fff; }
+/* 고른 공룡이 뛰어올라도 제목에 닿지 않는 간격 */
+.stage .picker h1 { margin-bottom: 2.6cqw; }
+
+.picker .cards { display: flex; gap: 2.4cqw; }
+
+/* 버튼 자체는 움직이지 않고 안의 .face만 움직입니다. 그래야 카드가 떠올라도 마우스가 벗어나지 않습니다. */
+.stage .picker-card {
+    width: 15cqw;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.stage .picker-card:focus { outline: none; }
+.stage .picker-card:hover:not(:disabled) { filter: none; }
+.stage .picker-card:active:not(:disabled) { transform: none; }
+
+.picker .face {
+    --ring: 0 0 0 0 transparent;
+    --edge: #b9c9d8;
+    display: grid;
+    justify-items: center;
+    gap: .8cqw;
+    padding: 1.2cqw 1cqw 1.4cqw;
+    border-radius: 1.1cqw;
+    background: #fff;
+    color: var(--ink);
+    font-family: var(--display);
+    font-size: 1.8cqw;
+    box-shadow: var(--ring), 0 .45cqw 0 var(--edge);
+    transform-origin: 50% 100%;
+    /* 목표를 지나쳤다가 돌아오는 탄력 */
+    transition: transform .38s cubic-bezier(.3, 2.1, .45, 1), box-shadow .15s, background-color .15s, color .15s;
+}
+
+.picker-card.active .face { transform: translateY(-1cqw) scale(1.05); --edge: #8fa6bb; }
+.picker-card.sel-p1 .face { --ring: 0 0 0 .4cqw var(--p1); }
+.picker-card.sel-p2 .face { --ring: 0 0 0 .4cqw var(--p2); }
+.picker-card.sel-p1.sel-p2 .face { --ring: 0 0 0 .4cqw var(--p1), 0 0 0 .8cqw var(--p2); }
+.picker-card.ready-p1 .face { background: var(--p1); color: #fff; --edge: #124a8c; }
+.picker-card.ready-p2 .face { background: var(--p2); color: #fff; --edge: #862518; }
+.picker-card:active:not(.ready-p1, .ready-p2) .face {
+    transform: translateY(.3cqw) scale(1.08, .88);
+    transition-duration: .07s;
+    transition-timing-function: ease-out;
+}
+
+.picker .body { position: relative; transform-origin: 50% 88%; }
+
+.picker .dino {
+    width: 9.6cqw;
+    height: 9.6cqw;
+    image-rendering: pixelated;
+    background-size: 2400% 100%;
+    animation: dino-idle .8s steps(4) infinite;
+}
+
+.picker-card.active .dino { animation: dino-run .42s steps(6) infinite; }
+
+/* 24칸짜리 그림에서 0~3칸은 서 있기, 4~9칸은 달리기 */
+@keyframes dino-idle { to { background-position-x: calc(400% / 23); } }
+@keyframes dino-run { from { background-position-x: calc(400% / 23); } to { background-position-x: calc(1000% / 23); } }
+
+.picker .bit {
+    position: absolute;
+    left: 50%;
+    top: 70%;
+    width: .9cqw;
+    height: .9cqw;
+    margin: -.45cqw;
+    pointer-events: none;
+}
+
+/* 이름표 자리는 항상 비워 두어 카드끼리, 카드와 이름표가 겹치지 않습니다 */
+.picker .tags { display: flex; gap: .5cqw; justify-content: center; min-height: 2.9cqw; }
+
+.picker .tag {
+    padding: .35cqw .9cqw;
+    border-radius: .6cqw;
+    font: 700 1.5cqw/1.4 var(--body);
+    color: #fff;
+}
+
+.tag.p1 { background: var(--p1); }
+.tag.p2 { background: var(--p2); }
+/* 같은 색으로 채워진 카드 위에서도 이름표가 보이게 */
+.ready-p1 .tag.p1 { background: #fff; color: var(--p1); }
+.ready-p2 .tag.p2 { background: #fff; color: var(--p2); }
+
+.picker .hints { display: flex; gap: 4cqw; justify-content: center; }
+
+@media (prefers-reduced-motion: reduce) {
+    .picker .dino, .picker-card.active .dino { animation: none; }
+    .picker .face { transition: none; }
+    .picker-card.active .face, .picker-card:active .face { transform: none; }
+}
+
+/* 온라인 로비 */
+.stage .lobby { display: flex; align-items: stretch; gap: 2cqw; }
+.stage .lobby .panel { justify-content: center; padding: 2.6cqw 3.4cqw; }
+.stage .lobby .me { width: 40cqw; }
+.stage .lobby .ranking { width: 32cqw; justify-content: flex-start; gap: 1.2cqw; }
+.stage .lobby ol { width: 100%; margin: 0; padding: 0; list-style: none; font-size: 1.7cqw; }
+
+.stage .lobby li {
+    display: grid;
+    grid-template-columns: 3cqw 1fr auto;
+    gap: .8cqw;
+    padding: .45cqw .8cqw;
+    border-radius: .6cqw;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+
+.stage .lobby li.mine { background: #fff0b8; font-weight: 700; }
+.stage .lobby li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage .lobby .rating { font-weight: 700; font-size: 2.2cqw; }
+/* 상태가 바뀌어도 버튼이 움직이지 않도록 자리를 미리 둡니다 */
+.stage .lobby .status { min-height: 5.8cqw; display: grid; place-items: center; }
