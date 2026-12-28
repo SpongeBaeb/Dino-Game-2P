@@ -62,9 +62,9 @@
         BIG_WALL_COST: 55,
         BIG_WALL_CHARGE_TICKS: 24,
 
-        // 점수: 회피 점수가 크면 공격하지 않는 쪽이 유리해지므로 작게 둡니다
-        SURVIVE_POINTS_PER_SECOND: 10,
-        DODGE_POINTS: 10
+        // 점수는 버틴 시간만 셉니다. 회피에도 점수를 주면 1라운드에 만점을 넘긴 P1이
+        // 2라운드에 공격하지 않기만 해도 이겨서, 먼저 뛰는 쪽이 유리해집니다.
+        SURVIVE_POINTS_PER_SECOND: 10
     });
 
     const R = RULES;
@@ -302,8 +302,7 @@
         }
         match.obstacles = match.obstacles.filter(o => o.x > -100);
         match.scores[runnerId(match)] =
-            Math.floor(match.roundTick * R.SURVIVE_POINTS_PER_SECOND / R.TICKS_PER_SECOND) +
-            match.dodged * R.DODGE_POINTS;
+            Math.floor(match.roundTick * R.SURVIVE_POINTS_PER_SECOND / R.TICKS_PER_SECOND);
 
         if (!judge) return;
         if (hit) endRound(match, 'hit');

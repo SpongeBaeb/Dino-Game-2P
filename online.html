@@ -132,13 +132,7 @@
             const { you, names } = room;
             const info = { chars, names, you, keys: { [you]: { up: 'W, ↑', down: 'S, ↓' } } };
             const net = NetMatch.create({ player: you, send: input => socket.emit('input', input) });
-            const measure = () => {
-                const sent = performance.now();
-                socket.emit('rtt', () => net.measured(performance.now() - sent));
-            };
             room.net = net;
-            room.timer = setInterval(measure, 1000);
-            measure();
             room.unbind = GameView.bindControls({
                 KeyW: ['me', 'up'], ArrowUp: ['me', 'up'], KeyS: ['me', 'down'], ArrowDown: ['me', 'down']
             }, (player, action) => net.press(action, performance.now()));
@@ -205,6 +199,8 @@
             socket.on('pick', ({ player, char }) => { if (room) room.picker.setReady(player, char); });
             socket.on('opponentLeft', () => { leaveRoom(); showLobby('상대가 나갔습니다. 다시 찾아 주세요.'); });
             socket.on('start', startMatch);
+            socket.on('rtt', reply => reply());
+            socket.on('lag', ms => { if (room && room.net) room.net.setRtt(ms); });
             socket.on('snapshot', snapshot => { if (room && room.net) room.net.receive(snapshot, performance.now()); });
             socket.on('over', showResult);
         }
