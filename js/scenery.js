@@ -11,11 +11,11 @@
  *   Scenery.draw(ctx, match)              하늘, 화산, 언덕. 게임 좌표(800x450)로 그립니다.
  *                                         화면을 확대할 때를 위해 양옆으로 조금 넘치게 그립니다
  *   Scenery.groundLight(match)            땅에 곱해 입힐 그 시간대의 빛 색
- *   Scenery.lavaLight(match)              화산이 공룡을 비추는 세기 0~1. 공룡 뒤 후광에 씁니다
+ *   Scenery.backlight(match)              공룡 뒤 후광. 겹쳐 그릴 [빛 이름, 세기 0~1, 광원 { x, y }]의 목록입니다
  *   Scenery.busy(match)                   폭발이 화면 위쪽을 쓰는 동안 true. 시계를 잠깐 비켜 줍니다
  *   Scenery.loaded                        그림을 다 불러오면 끝나는 Promise
  *
- * 그림은 tools/bake-scenery.py가 assets/background.png로 만듭니다.
+ * 그림은 tools/scenery-blender의 블렌더 모델로 만듭니다 (build_scenery.py → compose_scenery.py).
  */
 const Scenery = (() => {
     'use strict';
@@ -23,12 +23,17 @@ const Scenery = (() => {
     const R = GameRules.RULES;
     const W = R.WORLD_WIDTH, H = 450;
     const PICTURE = { x: -40, y: -14, w: 880, h: 440 };
-    const CRATER = { x: 405, y: 108 };
-    // 분화구 윤곽. 연기와 불기둥은 이 선 위로만 보여서 화산 뒤에서 솟는 것처럼 보입니다
-    const RIM = [[330, 120], [336, 108], [344, 102], [364, 101], [386, 102], [400, 104], [414, 106], [428, 101], [448, 99], [470, 101], [476, 110]];
-    // 화산과 언덕의 윗선. 0부터 20px 간격이고, 메테오는 이 선 너머로 떨어집니다 (bake-scenery.py가 출력)
-    const SKYLINE = [267, 268, 268, 268, 269, 270, 271, 272, 258, 250, 244, 232, 220, 198, 183, 174, 134, 106, 102, 102, 104,
-        104, 102, 101, 116, 144, 168, 191, 212, 221, 240, 261, 279, 279, 280, 280, 280, 280, 281, 250, 248];
+    const HILL_W = PICTURE.w * (3240 / 1760);
+    const HILL_H = PICTURE.h * (423 / 880);
+    const HILL_Y = PICTURE.y + PICTURE.h - HILL_H;
+    const CRATER = { x: 405, y: 118 };
+    // 공룡을 비추는 광원의 자리. 노을의 해는 그림에 없고, 언덕의 명암처럼 화면 밖 오른쪽 위에서 비춥니다
+    const LIGHTS = { dusk: { x: 1400, y: -60 }, eruption: { x: CRATER.x, y: CRATER.y - 28 }, night: { x: 585, y: 96 } };
+    // 분화구 앞쪽 테두리. 연기와 불기둥은 이 선 위로만 보여서 화산 뒤에서 솟는 것처럼 보입니다
+    const RIM = [[337, 114], [340, 111], [345, 109], [352, 110], [360, 116], [370, 124], [381, 124], [393, 126], [405, 123], [417, 114], [429, 116], [440, 123], [450, 123], [458, 118], [465, 112], [471, 106]];
+    // 화산과 언덕의 윗선. 0부터 20px 간격이고, 메테오는 이 선 너머로 떨어집니다 (compose_scenery.py가 출력)
+    const SKYLINE = [260, 262, 262, 262, 264, 268, 268, 268, 263, 255, 246, 230, 205, 188, 172, 150, 132, 112, 92, 96, 98,
+        92, 92, 108, 115, 134, 152, 172, 196, 212, 230, 246, 262, 274, 274, 270, 268, 270, 274, 273, 271];
     // 메테오: 폭발 뒤 나타나는 틱, 떨어지는 자리 x, 크기. 양옆에 번갈아 하나씩만 보이게 합니다
     const METEORS = [[44, 118, 1], [72, 716, .8], [100, 52, .7], [122, 662, 1], [152, 142, .75], [178, 742, .9]];
     const METEOR_TICKS = 58;
@@ -38,12 +43,18 @@ const Scenery = (() => {
 
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
     const images = {};
-    const loaded = Promise.all(['day', 'dusk', 'eruption', 'night', 'lava'].map(name => new Promise(done => {
+    const SCENE_NAMES = ['day', 'dusk', 'eruption', 'night'];
+    const ASSET_KEYS = [
+        ...SCENE_NAMES.map(name => `sky-${name}`),
+        ...SCENE_NAMES.map(name => `hills-${name}`),
+        'lava'
+    ];
+    const loaded = Promise.all(ASSET_KEYS.map(name => new Promise(done => {
         const img = images[name] = new Image();
         img.onload = img.onerror = done;
         img.src = `assets/scenery/${name}.webp`;
     })));
-    const ready = img => img.complete && img.naturalWidth > 0;
+    const ready = img => img && img.complete && img.naturalWidth > 0;
 
     const clamp = v => Math.min(1, Math.max(0, v));
     const ease = v => { v = clamp(v); return v * v * (3 - 2 * v); };
@@ -72,7 +83,7 @@ const Scenery = (() => {
         if (match.round === 2) {
             const night = ease((sinceEruption(match) - R.ROUND_OVER_TICKS) / 165);
             if (night < 1) return [['eruption', 1], ['night', night]];
-            return match.phase === 'roundOver' ? [['night', 1], ['eruption', .5 * power(sinceBlast(match))]] : [['night', 1]];
+            return match.phase === 'roundOver' ? [['night', 1], ['eruption', .5 * burstPower(match)]] : [['night', 1]];
         }
         return [['day', 1], ['dusk', ease(roundProgress(match) * 1.05)], ['eruption', ease(sinceEruption(match) / 45)]];
     }
@@ -84,6 +95,12 @@ const Scenery = (() => {
         if (since < 0) return 0;
         // 첫 폭발은 공룡이 놀라기 전에 뚜렷이 보여야 해서 빠르게 솟았다가, 잠깐 잦아든 뒤 크게 터집니다
         return (.85 * ease(since / 11) - .25 * ease((since - 16) / 20) + .4 * ease((since - 45) / 35)) * (1 - ease((since - 120) / 80));
+    }
+
+    /** 지금 터지는 세기. match.puffAt은 결과 화면에서 모닥불의 불똥을 쏘려고 화산이 작게 한 번 솟는 phaseTick입니다. */
+    function burstPower(match) {
+        const puff = match.phaseTick - match.puffAt; // puffAt이 없으면 NaN이라 아래 조건에 걸리지 않습니다
+        return Math.max(power(sinceBlast(match)), puff > 0 ? .7 * ease(puff / 9) * (1 - ease((puff - 22) / 50)) : 0);
     }
 
     /** 그림을 화면 픽셀 크기로 미리 줄여 둡니다. 매 장면 큰 그림을 다시 줄이는 것이 렉의 가장 큰 원인이었습니다. */
@@ -106,7 +123,7 @@ const Scenery = (() => {
     let skyKey = '';
     function mixedSky(match, scale) {
         let list = layers(match).map(([name, alpha]) => [name, Math.round(alpha * 128) / 128])
-            .filter(([name, alpha]) => alpha > 0 && ready(images[name]));
+            .filter(([name, alpha]) => alpha > 0 && ready(images[`sky-${name}`]));
         list = list.slice(Math.max(0, list.findLastIndex(([, alpha]) => alpha === 1))); // 완전히 덮인 그림은 건너뜁니다
         const key = `${scale} ${list}`;
         if (key === skyKey) return sky;
@@ -119,9 +136,46 @@ const Scenery = (() => {
         c.fillRect(0, 0, w, h);
         for (const [name, alpha] of list) {
             c.globalAlpha = alpha;
-            c.drawImage(atScreenSize(name, scale), 0, 0);
+            c.drawImage(atScreenSize(`sky-${name}`, scale), 0, 0);
         }
         return sky;
+    }
+
+    const SEAM = 4; // 띠 오른쪽에 왼쪽 끝을 조금 더 이어 그려, 이어지는 자리에 세로선이 비치지 않게 합니다
+    /** 언덕 띠도 시간대 알파가 달라질 때만 한 장으로 합쳐 두고 반복해 그립니다. */
+    const hillsCanvas = document.createElement('canvas');
+    let hillsKey = '';
+    function mixedHills(match, scale) {
+        const hScale = Math.min(scale, 2);
+        let list = layers(match).map(([name, alpha]) => [name, Math.round(alpha * 128) / 128])
+            .filter(([name, alpha]) => alpha > 0 && ready(images[`hills-${name}`]));
+        list = list.slice(Math.max(0, list.findLastIndex(([, alpha]) => alpha === 1)));
+        const key = `${hScale} ${list}`;
+        if (key === hillsKey) return hillsCanvas;
+        hillsKey = key;
+        const w = Math.round(HILL_W * hScale), h = Math.round(HILL_H * hScale);
+        if (hillsCanvas.width !== w + SEAM || hillsCanvas.height !== h) { hillsCanvas.width = w + SEAM; hillsCanvas.height = h; }
+        const c = hillsCanvas.getContext('2d');
+        c.clearRect(0, 0, w + SEAM, h);
+        for (const [name, alpha] of list) {
+            c.globalAlpha = alpha;
+            c.drawImage(images[`hills-${name}`], 0, 0, w, h);
+            c.drawImage(images[`hills-${name}`], w, 0, w, h);
+        }
+        c.globalAlpha = 1;
+        return hillsCanvas;
+    }
+
+    /** 먼 언덕 패럴랙스 스크롤 (차분한 원경감 0.045x 속도). */
+    function hills(ctx, match, travelled) {
+        const scale = ctx.canvas.width / W;
+        const strip = mixedHills(match, scale);
+        if (!strip.width) return;
+        const scroll = (calm.matches ? 0 : travelled * 0.045) * (match.round === 1 ? 1 : -1);
+        const start = PICTURE.x - (((scroll % HILL_W) + HILL_W) % HILL_W) - HILL_W;
+        for (let x = start; x < W + HILL_W; x += HILL_W) {
+            ctx.drawImage(strip, x, HILL_Y, HILL_W * strip.width / (strip.width - SEAM), HILL_H);
+        }
     }
 
     function backdrop(ctx, match) {
@@ -193,7 +247,7 @@ const Scenery = (() => {
             const s = Math.max(strong, since - age < 0 ? warm * .3 : .22);
             if (s < .05 || (strong < .1 && k % 4)) continue;
             const t = age / LIFE;
-            const rise = (22 + 145 * strong) * (1 - Math.pow(1 - t, 1.6));
+            const rise = (40 + 127 * strong) * (1 - Math.pow(1 - t, 1.6));
             puffs.push({
                 x: CRATER.x + (noise(k) - .5) * (30 + 150 * strong * t) + Math.sin(k) * 5,
                 y: CRATER.y + 4 - rise,
@@ -305,10 +359,10 @@ const Scenery = (() => {
         ctx.restore();
     }
 
-    function draw(ctx, match) {
+    function draw(ctx, match, travelled = 0) {
         const since = sinceEruption(match);
         const blast = sinceBlast(match);
-        const strength = power(blast);
+        const strength = burstPower(match);
         const warm = match.round === 1 ? ease((roundProgress(match) - .55) / .45) : 1; // 폭발 전에 분화구가 달아오른 정도
         ctx.save();
         ctx.imageSmoothingEnabled = true;
@@ -322,8 +376,9 @@ const Scenery = (() => {
             smoke(ctx, match.tick, blast, warm);
             jet(ctx, match.tick, strength);
             ctx.restore();
-            shards(ctx, match.tick, blast);
         }
+        hills(ctx, match, travelled);
+        if (!calm.matches) shards(ctx, match.tick, blast);
         ctx.restore();
     }
 
@@ -333,10 +388,22 @@ const Scenery = (() => {
         return `rgb(${light.map(Math.round).join()})`;
     }
 
-    /** 화산이 공룡을 비추는 세기 0~1. 폭발과 함께 켜져 밤 내내 용암과 함께 은은하게 일렁입니다. */
-    function lavaLight(match) {
-        const glow = ease(sinceEruption(match) / 70);
-        return calm.matches ? glow : glow * (.95 + .05 * Math.sin(match.tick / 38));
+    /**
+     * 공룡 뒤 후광의 색은 상황을 따라갑니다. 낮에는 없고, 노을이 지면 주황, 화산이 터지면 빨강,
+     * 밤이 오면 달빛으로 바뀝니다. 2라운드 끝에 다시 터지면 그동안 다시 빨갛게 물듭니다.
+     */
+    function backlight(match) {
+        const since = sinceEruption(match);
+        const dusk = match.round === 1 ? .7 * ease((roundProgress(match) - .35) / .5) : 0;
+        let red = ease(since / 18), moon = 0;
+        if (match.round === 2) {
+            moon = ease((since - R.ROUND_OVER_TICKS) / 165);
+            if (match.phase === 'roundOver') moon *= 1 - Math.min(1, power(sinceBlast(match)));
+            red = 1 - moon;
+        }
+        const sway = calm.matches ? 1 : .95 + .05 * Math.sin(match.tick / 38);
+        return [['dusk', dusk * (1 - red)], ['eruption', red], ['night', moon]]
+            .filter(([, strength]) => strength > .01).map(([name, strength]) => [name, strength * sway, LIGHTS[name]]);
     }
 
     function busy(match) {
@@ -344,5 +411,5 @@ const Scenery = (() => {
         return since >= 0 && since < R.ROUND_OVER_TICKS + 110;
     }
 
-    return { draw, groundLight, lavaLight, busy, loaded };
+    return { draw, groundLight, backlight, busy, loaded };
 })();

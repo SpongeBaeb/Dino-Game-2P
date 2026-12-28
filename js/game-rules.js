@@ -41,10 +41,10 @@
         MAX_COOLDOWN_TICKS: 60,
         MIN_COOLDOWN_TICKS: 12,
 
-        // 공격자
+        // 공격자: 대기 없이 매 틱 서서히 회복 (초당 36)
         MAX_STAMINA: 100,
-        REGEN_PER_TICK: 5,
-        REGEN_WAIT_TICKS: 60,
+        REGEN_PER_TICK: 0.6,
+        REGEN_WAIT_TICKS: 0,
         FIRE_COST: 20,
         FIRE_EXTRA_SPEED: 3,
         FIRE_Y: 70,

@@ -17,7 +17,7 @@ const LevelPicker = (() => {
         { id: 'hard', name: '어려움', shout: '다 내놔!!', color: [181, 21, 43] }
     ];
     const MOVE = { KeyW: -1, ArrowUp: -1, KeyS: 1, ArrowDown: 1 };
-    const LABEL = { KeyW: 'W', ArrowUp: 'W', KeyS: 'S', ArrowDown: 'S' };
+    const LABEL = { KeyW: 'W', ArrowUp: '↑', KeyS: 'S', ArrowDown: '↓' };
     const LEAVE = 52; // 고른 뒤 경기로 넘어가기까지
 
     const pictures = {};
@@ -82,9 +82,11 @@ const LevelPicker = (() => {
     function keycap(ctx, label, x, y, down) {
         const w = label.length > 1 ? 76 : 32, sy = down ? 16 : 0, img = pictures.keys;
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(img, 60, sy, 7, 16, x, y, 15, 34);
-        ctx.drawImage(img, 67, sy, 1, 16, x + 15, y, w - 30, 34);
-        ctx.drawImage(img, 68, sy, 7, 16, x + w - 15, y, 15, 34);
+        if (img.complete && img.naturalWidth) {
+            ctx.drawImage(img, 60, sy, 7, 16, x, y, 15, 34);
+            ctx.drawImage(img, 67, sy, 1, 16, x + 15, y, w - 30, 34);
+            ctx.drawImage(img, 68, sy, 7, 16, x + w - 15, y, 15, 34);
+        }
         text(ctx, label, x + w / 2, y + (down ? 18 : 13), w > 32 ? 14 : 16, INK);
         return w + 4;
     }
@@ -175,10 +177,12 @@ const LevelPicker = (() => {
             if (s.picked >= 0 || i === s.index) return;
             s.index = i;
             s.since = 0;
+            if (typeof SFX !== 'undefined') SFX.uiMove();
         }
         function confirm() {
             if (s.picked >= 0) return;
             s.picked = 0;
+            if (typeof SFX !== 'undefined') SFX.uiConfirm();
             if (leave) leave.remove(); // 경기가 곧 시작됩니다
         }
         const leave = back && GameView.backButton(back.label, () => { close(); back.onClick(); });
@@ -200,7 +204,7 @@ const LevelPicker = (() => {
             if (MOVE[e.code]) {
                 choose(Math.min(2, Math.max(0, s.index + MOVE[e.code])));
                 s.pressed[LABEL[e.code]] = 8;
-            } else if (e.code === 'Space' || e.code === 'Enter') {
+            } else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
                 if (!e.repeat) { // 캐릭터를 고를 때 누르고 있던 키로 바로 넘어가지 않게 합니다
                     s.pressed['스페이스'] = 8;
                     confirm();
@@ -289,7 +293,7 @@ const LevelPicker = (() => {
                 levelName(ctx, i, 150, mid - 40, 2.5, '#ffffff');
                 text(ctx, l.shout, 150, mid + 18 - hop, 44, YELLOW, { outline: 12 });
             });
-            hints(ctx, [[['W', 'S'], '고르기'], [['스페이스'], '결정']], s.pressed);
+            hints(ctx, [[['W', 'S', '↑', '↓'], '고르기'], [['스페이스'], '결정']], s.pressed);
             bite(ctx, (s.picked - 32) / 16);
         }
 

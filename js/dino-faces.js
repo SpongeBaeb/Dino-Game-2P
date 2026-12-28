@@ -46,6 +46,7 @@ const DinoFaces = (() => {
             const popped = easy && burst >= 0 && burst < 50;
             g.setTransform(1, 0, 0, 1, 0, 0);
             g.clearRect(0, 0, W, H);
+            if (!sprite.complete || !sprite.naturalWidth) return;
             g.imageSmoothingEnabled = false;
             g.setTransform(CELL, 0, 0, CELL, LEFT, TOP);
             g.drawImage(sprite, 0, 12, 24, 12, -headX, 12, 24, 12);

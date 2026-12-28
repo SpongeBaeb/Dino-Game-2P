@@ -360,6 +360,8 @@ body.game-page {
     animation: result-in .27s ease-in-out;
 }
 
+.result-card.waiting { visibility: hidden; opacity: 0; animation: none; } /* 고른 줄의 고기 그림은 visibility를 따로 켜므로 투명하게도 합니다 */
+
 @keyframes result-in { from { transform: translateX(calc(var(--u) * -570)); } }
 .result-card .dot-title { font-size: calc(var(--u) * 88); }
 .result-card .score { font-family: var(--display); font-weight: 400; line-height: 1; -webkit-text-stroke: 0; }
@@ -426,7 +428,9 @@ body.game-page {
     box-shadow: 0 calc(var(--u) * -8) 0 #fff6dc, 0 calc(var(--u) * 8) 0 #fff6dc, calc(var(--u) * -8) 0 0 #fff6dc, calc(var(--u) * 8) 0 0 #fff6dc;
 }
 
-.pause-panel .dot-title { font-size: calc(var(--u) * 76); }
+/* 화면 한가운데. 글꼴이 글자 오른쪽에만 한 도트를 비워 두어서, 왼쪽에도 같은 만큼 두어야 가운데로 보입니다 */
+.pause-panel { top: calc(var(--u) * 236); }
+.pause-panel .dot-title { padding-left: .15em; font-size: calc(var(--u) * 76); }
 
 /* 제목 길이가 달라도 자리와 크기가 그대로라, 연결 상태가 바뀔 때 창이 출렁이지 않습니다 */
 .notice-panel {
@@ -441,4 +445,126 @@ body.game-page {
 
 @media (prefers-reduced-motion: reduce) {
     .result-card { animation: none; }
+}
+
+/* 음소거 토글 버튼 (.dot-button과 동일한 도트 테두리·하단 베벨) */
+.stage .sound-toggle {
+    --u: calc(100cqw / 1280);
+    --edge: 0 calc(var(--u) * -3) 0 #0a1626, 0 calc(var(--u) * 3) 0 #0a1626, calc(var(--u) * -3) 0 0 #0a1626, calc(var(--u) * 3) 0 0 #0a1626;
+    position: absolute;
+    right: calc(var(--u) * 20);
+    bottom: calc(var(--u) * 10);
+    z-index: 20;
+    width: calc(var(--u) * 52);
+    height: calc(var(--u) * 44);
+    padding: 0 0 calc(var(--u) * 6);
+    border: 0;
+    border-radius: 0;
+    display: grid;
+    place-items: center;
+    background: #fff6dc;
+    box-shadow: inset 0 calc(var(--u) * -6) 0 #c99a5b, var(--edge);
+}
+
+.stage .sound-toggle[aria-pressed=true] {
+    background: #344b66;
+    box-shadow: inset 0 calc(var(--u) * -6) 0 #1a2b40, var(--edge);
+}
+
+.stage .sound-toggle:active:not(:disabled) {
+    transform: none;
+    padding-bottom: 0;
+    box-shadow: var(--edge);
+}
+
+.stage .sound-toggle:focus-visible {
+    outline: calc(var(--u) * 3) solid #fff;
+    outline-offset: calc(var(--u) * 4);
+}
+
+.stage .sound-toggle canvas {
+    display: block;
+    width: calc(var(--u) * 33);
+    height: calc(var(--u) * 27);
+    image-rendering: pixelated;
+}
+
+/* 모바일 1인 플레이 터치 컨트롤 */
+.touch-controls {
+    --u: calc(100cqw / 1280);
+    --pixel: Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    pointer-events: none;
+}
+
+.stage.touch .touch-controls:not([hidden]) { display: block; }
+
+.stage .touch-btn {
+    position: absolute;
+    pointer-events: auto;
+    touch-action: none;
+    border: calc(var(--u) * 4) solid #fff6dc;
+    border-radius: calc(var(--u) * 18);
+    background: rgba(20, 40, 63, .55);
+    color: #fff6dc;
+    font: 700 calc(var(--u) * 30)/1 var(--pixel);
+    box-shadow: 0 calc(var(--u) * 6) 0 rgba(10, 20, 40, .55);
+    white-space: nowrap;
+}
+
+.stage .touch-btn.pressed {
+    background: rgba(255, 210, 63, .82);
+    color: var(--ink);
+    transform: translateY(calc(var(--u) * 4));
+    box-shadow: 0 calc(var(--u) * 2) 0 rgba(10, 20, 40, .55);
+}
+
+/* 누르는 자리는 화면 왼쪽·오른쪽 절반 전체이고 보이지 않습니다. 글자표는 공룡을 가리지 않게 흙 위에만 둡니다 */
+.stage .touch-btn.up,
+.stage .touch-btn.down,
+.stage .touch-btn.up.pressed,
+.stage .touch-btn.down.pressed {
+    --chip: calc(var(--u) * 210);
+    top: calc(var(--u) * 120);
+    bottom: 0;
+    width: 50%;
+    padding: 0 0 calc(var(--u) * 7);
+    display: flex;
+    align-items: flex-end;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    transform: none;
+    isolation: isolate;
+    line-height: calc(var(--u) * 50);
+}
+
+.stage .touch-btn.up { left: 0; padding-left: calc(var(--u) * 34); justify-content: flex-start; }
+.stage .touch-btn.down { right: 0; padding-right: calc(var(--u) * 92); justify-content: flex-end; }
+.stage .touch-btn.up.pressed { padding-left: calc(var(--u) * 34); }
+.stage .touch-btn.down.pressed { padding-right: calc(var(--u) * 92); }
+
+.stage .touch-btn span {
+    width: var(--chip);
+    height: calc(var(--u) * 50);
+    border-radius: calc(var(--u) * 10);
+    background: rgba(20, 40, 63, .8);
+    box-shadow: inset 0 0 0 calc(var(--u) * 3) #fff6dc;
+    text-align: center;
+}
+
+.stage .touch-btn.pressed span { background: #ffd23f; }
+
+.stage .touch-btn.pause-btn {
+    top: calc(var(--u) * 18);
+    right: calc(var(--u) * 408);
+    width: calc(var(--u) * 64);
+    height: calc(var(--u) * 56);
+    padding: 0;
+    border-radius: calc(var(--u) * 10);
+    font-size: calc(var(--u) * 22);
 }

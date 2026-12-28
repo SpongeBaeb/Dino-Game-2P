@@ -15,6 +15,7 @@
     <script src="js/scenery.js"></script>
     <script src="js/versus.js"></script>
     <script src="js/campfire.js"></script>
+    <script src="js/sfx.js"></script>
     <script src="js/game-view.js"></script>
     <script src="js/single-ai.js"></script>
     <script src="js/dino-faces.js"></script>
@@ -33,12 +34,12 @@
             view.pickCharacters({
                 players: [{
                     id: 'p1', label: '나',
-                    keys: { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], ok: ['Space', 'Enter'], wall: ['KeyW', 'ArrowUp'], meat: ['KeyS', 'ArrowDown'] }
+                    keys: { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], ok: ['Space', 'Enter', 'NumpadEnter'], wall: ['KeyW', 'ArrowUp'], meat: ['KeyS', 'ArrowDown'] }
                 }],
                 back: toMenu,
                 onDone({ p1 }, mine) {
                     const others = ['mort', 'doux', 'tard', 'vita'].filter(char => char !== p1);
-                    chooseLevel({ p1, p2: others[Math.floor(Math.random() * others.length)] }, { p1: mine.p1, p2: Skins.random() });
+                    chooseLevel({ p1, p2: others[Math.floor(Math.random() * others.length)] }, Skins.shareMeat({ p1: mine.p1, p2: Skins.random() }, 'p1')); // 내가 고른 고기로 겨룹니다
                 }
             });
         }
@@ -54,8 +55,9 @@
                 chars,
                 skins,
                 names,
-                keys: { p1: { up: 'W', down: 'S' } },
+                keys: { p1: { up: 'W, ↑', down: 'S, ↓' } },
                 controls: { KeyW: ['p1', 'up'], KeyS: ['p1', 'down'], ArrowUp: ['p1', 'up'], ArrowDown: ['p1', 'down'] },
+                touchPlayer: 'p1',
                 pauseButtons: [toMenu],
                 beforeTick(match) {
                     for (const action of ai.think(match)) GameRules.input(match, 'p2', action);
@@ -64,6 +66,7 @@
                     const winner = GameRules.winner(match);
                     view.showResult({
                         winner, chars, skins, names, scores: match.scores,
+                        sound: winner === 'p1' ? 'win' : winner === 'p2' ? 'lose' : 'draw',
                         title: { p1: '이겼다!', p2: '졌다…', draw: '비겼다!' }[winner],
                         buttons: [
                             { label: '다시 하기', primary: true, onClick: () => startMatch(chars, skins, level) },
