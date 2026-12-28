@@ -2,7 +2,7 @@
  * 설정 창과 여는 톱니바퀴. 값은 settings.js와 sound.js에 있고, 여기서는 보여 주고 바꾸기만 합니다.
  * 메인 화면(.menu)과 경기 화면(.stage) 어디에나 붙습니다.
  *
- *   SettingsWindow.button(host, onKeys)   // host 안에 창을 여는 버튼. onKeys는 조작 키가 바뀐 채 창이 닫히면 부릅니다
+ *   SettingsWindow.button(host, { onOpen, onClose })   // host 안에 창을 여는 버튼. 창이 열리고 닫힐 때 부를 것은 없어도 됩니다
  *
  * sound.js보다 먼저 불러와야 합니다. 바꿀 키를 기다리는 동안 M이나 N을 눌러도 소리가 꺼지지 않게 먼저 받습니다.
  */
@@ -72,8 +72,8 @@ const SettingsWindow = (() => {
     function keyTable() {
         const say = el('p', 'say'), table = el('div', 'keys');
         const slots = {};
-        let waiting = null, changed = false, held = null;
-        const GUIDE = '바꿀 키를 누르세요';
+        let waiting = null, held = null;
+        const GUIDE = '키를 누르면 바꿀 수 있어요';
         say.setAttribute('role', 'status');
 
         const nameOf = (player, action) => ACTIONS[action].join(', ');
@@ -104,17 +104,15 @@ const SettingsWindow = (() => {
                 show();
                 tell(`${player.toUpperCase()} ${nameOf(player, action)}: 새 키를 누르세요 (Esc 취소)`);
             }));
-            table.append(left, el('span', 'action', ...ACTIONS[action].map(word => el('span', '', word))), right);
+            table.append(left, el('span', 'action', ACTIONS[action].join(' / ')), right);
         }
         stop();
 
         return {
             node: el('div', 'key-box', table, say),
             stop,
-            changed: () => changed,
             reset() {
                 Settings.resetKeys();
-                changed = true;
                 stop('모든 키를 처음으로 되돌렸어요');
             },
             /** 키를 기다리던 중이라 이 입력을 썼으면 true */
@@ -132,10 +130,7 @@ const SettingsWindow = (() => {
                 const result = Settings.setKey(player, action, e.code);
                 if (result === 'taken') tell(`${name} 키는 ${player === 'p1' ? 'P2' : 'P1'} 것이에요. 다른 키를 누르세요`, true);
                 else if (result === 'unusable') tell({ KeyM: 'M은 효과음을 끄는 키예요', KeyN: 'N은 음악을 끄는 키예요' }[e.code] || '이 키는 쓸 수 없어요. 다른 키를 누르세요', true);
-                else {
-                    changed = true;
-                    stop(result === 'swapped' ? '두 키를 서로 바꿨어요' : '바꿨어요');
-                }
+                else stop(result === 'swapped' ? '두 키를 서로 바꿨어요' : '바꿨어요');
                 if (result === 'taken' || result === 'unusable') Sound.play('refuse');
                 else Sound.play('skin');
                 return true;
@@ -143,7 +138,7 @@ const SettingsWindow = (() => {
         };
     }
 
-    function open(host, onKeys) {
+    function open(host, { onOpen, onClose }) {
         const from = document.activeElement;
         const panel = el('div', 'settings-panel');
         const sounds = SOUNDS.filter(([kind]) => Sound.toggles[kind]).map(soundRow);
@@ -165,7 +160,7 @@ const SettingsWindow = (() => {
             node.remove();
             host.classList.remove('settings-open'); // 뒤에 있던 제목과 버튼이 다시 보입니다
             if (from) from.focus();
-            if (keys.changed() && onKeys) onKeys();
+            if (onClose) onClose();
         }
         shown = {
             close,
@@ -187,15 +182,16 @@ const SettingsWindow = (() => {
         host.classList.add('settings-open');
         host.append(node);
         done.focus();
+        if (onOpen) onOpen();
     }
 
     for (const type of ['keydown', 'keyup']) window.addEventListener(type, e => { if (shown) shown.onKey(e); }, true);
 
-    function button(host, onKeys) {
+    function button(host, hooks = {}) {
         const node = push('sound-toggle gear', '', () => {
             Sound.play('select');
             if (shown) shown.close();
-            else open(host, onKeys);
+            else open(host, hooks);
         });
         node.title = '설정';
         node.setAttribute('aria-label', '설정');

@@ -71,7 +71,7 @@ const Versus = (() => {
         const left = cx - (capsWidth + 104) / 2;
         const write = (label, x, y, maxWidth) => text(ctx, label, x, y, 18, INK, { maxWidth });
         list.forEach((action, i) => {
-            const y = 122 + i * 56;
+            const y = 140 + i * 54;
             const down = !calm.matches && action.pressed.some(([from, to]) => tick >= from && tick < to);
             let x = left + capsWidth - rowWidth(labels[i]); // 설명과 떨어지지 않게 오른쪽을 맞춥니다
             for (const label of labels[i]) {

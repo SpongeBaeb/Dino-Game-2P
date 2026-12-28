@@ -6,7 +6,7 @@
  *   Sound.volume('effects')            // 크기 0에서 1. 'effects'(효과음)와 'music'(음악)
  *   Sound.setVolume('music', .5)       // 바로 적용하고 브라우저에 저장합니다
  *   Sound.toggles.effects.off()        // 꺼져 있는지. flip()으로 끄고 켭니다
- *   Sound.buttons()                    // 음악(N 키)과 효과음(M 키)을 끄는 버튼 묶음. 고른 값은 브라우저에 저장됩니다
+ *   Sound.buttons(['music', 'effects']) // 음악(N 키)과 효과음(M 키)을 끄는 버튼 묶음. 고른 값은 브라우저에 저장됩니다
  *
  * 끄거나 크기를 바꾸면 window에 'soundchange'를 알립니다.
  * 브라우저는 첫 클릭이나 키 입력 전에는 소리를 막습니다. 그 전에 낸 소리는 나중에 몰아서 나지 않게 버립니다.
@@ -166,10 +166,10 @@ const Sound = (() => {
         change() { if (effects.off()) hush(); else play('select'); }
     });
 
-    function buttons() {
+    function buttons(kinds = ['music', 'effects']) {
         const group = document.createElement('div');
         group.className = 'sound-buttons';
-        for (const kind of ['music', 'effects']) if (toggles[kind]) group.append(toggles[kind].button());
+        for (const kind of kinds) if (toggles[kind]) group.append(toggles[kind].button());
         return group;
     }
 

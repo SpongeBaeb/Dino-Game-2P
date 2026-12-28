@@ -194,7 +194,8 @@ const GameView = (() => {
         const canvas = el('canvas');
         const overlay = el('div', 'overlay');
         overlay.hidden = true;
-        host.append(canvas, overlay, Sound.buttons());
+        // 음악 버튼까지 두면 대결 화면의 큰 공룡에 닿습니다. 음악은 N 키나 설정 창에서 끕니다
+        host.append(canvas, overlay, Sound.buttons(['effects']));
         Music.play('menu');
         const ctx = canvas.getContext('2d', { alpha: false });
         const sharpness = makeSharpness();
@@ -1426,9 +1427,13 @@ const GameView = (() => {
             function pause() {
                 if (loop.paused() || match.phase === 'finished') return;
                 loop.pause();
-                const gear = SettingsWindow.button(host, () => {
-                    for (const player in hands) GameRules.input(match, player, 'release'); // 키가 바뀌면 뗀 것을 알 수 없습니다
-                    useKeys();
+                const gear = SettingsWindow.button(host, {
+                    onOpen: () => paintScenery(match), // 설정 창이 공룡과 점수판을 반만 가리지 않게 배경만 남깁니다
+                    onClose() {
+                        for (const player in hands) GameRules.input(match, player, 'release'); // 키가 바뀌면 뗀 것을 알 수 없습니다
+                        useKeys();
+                        draw(match, info);
+                    }
                 });
                 showPause([{ label: '계속하기', primary: true, onClick: resume }, ...pauseButtons, gear]);
             }
@@ -1457,11 +1462,12 @@ const GameView = (() => {
             return { match, pause, resume, stop };
         }
 
-        function paintBackdrop() {
+        function paintScenery(match) {
             resize();
             ctx.setTransform(canvas.width / W, 0, 0, canvas.width / W, 0, 0);
-            drawScenery(GameRules.createMatch());
+            drawScenery(match);
         }
+        function paintBackdrop() { paintScenery(GameRules.createMatch()); }
 
         /** 경기 뒤에 비칠 배경만 그립니다(로비, 캐릭터 선택). */
         function drawBackdrop() {
