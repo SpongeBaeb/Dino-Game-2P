@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width">
+    <title>DinoJam - My flag</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+    <link rel="stylesheet" href="css/volcano-stage.css">
+    <link rel="stylesheet" href="css/my-flag.css">
+</head>
+
+<body>
+    <div id="scenery"></div>
+    <main id="stage">
+        <h1>My flag</h1>
+        <nav>
+            <button class="button primary" id="save" type="button" disabled>Saved</button>
+            <a class="button" href="leaderboard.html">Leaderboard</a>
+        </nav>
+
+        <section class="panel">
+            <form id="editor" hidden></form>
+            <div class="notice" aria-live="polite">
+                <p>Loading...</p>
+                <a class="button primary" href="login.html" hidden>Log in</a>
+            </div>
+        </section>
+
+        <ol id="podium" aria-label="Your dino in 1st place"></ol>
+    </main>
+    <div id="ground"></div>
+
+    <script src="js/flag.js"></script>
+    <script src="js/volcano-stage.js"></script>
+    <script src="js/my-flag.js"></script>
+</body>
+
+</html>

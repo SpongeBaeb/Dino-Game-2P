@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<!-- 시안: 온라인에 처음 들어올 때 한 번 고르는 화면 -->
+<head>
+<meta charset="UTF-8">
+<title>진영 고르기 시안</title>
+<style>
+@font-face { font-family: 'Black Han Sans'; src: url('../../assets/fonts/black-han-sans.woff2'); }
+* { box-sizing: border-box; font-weight: 400; }
+body { margin: 0; width: 1280px; height: 720px; position: relative; overflow: hidden; font-family: 'Black Han Sans', sans-serif; color: #fff; background: #0d1128; }
+h1 { position: absolute; inset: 0 0 auto; height: 88px; margin: 0; font-size: 38px; line-height: 88px; text-align: center; letter-spacing: 1px; }
+.side { position: absolute; top: 88px; bottom: 0; width: 636px; overflow: hidden; }
+.fire { left: 0; background: linear-gradient(#0000 60%, #3a0f1080), url('../../assets/volcano_night.jpg') 51% 100% / auto 700px; }
+.raw { right: 0; background: url('../leaderboard/img/meadow.jpg') 12% 100% / auto 760px; }
+.ground { position: absolute; inset: auto 0 0; height: 70px; background: url('../../assets/ground_strip.png') 0 0 / 1280px 100%; image-rendering: pixelated; }
+.fire .ground { filter: brightness(.5) saturate(.8); }
+h2 { position: absolute; top: 26px; width: 100%; margin: 0; text-align: center; font-size: 92px; line-height: 1; letter-spacing: 4px; -webkit-text-stroke: 18px #14283f; paint-order: stroke fill; }
+.fire h2 { color: #ffa53a; }
+.raw h2 { color: #ffd9dd; }
+p { position: absolute; top: 134px; width: 100%; margin: 0; text-align: center; font-size: 26px; letter-spacing: 1px; line-height: 1; -webkit-text-stroke: 8px #14283f; paint-order: stroke fill; }
+button { position: absolute; top: 184px; left: 50%; width: 240px; margin-left: -120px; height: 60px; border: 0; border-radius: 14px; font: inherit; font-size: 26px; color: #fff; cursor: pointer; }
+.fire button { background: #e8541a; box-shadow: 0 6px 0 #9c3209; }
+.raw button { background: #12798f; box-shadow: 0 6px 0 #0a4b5a; }
+.food { position: absolute; bottom: 64px; width: 312px; height: 264px; image-rendering: pixelated; }
+.fire .food { left: 236px; background: url('img/fire.png') 0 0 / 400% 100%; animation: burn .5s steps(4) infinite; }
+.raw .food { left: 88px; background: url('img/raw.png') 0 0 / 100% 100%; }
+@keyframes burn { to { background-position-x: calc(400% / 3); } }
+.dino { position: absolute; bottom: 52px; width: 144px; height: 144px; background-size: 2400% 100%; image-rendering: pixelated; animation: idle .6s steps(4) infinite; }
+.fire .dino { left: 72px; background-image: url('../../assets/mort.png'); }
+.raw .dino { right: 72px; background-image: url('../../assets/doux.png'); transform: scaleX(-1); }
+@keyframes idle { to { background-position-x: calc(400% / 23); } }
+</style>
+</head>
+<body>
+<h1>고기는 어떻게 먹어야 하죠?</h1>
+<section class="side fire"><h2>직화파</h2><p>불맛 모르면 고기 먹지 마</p><button>구워 먹을래</button><div class="ground"></div><div class="food"></div><div class="dino"></div></section>
+<section class="side raw"><h2>육회파</h2><p>신선한 걸 왜 태워?</p><button>그냥 먹을래</button><div class="ground"></div><div class="food"></div><div class="dino"></div></section>
+</body>
+</html>
