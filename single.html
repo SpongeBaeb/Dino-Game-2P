@@ -8,6 +8,9 @@
     <link rel="stylesheet" href="css/game-view.css">
     <script src="js/game-rules.js"></script>
     <script src="js/fireball.js"></script>
+    <script src="js/walls.js"></script>
+    <script src="js/meats.js"></script>
+    <script src="js/skins.js"></script>
     <script src="js/game-view.js"></script>
     <script src="js/single-ai.js"></script>
 </head>
@@ -24,31 +27,32 @@
             view.pickCharacters({
                 players: [{
                     id: 'p1', label: '나',
-                    keys: { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], ok: ['Space', 'Enter'] },
+                    keys: { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], ok: ['Space', 'Enter'], wall: ['KeyW', 'ArrowUp'], wallLabel: 'W', meat: ['KeyS', 'ArrowDown'], meatLabel: 'S' },
                     hint: 'A, D 또는 ←, →로 고르고 스페이스로 결정'
                 }],
-                onDone({ p1 }) {
+                onDone({ p1 }, mine) {
                     const others = ['mort', 'doux', 'tard', 'vita'].filter(char => char !== p1);
-                    chooseLevel({ p1, p2: others[Math.floor(Math.random() * others.length)] });
+                    chooseLevel({ p1, p2: others[Math.floor(Math.random() * others.length)] }, { p1: mine.p1, p2: Skins.random() });
                 }
             });
         }
 
-        function chooseLevel(chars) {
+        function chooseLevel(chars, skins) {
             view.drawBackdrop();
             view.showPanel({
                 title: '난이도를 골라 주세요',
                 buttons: LEVELS.map(([level, label]) => ({
-                    label, primary: level === 'normal', onClick: () => startMatch(chars, level)
+                    label, primary: level === 'normal', onClick: () => startMatch(chars, skins, level)
                 }))
             });
         }
 
-        function startMatch(chars, level) {
+        function startMatch(chars, skins, level) {
             const ai = SingleAI.create(level);
             const levelName = LEVELS.find(([id]) => id === level)[1];
             view.play({
                 chars,
+                skins,
                 names: { p1: '나', p2: `AI (${levelName})` },
                 keys: { p1: { up: 'W', down: 'S' } },
                 controls: { KeyW: ['p1', 'up'], KeyS: ['p1', 'down'], ArrowUp: ['p1', 'up'], ArrowDown: ['p1', 'down'] },
@@ -62,8 +66,8 @@
                         title: title[GameRules.winner(match)],
                         lines: [`나 ${match.scores.p1}점, AI ${match.scores.p2}점`],
                         buttons: [
-                            { label: '다시 하기', primary: true, onClick: () => startMatch(chars, level) },
-                            { label: '난이도 바꾸기', onClick: () => chooseLevel(chars) },
+                            { label: '다시 하기', primary: true, onClick: () => startMatch(chars, skins, level) },
+                            { label: '난이도 바꾸기', onClick: () => chooseLevel(chars, skins) },
                             { label: '캐릭터 바꾸기', onClick: chooseCharacter },
                             toMenu
                         ]
