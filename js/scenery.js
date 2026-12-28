@@ -27,7 +27,7 @@ const Scenery = (() => {
     const RIM = [[330, 120], [336, 108], [344, 102], [364, 101], [386, 102], [400, 104], [414, 106], [428, 101], [448, 99], [470, 101], [476, 110]];
     const TINT = { day: [255, 255, 255], dusk: [255, 222, 190], eruption: [222, 150, 150], night: [146, 160, 214] };
 
-    const DARK = { day: 0, dusk: .5, eruption: 1, night: 1 };
+    const DARK = { day: 0, dusk: .8, eruption: 1, night: 1 };
 
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
     const images = {};
@@ -224,7 +224,7 @@ const Scenery = (() => {
     }
 
     /**
-     * 어두워진 정도(낮 0, 노을 끝 .5, 밤 1). 벽과 공룡을 이만큼 더 또렷하게 그려서
+     * 어두워진 정도(낮 0, 노을 끝 .8, 밤 1). 벽과 공룡을 이만큼 더 또렷하게 그려서
      * 낮에 피하는 사람과 밤에 피하는 사람의 조건을 맞춥니다.
      */
     function darkness(match) {

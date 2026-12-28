@@ -406,7 +406,7 @@ const GameView = (() => {
                 if (!ready(images.wall)) continue;
                 ctx.imageSmoothingEnabled = false;
                 for (let y = 0; y < o.h; y += 20) ctx.drawImage(images.wall, x, H - o.y - y - 20, o.w, 20);
-                ctx.fillStyle = `rgba(255,90,60,${.3 * Scenery.darkness(match)})`; // 어두운 언덕과 섞이지 않게 붉은 기를 더합니다
+                ctx.fillStyle = `rgba(255,90,60,${.18 * Scenery.darkness(match)})`; // 어두운 언덕과 섞이지 않게 붉은 기를 더합니다
                 ctx.fillRect(x, H - o.y - o.h, o.w, o.h);
             }
         }
