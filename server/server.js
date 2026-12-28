@@ -9,12 +9,13 @@ require('dotenv').config({ path: path.join(__dirname, '.env') });
 require('./admin/journal').markErrors();
 
 const { initDatabase } = require('./models/schema');
-const db = require('./config/db'); // [추가] DB 접근을 위해 추가
 const authRoutes = require('./routes/auth');
 const leaderboardRoutes = require('./routes/leaderboard');
 const profileRoutes = require('./routes/profile');
 const User = require('./models/User');
+const Match = require('./models/Match');
 const attachLobby = require('./multiplayer/lobby');
+const { createGuest } = require('./multiplayer/guest');
 const { openAdminChannel } = require('./admin/channel');
 const { nextRatings } = require('./multiplayer/mmr');
 
@@ -50,7 +51,12 @@ app.get('/health', (req, res) => {
 
 // 온라인 대전
 const lobby = attachLobby(io, {
-    async authenticate(token) {
+    async authenticate({ token, guest, key }) {
+        if (!token && guest !== undefined) {
+            const user = createGuest(guest, key);
+            if (!user) throw new Error('badGuestName');
+            return user;
+        }
         let userId;
         try {
             userId = jwt.verify(token, process.env.JWT_SECRET).userId;
@@ -63,22 +69,16 @@ const lobby = attachLobby(io, {
         return { userId: user.id, username: user.username, mmr: user.mmr };
     },
 
+    playedToday: (p1, p2) => Match.countToday(p1.userId, p2.userId),
+
     async saveResult({ p1, p2, winner, seconds }) {
-        const [a, b] = await Promise.all([User.findById(p1.userId), User.findById(p2.userId)]);
-        const mmr = { p1: a.mmr, p2: b.mmr };
-        if (winner !== 'draw') {
-            const loser = winner === 'p1' ? 'p2' : 'p1';
-            const next = nextRatings(mmr[winner], mmr[loser]);
-            mmr[winner] = next.winner;
-            mmr[loser] = next.loser;
-            await User.updateMMR(p1.userId, mmr.p1);
-            await User.updateMMR(p2.userId, mmr.p2);
-        }
-        await db.query(
-            'INSERT INTO match_history (player1_id, player2_id, winner_id, duration_seconds) VALUES ($1, $2, $3, $4)',
-            [p1.userId, p2.userId, winner === 'draw' ? null : { p1, p2 }[winner].userId, seconds]
-        );
-        return mmr;
+        const load = async ({ userId }) => ({ mmr: (await User.findById(userId)).mmr, games: await Match.countAll(userId) });
+        const [a, b] = await Promise.all([load(p1), load(p2)]);
+        const [mmr1, mmr2] = nextRatings(a, b, { p1: 1, draw: .5, p2: 0 }[winner]);
+        await User.updateMMR(p1.userId, mmr1);
+        await User.updateMMR(p2.userId, mmr2);
+        await Match.create(p1.userId, p2.userId, winner === 'draw' ? null : { p1, p2 }[winner].userId, seconds);
+        return { p1: { mmr: mmr1, games: a.games + 1 }, p2: { mmr: mmr2, games: b.games + 1 } };
     }
 });
 

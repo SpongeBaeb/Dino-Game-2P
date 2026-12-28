@@ -1,0 +1,209 @@
+/*
+ * 도트 키캡과 설정 창. 메인 화면과 경기 화면이 함께 씁니다.
+ * --u는 1280 너비로 그린 화면의 1px, --dot은 키캡의 도트 한 칸입니다.
+ */
+@font-face {
+    font-family: 'Galmuri Title';
+    src: url('../assets/guide/Galmuri11-Bold.woff2') format('woff2');
+    font-weight: 700;
+}
+
+@font-face {
+    font-family: Galmuri;
+    src: url('../assets/guide/Galmuri14.woff2') format('woff2');
+    font-weight: 700;
+}
+
+/* ---------- 키캡 ---------- */
+
+.cap {
+    flex: none;
+    width: calc(var(--dot) * 15);
+    height: calc(var(--dot) * 16);
+    background: url('../assets/guide/keys.png') calc(var(--at) * 100% / 8) 0 / 900% 200%;
+    image-rendering: pixelated;
+    font-size: 0;
+}
+
+/* 그림이 없는 키는 빈 키캡에 이름을 적습니다 */
+.cap.blank, .cap.wide {
+    --at: 8;
+    color: #14283f;
+    font: 700 calc(var(--dot) * 9.4)/calc(var(--dot) * 13) 'Galmuri Title', var(--pixel); /* 그림으로 된 글자와 같은 높이 */
+    -webkit-text-stroke: 0;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.cap.wide {
+    width: calc(var(--dot) * 36);
+    background: url('../assets/guide/key-wide.png') 0 0 / 100% 200%;
+    font: 700 calc(var(--dot) * 6.4)/calc(var(--dot) * 12.5) var(--pixel);
+    -webkit-text-stroke: .05em currentColor;
+}
+
+.cap.down { background-position-y: 100%; }
+.cap.blank.down, .cap.wide.down { line-height: calc(var(--dot) * 18.5); }
+
+/* ---------- 톱니바퀴 ---------- */
+
+.sound-toggle.gear svg { width: calc(var(--u) * 33); height: calc(var(--u) * 33); }
+
+/* 일시정지 창의 버튼 줄에서는 옆 버튼과 같은 모양입니다 */
+.stage .dot-buttons button.sound-toggle.gear {
+    width: calc(var(--u) * 68);
+    height: calc(var(--u) * 64);
+    padding-bottom: calc(var(--u) * 8);
+    background: #fff6dc;
+    box-shadow: inset 0 calc(var(--u) * -8) 0 #c99a5b, var(--edge);
+}
+.stage .dot-buttons .gear svg { fill: #14283f; }
+.stage .dot-buttons button.sound-toggle.gear:active { padding-bottom: 0; box-shadow: var(--edge); }
+
+/* ---------- 설정 창 ---------- */
+
+/* 창이 뒤의 제목이나 버튼을 반만 가리지 않게, 열려 있는 동안 치워 둡니다 */
+.menu.settings-open > h1, .menu.settings-open > .modes, .menu.settings-open > .account,
+.stage.settings-open > .overlay { visibility: hidden; }
+.menu.settings-open:not(.tall) > .chase { opacity: 0; } /* 가로로 긴 창에서는 발만 창 아래로 나옵니다 */
+
+.settings-window {
+    --u: 1px;
+    --ink: #14283f;
+    --pixel: Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    --edge: 0 calc(var(--u) * -4) 0 #0a1626, 0 calc(var(--u) * 4) 0 #0a1626, calc(var(--u) * -4) 0 0 #0a1626, calc(var(--u) * 4) 0 0 #0a1626;
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding-bottom: calc(var(--u) * 64); /* 아래 땅과 소리 버튼 자리 */
+    color: #fff;
+    font: 700 calc(var(--u) * 24)/1.2 var(--pixel);
+    -webkit-text-stroke: .05em currentColor;
+    word-break: keep-all;
+}
+.stage .settings-window { --u: calc(100cqw / 1280); }
+.settings-window * { box-sizing: border-box; }
+
+.settings-panel {
+    display: grid;
+    grid-template-columns: calc(var(--u) * 430) calc(var(--u) * 450);
+    gap: calc(var(--u) * 18) calc(var(--u) * 20);
+    padding: calc(var(--u) * 20) calc(var(--u) * 26) calc(var(--u) * 26);
+    background: var(--ink);
+    box-shadow: 0 calc(var(--u) * -8) 0 #fff6dc, 0 calc(var(--u) * 8) 0 #fff6dc, calc(var(--u) * -8) 0 0 #fff6dc, calc(var(--u) * 8) 0 0 #fff6dc;
+}
+
+/* 소리를 꺼 둔 동안에는 왼쪽에 한 줄만 있으므로 좁힙니다 */
+.settings-panel:has(.options > :only-child) { grid-template-columns: calc(var(--u) * 300) calc(var(--u) * 450); }
+
+.settings-window .settings-panel h2 {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: #ffd23f;
+    font: 700 calc(var(--u) * 48)/1 'Galmuri Title', var(--pixel);
+    text-align: center;
+}
+
+.settings-window .plate { padding: calc(var(--u) * 16) calc(var(--u) * 20) calc(var(--u) * 12); background: #1f3a59; }
+.settings-window .options { display: flex; flex-direction: column; justify-content: space-evenly; }
+.settings-window .row { display: flex; align-items: center; height: calc(var(--u) * 60); }
+.settings-window .name { width: calc(var(--u) * 154); white-space: nowrap; }
+.settings-window .value { margin-left: auto; width: calc(var(--u) * 36); text-align: right; color: #ffd23f; }
+
+/* 열 칸짜리 막대. 칸 사이는 판 색으로 덮어 끊습니다 */
+.settings-window .level {
+    appearance: none;
+    width: calc(var(--u) * 200);
+    height: calc(var(--u) * 32);
+    margin: 0;
+    border-radius: 0;
+    background:
+        repeating-linear-gradient(90deg, transparent 0 calc(var(--u) * 16), #1f3a59 calc(var(--u) * 16) calc(var(--u) * 20)),
+        linear-gradient(#ffd23f, #ffd23f) 0 0 / calc(var(--fill) * 100%) 100% no-repeat,
+        #0f2036;
+    cursor: pointer;
+}
+.settings-window .level::-webkit-slider-thumb { appearance: none; width: 1px; height: 100%; opacity: 0; }
+.settings-window .level::-moz-range-thumb { width: 1px; height: 100%; border: 0; opacity: 0; }
+
+.settings-window button.switch {
+    width: calc(var(--u) * 96);
+    height: calc(var(--u) * 44);
+    padding: 0 0 calc(var(--u) * 6);
+    border: 0;
+    border-radius: 0;
+    background: #8fa3b8;
+    color: var(--ink);
+    font: 700 calc(var(--u) * 22)/1 var(--pixel);
+    -webkit-text-stroke: inherit;
+    box-shadow: inset 0 calc(var(--u) * -6) 0 #61758a, var(--edge);
+    cursor: pointer;
+}
+.settings-window button.switch[aria-checked=true] { background: #ffd23f; box-shadow: inset 0 calc(var(--u) * -6) 0 #c98a12, var(--edge); }
+
+.settings-window .keys {
+    display: grid;
+    grid-template-columns: 1fr calc(var(--u) * 150) 1fr;
+    gap: calc(var(--u) * 3) 0;
+    align-items: center;
+    justify-items: center;
+    text-align: center;
+}
+.settings-window .who { padding: calc(var(--u) * 3) calc(var(--u) * 16); }
+.settings-window .who.p1 { background: #1c6fd1; }
+.settings-window .who.p2 { background: #c93a26; }
+.settings-window .action { display: flex; justify-content: center; white-space: nowrap; font-size: calc(var(--u) * 20); }
+
+.settings-window button.slot {
+    --dot: calc(var(--u) * 3);
+    display: grid;
+    place-items: center;
+    padding: calc(var(--u) * 3) calc(var(--u) * 6);
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    transform: none;
+    cursor: pointer;
+}
+.settings-window button.slot:hover { background: rgba(255, 246, 220, .18); }
+.settings-window button.slot.waiting { background: #ffd23f; }
+.settings-window .waiting .cap { animation: key-wait .8s steps(1) infinite; }
+@keyframes key-wait { 50% { background-position-y: 100%; } }
+
+.settings-window p.say { height: 1.3em; margin: calc(var(--u) * 10) 0 0; color: #fff6dc; font-size: calc(var(--u) * 19); line-height: 1.3; text-align: center; white-space: nowrap; }
+.settings-window p.say.warn { color: #ff9c86; }
+
+.settings-window .acts { grid-column: 1 / -1; display: flex; justify-content: center; gap: calc(var(--u) * 24); }
+.settings-window button.act {
+    height: calc(var(--u) * 60);
+    padding: 0 calc(var(--u) * 28) calc(var(--u) * 8);
+    border: 0;
+    border-radius: 0;
+    background: #fff6dc;
+    color: var(--ink);
+    font: 700 calc(var(--u) * 24)/1 var(--pixel);
+    -webkit-text-stroke: .04em currentColor;
+    white-space: nowrap;
+    box-shadow: inset 0 calc(var(--u) * -8) 0 #c99a5b, var(--edge);
+    cursor: pointer;
+}
+.settings-window button.act.go { background: #ffd23f; box-shadow: inset 0 calc(var(--u) * -8) 0 #c98a12, var(--edge); }
+.settings-window button.act:active { transform: none; padding-bottom: 0; box-shadow: var(--edge); }
+.settings-window button:focus-visible, .settings-window input:focus-visible {
+    outline: calc(var(--u) * 3) solid #fff;
+    outline-offset: calc(var(--u) * 5);
+    border-radius: 0;
+}
+
+/* 위아래 키와 이름표에 닿지 않게 키캡에 바짝 붙입니다 */
+.settings-window button.slot:focus-visible { outline-width: calc(var(--u) * 2); outline-offset: calc(var(--u) * -1); }
+
+/* 세로로 긴 창 */
+.menu.tall .settings-panel { grid-template-columns: calc(var(--u) * 480); }
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-window .waiting .cap { animation: none; }
+}

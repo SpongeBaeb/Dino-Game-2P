@@ -7,6 +7,7 @@
     <title>DinoJam - Main Menu</title>
     <link rel="stylesheet" href="css/menu.css">
     <link rel="stylesheet" href="css/sound.css">
+    <link rel="stylesheet" href="css/settings.css">
 </head>
 
 <body>
@@ -19,6 +20,7 @@
             <div class="dino red" id="red"></div>
             <div class="dino blue bite" id="blue"></div>
             <img class="meat" id="meat" src="assets/menu/meat.png" alt="">
+            <div class="steve" id="steve" hidden></div>
         </div>
 
         <h1>DinoJam</h1>
@@ -28,7 +30,12 @@
             <a href="single.html">Single Player</a>
             <a href="leaderboard.html">Leaderboard</a>
         </nav>
-        <p class="credit">Developed by Steve</p>
+        <div class="credit">
+            <button type="button" id="credit">
+                <canvas class="egg" id="egg" width="9" height="11" aria-hidden="true"></canvas>
+                <span class="plank">Developed by <b>Steve</b></span>
+            </button>
+        </div>
 
         <div class="account" id="guest">
             <a href="login.html">Login</a>
@@ -40,9 +47,15 @@
         </div>
     </main>
 
+    <script src="js/settings.js"></script>
+    <script src="js/keycap.js"></script>
+    <script src="js/settings-window.js"></script>
     <script src="js/sound-effects.js"></script>
     <script src="js/sound.js"></script>
+    <script src="js/music-tracks.js"></script>
+    <script src="js/music.js"></script>
     <script src="js/menu-chase.js"></script>
+    <script src="js/steve-egg.js"></script>
     <script src="js/menu.js"></script>
 </body>
 

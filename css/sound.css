@@ -1,19 +1,24 @@
 /*
- * 소리 끄는 버튼. 모든 화면에서 같은 자리(오른쪽 아래 흙 위)에 있고, --u는 1280 너비로 그린 화면의 1px입니다.
+ * 음악과 효과음을 끄는 버튼. 모든 화면에서 같은 자리(오른쪽 아래 흙 위)에 있고, --u는 1280 너비로 그린 화면의 1px입니다.
  * 스피커 그림은 js/sound.js가 그립니다.
  */
-.menu { --u: 1px; }
-.stage { --u: calc(100cqw / 1280); }
-
-button.sound-toggle.sound-toggle.sound-toggle {
+.sound-buttons {
     --u: calc(1px * var(--s, 1));
     position: absolute;
     z-index: 5;
     right: calc(var(--u) * 14);
     bottom: calc(var(--u) * 10);
+    display: flex;
+    gap: calc(var(--u) * 14);
+}
+
+.menu .sound-buttons { --u: 1px; }
+.stage .sound-buttons { --u: calc(100cqw / 1280); }
+
+button.sound-toggle.sound-toggle.sound-toggle {
     display: grid;
     place-items: center;
-    width: calc(var(--u) * 52);
+    width: calc(var(--u) * 48);
     height: calc(var(--u) * 40);
     padding: 0;
     border: 0;
@@ -25,9 +30,8 @@ button.sound-toggle.sound-toggle.sound-toggle {
     cursor: pointer;
 }
 
-.stage button.sound-toggle.sound-toggle { --u: calc(100cqw / 1280); }
 .sound-toggle svg { width: calc(var(--u) * 32); height: calc(var(--u) * 28); fill: #fff6dc; }
 .sound-toggle.off svg { fill: #8fa3b8; }
-.sound-toggle.off .waves { fill: #ff8a70; }
+.sound-toggle.off .mark { fill: #ff8a70; }
 .sound-toggle:hover svg { fill: #ffd23f; }
 button.sound-toggle:focus-visible { outline: calc(var(--u) * 4) solid #ffd23f; outline-offset: calc(var(--u) * 5); }

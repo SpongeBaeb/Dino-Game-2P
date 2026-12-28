@@ -16,8 +16,6 @@ const LevelPicker = (() => {
         { id: 'normal', name: '보통', shout: '배고파!', color: [240, 146, 43] },
         { id: 'hard', name: '어려움', shout: '다 내놔!!', color: [181, 21, 43] }
     ];
-    const MOVE = { KeyW: -1, ArrowUp: -1, KeyS: 1, ArrowDown: 1 };
-    const LABEL = { KeyW: 'W', ArrowUp: 'W', KeyS: 'S', ArrowDown: 'S' };
     const BITE_AT = 32; // 고른 뒤 이빨이 닫히기 시작할 때까지
     const LEAVE = 52; // 고른 뒤 경기로 넘어가기까지
 
@@ -83,9 +81,11 @@ const LevelPicker = (() => {
     function keycap(ctx, label, x, y, down) {
         const w = label.length > 1 ? 76 : 32, sy = down ? 16 : 0, img = pictures.keys;
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(img, 60, sy, 7, 16, x, y, 15, 34);
-        ctx.drawImage(img, 67, sy, 1, 16, x + 15, y, w - 30, 34);
-        ctx.drawImage(img, 68, sy, 7, 16, x + w - 15, y, 15, 34);
+        if (img.complete && img.naturalWidth) {
+            Pixels.image(ctx, img, 60, sy, 7, 16, x, y, 15, 34);
+            Pixels.image(ctx, img, 67, sy, 1, 16, x + 15, y, w - 30, 34);
+            Pixels.image(ctx, img, 68, sy, 7, 16, x + w - 15, y, 15, 34);
+        }
         text(ctx, label, x + w / 2, y + (down ? 18 : 13), w > 32 ? 14 : 16, INK);
         return w + 4;
     }
@@ -165,6 +165,8 @@ const LevelPicker = (() => {
 
     function open(view, { char, level = 'normal', onPick, back }) {
         const s = { t: 0, index: LEVELS.findIndex(l => l.id === level), since: 60, picked: -1, pressed: {}, spots: [] };
+        const keys = Settings.pickKeys(['p1', 'p2']);
+        const [upName, downName, okName] = ['up', 'down', 'ok'].map(action => Settings.keyName(Settings.key('p1', action)));
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
         const heads = LEVELS.map(() => DinoFaces.create(char));
@@ -200,12 +202,13 @@ const LevelPicker = (() => {
 
         function onKey(e) {
             if (e.ctrlKey || e.metaKey || e.altKey) return;
-            if (MOVE[e.code]) {
-                choose(Math.min(2, Math.max(0, s.index + MOVE[e.code])));
-                s.pressed[LABEL[e.code]] = 8;
-            } else if (e.code === 'Space' || e.code === 'Enter') {
+            const step = keys.wall.includes(e.code) ? -1 : keys.meat.includes(e.code) ? 1 : 0; // 위아래 키
+            if (step) {
+                choose(Math.min(2, Math.max(0, s.index + step)));
+                s.pressed[step < 0 ? upName : downName] = 8;
+            } else if (keys.ok.includes(e.code)) {
                 if (!e.repeat) { // 캐릭터를 고를 때 누르고 있던 키로 바로 넘어가지 않게 합니다
-                    s.pressed['스페이스'] = 8;
+                    s.pressed[okName] = 8;
                     confirm();
                 }
             } else return;
@@ -293,7 +296,7 @@ const LevelPicker = (() => {
                 levelName(ctx, i, 150, mid - 40, 2.5, '#ffffff');
                 text(ctx, l.shout, 150, mid + 18 - hop, 44, YELLOW, { outline: 12 });
             });
-            hints(ctx, [[['W', 'S'], '고르기'], [['스페이스'], '결정']], s.pressed);
+            hints(ctx, [[[upName, downName], '고르기'], [[okName], '결정']], s.pressed);
             bite(ctx, (s.picked - BITE_AT) / 16);
         }
 

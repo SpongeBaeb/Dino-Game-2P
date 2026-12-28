@@ -210,7 +210,7 @@ const Walls = (() => {
         const tall = rise(age), wide = 1 + (1 - tall) * .35;
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.translate(x + w / 2, base);
+        ctx.translate(x + w / 2, Pixels.snap(ctx, x, base, 0, 0)[1]); // 벽 밑과 흙 사이가 비치지 않게
         ctx.save();
         ctx.scale((flip ? -1 : 1) * DOT * wide, DOT * tall);
         ctx.drawImage(img, -COLS / 2, -img.height);
@@ -218,8 +218,7 @@ const Walls = (() => {
         // 밀려 올라온 흙
         const mound = [[-7, 0, 14, 1, '#5a3a20'], [-6, -1, 2, 1, '#8a5a32'], [4, -1, 3, 1, '#8a5a32'], [-6, 0, 3, 1, '#a8733f'], [2, 0, 3, 1, '#8a5a32']];
         for (const [mx, my, mw, mh, color] of mound) {
-            ctx.fillStyle = color;
-            ctx.fillRect(mx * DOT, my * DOT, mw * DOT, mh * DOT);
+            Pixels.rect(ctx, color, mx * DOT, my * DOT, mw * DOT, mh * DOT);
         }
         if (age >= 0 && age < 26) for (let i = 0; i < 9; i++) {
             const vx = (wild(i, 12.9) - .5) * 5, vy = 2.5 + wild(i, 78.2) * 3;

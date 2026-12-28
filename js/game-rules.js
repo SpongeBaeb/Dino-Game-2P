@@ -41,10 +41,10 @@
         MAX_COOLDOWN_TICKS: 60,
         MIN_COOLDOWN_TICKS: 12,
 
-        // 공격자
+        // 공격자: 대기 없이 매 틱 서서히 회복 (초당 36)
         MAX_STAMINA: 100,
-        REGEN_PER_TICK: 5,
-        REGEN_WAIT_TICKS: 60,
+        REGEN_PER_TICK: 0.6,
+        REGEN_WAIT_TICKS: 0,
         FIRE_COST: 20,
         FIRE_EXTRA_SPEED: 3,
         FIRE_Y: 70,
@@ -62,6 +62,9 @@
         BIG_WALL_COST: 55,
         BIG_WALL_CHARGE_TICKS: 24,
 
+        // 조금 일찍 누른 점프와 파이어볼은 이만큼 기억했다가, 할 수 있게 되는 순간 합니다
+        EARLY_PRESS_TICKS: 6,
+
         // 점수는 버틴 시간만 셉니다. 회피에도 점수를 주면 1라운드에 만점을 넘긴 P1이
         // 2라운드에 공격하지 않기만 해도 이겨서, 먼저 뛰는 쪽이 유리해집니다.
         SURVIVE_POINTS_PER_SECOND: 10
@@ -78,7 +81,7 @@
             roundTick: 0, // 이번 라운드에서 실제로 플레이한 시간
             scores: { p1: 0, p2: 0 },
             held: { p1: false, p2: false }, // 아래 키를 누르고 있는지
-            endReason: null, // 'hit' | 'time' | 'forfeit'
+            endReason: null, // 'hit' | 'time' | 'passed'(2라운드 주자가 1라운드 기록을 넘음) | 'forfeit'
             forfeitedBy: null
         };
         resetRound(match);
@@ -89,7 +92,7 @@
         match.dodged = 0;
         match.nextObstacleId = 1;
         match.obstacles = [];
-        match.runner = { x: R.RUNNER_X, y: R.GROUND_Y, vy: 0, jumps: 0, sliding: false };
+        match.runner = { x: R.RUNNER_X, y: R.GROUND_Y, vy: 0, jumps: 0, sliding: false, earlyJump: 0 };
         match.attacker = {
             x: R.ATTACKER_X, y: R.GROUND_Y, vy: 0, recoil: 0,
             stamina: R.MAX_STAMINA,
@@ -98,7 +101,9 @@
             wallCooldown: 0,
             charging: false,
             chargeTicks: 0,
-            released: false
+            released: false,
+            earlyFire: 0,
+            wallWaiting: false // 아직 충전할 수 없을 때 누른 아래 키를 계속 누르고 있는지
         };
     }
 
@@ -133,7 +138,7 @@
      *   'up'      주자: 점프, 2단 점프        공격자: 파이어볼
      *   'down'    주자: 슬라이드, 빠른 낙하   공격자: 벽 충전 시작
      *   'release' 아래 키를 뗌: 슬라이드 끝 / 벽 발사
-     * 실제로 반영됐으면 true를 돌려줍니다.
+     * 바로 반영됐으면 true를 돌려줍니다. 조금 일찍 눌러 기억해 둔 입력은 false입니다.
      */
     function input(match, player, action) {
         if (player !== 'p1' && player !== 'p2') return false;
@@ -147,13 +152,18 @@
 
     function runnerInput(runner, action) {
         if (action === 'up') {
-            if (runner.jumps >= R.MAX_JUMPS) return false;
+            if (runner.jumps >= R.MAX_JUMPS) {
+                runner.earlyJump = R.EARLY_PRESS_TICKS;
+                return false;
+            }
+            runner.earlyJump = 0;
             runner.vy = R.JUMP_SPEED;
             runner.jumps++;
             return true;
         }
         if (action === 'down') {
             runner.sliding = true;
+            runner.earlyJump = 0; // 나중에 누른 키를 따릅니다
             if (runner.y > R.GROUND_Y) runner.vy = R.FAST_FALL_SPEED;
             return true;
         }
@@ -167,7 +177,11 @@
     function attackerInput(match, action) {
         const a = match.attacker;
         if (action === 'up') {
-            if (a.fireCooldown > 0 || a.stamina < R.FIRE_COST) return false;
+            if (a.fireCooldown > 0 || a.stamina < R.FIRE_COST) {
+                a.earlyFire = R.EARLY_PRESS_TICKS;
+                return false;
+            }
+            a.earlyFire = 0;
             a.stamina -= R.FIRE_COST;
             a.fireCooldown = cooldownTicks(match);
             a.idleTicks = 0;
@@ -177,19 +191,51 @@
             return true;
         }
         if (action === 'down') {
-            if (a.charging || a.stamina < R.SMALL_WALL_COST) return false;
-            a.charging = true;
-            a.chargeTicks = 0;
-            a.released = false;
+            if (a.charging || a.stamina < R.SMALL_WALL_COST) {
+                a.wallWaiting = true;
+                return false;
+            }
+            startCharge(a);
             return true;
         }
         if (action === 'release') {
+            if (a.wallWaiting) {
+                a.wallWaiting = false;
+                if (a.charging || a.stamina < R.SMALL_WALL_COST) return false;
+                startCharge(a);
+            }
             if (!a.charging) return false;
             a.released = true; // 쿨다운이 남아 있으면 끝나는 순간 나갑니다
             if (a.wallCooldown <= 0) spawnWall(match);
             return true;
         }
         return false;
+    }
+
+    function startCharge(a) {
+        a.charging = true;
+        a.chargeTicks = 0;
+        a.released = false;
+        a.wallWaiting = false;
+    }
+
+    /**
+     * 조금 일찍 눌러 기억해 둔 입력을 할 수 있게 됐으면 합니다.
+     * 한 틱이 다 끝난 뒤에 하므로, 할 수 있게 된 바로 그 순간에 정확히 누른 것과 똑같습니다.
+     * 그래서 새로 가능해지는 공격이나 회피는 없습니다.
+     */
+    function applyEarlyInputs(match) {
+        const { runner, attacker } = match;
+        if (runner.earlyJump > 0) {
+            if (runner.jumps < R.MAX_JUMPS) runnerInput(runner, 'up');
+            else runner.earlyJump--;
+        }
+        if (attacker.earlyFire > 0) {
+            if (attacker.fireCooldown <= 0 && attacker.stamina >= R.FIRE_COST) attackerInput(match, 'up');
+            else attacker.earlyFire--;
+        }
+        // 누르고 있는 벽은 큰 벽을 낼 수 있을 때까지 기다립니다. 충전을 시작하면 스태미나가 더 차지 않습니다
+        if (attacker.wallWaiting && !attacker.charging && attacker.stamina >= R.BIG_WALL_COST) startCharge(attacker);
     }
 
     function addObstacle(match, type, y, w, h) {
@@ -304,9 +350,13 @@
         match.scores[runnerId(match)] =
             Math.floor(match.roundTick * R.SURVIVE_POINTS_PER_SECOND / R.TICKS_PER_SECOND);
 
-        if (!judge) return;
-        if (hit) endRound(match, 'hit');
-        else if (match.roundTick >= R.ROUND_TICKS) endRound(match, 'time');
+        if (judge) {
+            // 2라운드 주자가 1라운드 기록을 넘으면 승부가 뒤집힐 수 없으므로 바로 끝냅니다
+            if (match.round === 2 && match.scores.p2 > match.scores.p1) return endRound(match, 'passed');
+            if (hit) return endRound(match, 'hit');
+            if (match.roundTick >= R.ROUND_TICKS) return endRound(match, 'time');
+        }
+        applyEarlyInputs(match);
     }
 
     function setPhase(match, phase) {
@@ -348,6 +398,6 @@
     return {
         RULES, createMatch, input, step, forfeit, winner, clone,
         runnerId, attackerId, roleOf, speed, obstacleSpeed, cooldownTicks,
-        secondsLeft, bigWallReady, runnerBox, overlaps, screenX
+        secondsLeft, bigWallReady, runnerInput, fall, runnerBox, overlaps, screenX
     };
 });

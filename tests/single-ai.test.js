@@ -13,7 +13,7 @@ function seeded(seed) {
     };
 }
 
-/** p1(사람 역할)은 humanLevel, p2는 aiLevel로 한 경기를 끝까지 진행한다 */
+/** p1은 humanLevel, p2는 aiLevel로 한 경기를 끝까지 진행한다 */
 function playMatch(humanLevel, aiLevel, seed) {
     const rng = seeded(seed);
     const match = GameRules.createMatch();
@@ -65,9 +65,13 @@ test('AI 주자는 첫 불덩이와 큰 벽을 피한다', () => {
 
 test('어려운 AI일수록 오래 버티고, 상대를 더 빨리 맞힌다', () => {
     const levels = ['easy', 'normal', 'hard'];
+    // 2라운드는 1라운드 기록을 넘으면 끝나므로, 버티는 실력은 AI가 먼저 뛰는 1라운드 점수로 잽니다
     const results = levels.map(level => {
-        const games = Array.from({ length: 80 }, (_, i) => playMatch('normal', level, i + 1).match);
-        return { ai: average(games.map(m => m.scores.p2)), human: average(games.map(m => m.scores.p1)) };
+        const seeds = Array.from({ length: 80 }, (_, i) => i + 1);
+        return {
+            ai: average(seeds.map(seed => playMatch(level, 'normal', seed).match.scores.p1)),
+            human: average(seeds.map(seed => playMatch('normal', level, seed).match.scores.p1))
+        };
     });
     assert.ok(results[0].ai < results[1].ai && results[1].ai < results[2].ai, JSON.stringify(results));
     assert.ok(results[0].human > results[1].human && results[1].human > results[2].human, JSON.stringify(results));
