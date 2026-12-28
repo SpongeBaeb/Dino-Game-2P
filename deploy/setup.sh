@@ -1,7 +1,7 @@
 #!/bin/bash
 # DinoJam 서버 설치 (Ubuntu 24.04). 게임 서버, PostgreSQL, HTTPS를 한 컴퓨터에 설치합니다.
-# Oracle Cloud에서 서버를 만들 때 "cloud-init script" 칸에 이 파일을 통째로 붙여 넣으면 처음 켜질 때 실행됩니다.
-# 여러 번 실행해도 DB와 비밀키는 그대로 남습니다. 진행 기록: /var/log/cloud-init-output.log
+# 네이버 클라우드에서는 Init Script에 deploy/ncloud-init.sh를 넣으면 서버가 처음 켜질 때 실행됩니다.
+# 여러 번 실행해도 DB와 비밀키는 그대로 남습니다.
 set -euo pipefail
 
 REPO=https://github.com/SpongeBaeb/Dino-Game-2P.git
@@ -12,10 +12,19 @@ APP=/opt/dinojam
 ENV_FILE=/etc/dinojam.env
 export DEBIAN_FRONTEND=noninteractive
 
+# 메모리가 1GB인 서버에서 설치 중에 멈추지 않게 합니다
+if [ ! -f /swapfile ] && [ -z "$(swapon --show --noheadings)" ]; then
+    fallocate -l 1G /swapfile
+    chmod 600 /swapfile
+    mkswap /swapfile
+    swapon /swapfile
+    echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
 apt-get update
 apt-get install -y git curl openssl iptables postgresql nodejs npm caddy
 
-# Oracle의 Ubuntu 이미지는 22번 포트만 열려 있습니다
+# 서버 안의 방화벽이 80과 443번 포트를 막는 이미지도 있습니다. 네이버 클라우드의 ACG에서도 두 포트를 열어야 합니다
 for port in 80 443; do
     iptables -C INPUT -p tcp --dport "$port" -j ACCEPT 2>/dev/null ||
         iptables -I INPUT -p tcp --dport "$port" -j ACCEPT
