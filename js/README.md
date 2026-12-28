@@ -15,7 +15,7 @@
 | `steve-egg.js` | 메인 화면의 제작자 팻말과 이스터 에그 |
 | `dino-run.js` | 서버와 연결이 끊긴 동안 혼자 하는 달리기의 규칙. 그리기는 `game-view.js`의 `showOffline` |
 | `pterosaur.js` | 그 달리기에 나오는 익룡의 그림 |
-| `puff.js` | 더블 점프할 때 꽁무니에서 나오는 방귀 구름 |
+| `double-jump.js` | 공룡마다 다른 더블 점프의 몸짓과 효과(로켓, 얼음 발판, 번개, 독가스). 높이와 판정은 모두 같다 |
 | `tiers.js` | MMR 등급의 이름, 색, 기준 점수. 서버도 쓴다. 기준은 `tools/simulate-mmr.js`로 정했다 |
 | `sound-effects.js` | 모든 효과음의 악보와 합성기. 녹음 파일 없이 코드로 만든다 |
 | `settings.js` | 화면 흔들림과 조작 키의 설정값과 저장 |
