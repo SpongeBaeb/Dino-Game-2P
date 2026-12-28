@@ -10,6 +10,7 @@ Desktop.ini
 # IDEs
 .vscode/
 .idea/
+.vs/
 *.swp
 *.swo
 
