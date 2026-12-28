@@ -213,17 +213,29 @@
         return Math.sqrt(most);
     }
 
-    function render({ vol = 1, layers }) {
-        const seconds = Math.max(...layers.map(l => (l.at || 0) + l.dur));
-        const out = new Float32Array(Math.ceil(seconds * SAMPLE_RATE) + 1);
-        layers.forEach((layer, i) => addLayer(out, layer, 7 + i * 31));
+    /** 층 하나만 만듭니다(음악의 음 하나) */
+    function layer(options) {
+        const out = new Float32Array(Math.ceil(options.dur * SAMPLE_RATE) + 1);
+        addLayer(out, options, 7);
+        return out;
+    }
+
+    /** 정한 크기로 맞춥니다. 너무 큰 순간은 부드럽게 눌러 1을 넘지 않게 합니다 */
+    function level(out, vol) {
         const gain = LOUDNESS * vol / (loudness(out) || 1);
         for (let i = 0; i < out.length; i++) {
             const v = out[i] * gain, over = Math.abs(v) - .6;
-            out[i] = over > 0 ? Math.sign(v) * (.6 + .35 * Math.tanh(over / .35)) : v; // 너무 큰 순간은 부드럽게 눌러 1을 넘지 않게
+            out[i] = over > 0 ? Math.sign(v) * (.6 + .35 * Math.tanh(over / .35)) : v;
         }
         return out;
     }
 
-    return { SAMPLE_RATE, EFFECTS, render, loudness };
+    function render({ vol = 1, layers }) {
+        const seconds = Math.max(...layers.map(l => (l.at || 0) + l.dur));
+        const out = new Float32Array(Math.ceil(seconds * SAMPLE_RATE) + 1);
+        layers.forEach((one, i) => addLayer(out, one, 7 + i * 31));
+        return level(out, vol);
+    }
+
+    return { SAMPLE_RATE, EFFECTS, render, layer, level, loudness };
 });

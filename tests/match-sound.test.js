@@ -4,13 +4,21 @@ const GameRules = require('../js/game-rules.js');
 const MatchSound = require('../js/match-sound.js');
 const SoundEffects = require('../js/sound-effects.js');
 
+const MusicTracks = require('../js/music-tracks.js');
+
 const R = GameRules.RULES;
 
 function listen() {
-    const heard = [], stopped = [];
-    const follower = MatchSound.create({ play(name) { heard.push(name); return { stop() { stopped.push(name); } }; } });
+    const heard = [], stopped = [], songs = [];
+    let song = null, fast = false;
+    const music = {
+        play(name) { if (song !== name) { songs.push(name); fast = false; } song = name; },
+        hurry(on) { if (on && !fast) songs.push('hurry'); fast = on; },
+        stop() { if (song) songs.push('stop'); song = null; }
+    };
+    const follower = MatchSound.create({ play(name) { heard.push(name); return { stop() { stopped.push(name); } }; } }, music);
     return {
-        heard, stopped,
+        heard, stopped, songs,
         look(match, owner = null) { follower.follow(match, { owner, boom: 14, drop: 20, snatch: 80 }); },
         take() { return heard.splice(0); }
     };
@@ -93,6 +101,24 @@ test('고기를 지켜 내면 화산 대신 웃는다', () => {
     ear.take();
     run(match, ear, 100, 'p2');
     assert.deepStrictEqual(ear.heard.filter(name => name !== 'hurry'), ['survive', 'laugh']);
+});
+
+test('음악은 낮, 라운드 끝의 정적, 밤 순서로 바뀐다', () => {
+    const { match, ear } = playing();
+    while (match.round === 1) run(match, ear, 1, 'p2'); // 공격이 없어 60초를 버팁니다
+    assert.deepStrictEqual(ear.songs, ['day', 'hurry', 'stop', 'night']);
+});
+
+test('배경음악은 마디 수가 맞고 효과음보다 작다', () => {
+    for (const [name, track] of Object.entries(MusicTracks.TRACKS)) {
+        const bars = track.chords.split(' ').length;
+        assert.strictEqual(track.lead.length, bars, name);
+        assert.ok(track.lead.every(bar => bar.split(' ').length === 8), name);
+        const work = MusicTracks.renderer(track);
+        while (work.step());
+        const loud = SoundEffects.loudness(work.data) / .16;
+        assert.ok(loud > .25 && loud < SoundEffects.EFFECTS.jump.vol, `${name} 크기 ${loud}`);
+    }
 });
 
 test('온라인에서 장면이 잠깐 되돌아가도 같은 소리가 두 번 나지 않는다', () => {

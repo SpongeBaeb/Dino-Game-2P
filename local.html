@@ -7,7 +7,11 @@
     <title>DinoJam - 로컬 2인</title>
     <link rel="stylesheet" href="css/game-view.css">
     <link rel="stylesheet" href="css/sound.css">
+    <link rel="stylesheet" href="css/settings.css">
     <script src="js/game-rules.js"></script>
+    <script src="js/settings.js"></script>
+    <script src="js/keycap.js"></script>
+    <script src="js/settings-window.js"></script>
     <script src="js/fireball.js"></script>
     <script src="js/scenery.js"></script>
     <script src="js/walls.js"></script>
@@ -15,8 +19,11 @@
     <script src="js/skins.js"></script>
     <script src="js/versus.js"></script>
     <script src="js/campfire.js"></script>
+    <script src="js/puff.js"></script>
     <script src="js/sound-effects.js"></script>
     <script src="js/sound.js"></script>
+    <script src="js/music-tracks.js"></script>
+    <script src="js/music.js"></script>
     <script src="js/match-sound.js"></script>
     <script src="js/game-view.js"></script>
 </head>
@@ -32,8 +39,8 @@
             view.drawBackdrop();
             view.pickCharacters({
                 players: [
-                    { id: 'p1', label: 'P1', keys: { left: 'KeyA', right: 'KeyD', ok: 'Space', meat: 'KeyS' } },
-                    { id: 'p2', label: 'P2', keys: { left: 'ArrowLeft', right: 'ArrowRight', ok: ['Enter', 'NumpadEnter'], meat: 'ArrowDown' } }
+                    { id: 'p1', label: 'P1', keys: Settings.pickKeys(['p1']) },
+                    { id: 'p2', label: 'P2', keys: Settings.pickKeys(['p2']) }
                 ],
                 back: toMenu,
                 onDone: startMatch
@@ -45,8 +52,7 @@
                 chars,
                 skins,
                 names,
-                keys: { p1: { up: 'W', down: 'S' }, p2: { up: '↑', down: '↓' } },
-                controls: { KeyW: ['p1', 'up'], KeyS: ['p1', 'down'], ArrowUp: ['p2', 'up'], ArrowDown: ['p2', 'down'] },
+                hands: { p1: ['p1'], p2: ['p2'] },
                 pauseButtons: [toMenu],
                 onFinish(match) {
                     const winner = GameRules.winner(match);

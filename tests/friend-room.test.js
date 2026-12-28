@@ -2,6 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { EventEmitter } = require('node:events');
 const attachLobby = require('../server/multiplayer/lobby.js');
+const { createGuest } = require('../server/multiplayer/guest.js');
+const GameRules = require('../js/game-rules.js');
+const { RATED_PER_DAY } = require('../server/multiplayer/mmr.js');
+
+const KEY = '0123456789abcdef'.repeat(2);
 
 /** 소켓 서버를 흉내 냅니다. connect(이름)은 { say(이벤트, 값), last(이벤트), drop() }을 돌려줍니다. */
 async function lobby(t, options = {}) {
@@ -10,17 +15,18 @@ async function lobby(t, options = {}) {
     io.use = fn => { guard = fn; };
     const saved = [];
     const attached = attachLobby(io, {
-        authenticate: async token => ({ userId: token, username: token, mmr: 1000 }),
-        saveResult: async result => { saved.push(result); return { p1: 990, p2: 990, [result.winner]: 1010 }; },
+        authenticate: async ({ token, guest, key }) => (token ? { userId: token, username: token, mmr: 1000 } : createGuest(guest, key)),
+        playedToday: async () => 0,
+        saveResult: async result => { saved.push(result); return { p1: { mmr: 990, games: 3 }, p2: { mmr: 990, games: 30 }, [result.winner]: { mmr: 1010, games: 10 } }; },
         ...options
     });
     const drops = [];
     t.after(() => { drops.forEach(drop => drop()); attached.close(); });
-    async function connect(name) {
+    async function connect(name, auth = { token: name }) {
         const incoming = new EventEmitter();
         const got = [];
         const socket = {
-            data: {}, handshake: { auth: { token: name } },
+            data: {}, handshake: { auth },
             on: (event, fn) => incoming.on(event, fn),
             emit: (event, data) => got.push({ event, data }),
             disconnect() { incoming.emit('disconnect'); }
@@ -123,6 +129,7 @@ for (const friendly of [true, false]) {
         } else {
             a.say('find');
             b.say('find');
+            await until(() => a.last('found'));
         }
         a.say('pick', 'mort');
         b.say('pick', 'doux');
@@ -141,6 +148,7 @@ test('경기 중에 차단되면 내보내지고 상대가 이긴다', async t =
     const b = await connect('b');
     a.say('find');
     b.say('find');
+    await until(() => b.last('found'));
     a.say('pick', 'mort');
     b.say('pick', 'doux');
     assert.deepStrictEqual(attached.status(), { players: ['a', 'b'], rooms: 1, searching: 0, hosting: 0 });
@@ -151,4 +159,170 @@ test('경기 중에 차단되면 내보내지고 상대가 이긴다', async t =
     assert.strictEqual(saved.length, 1);
     assert.deepStrictEqual(attached.status().players, ['b']);
     assert.strictEqual(attached.kickBanned('a'), false);
+});
+
+/** 두 사람이 고르고, 둘 다 가만히 있다가 경기가 끝까지 갑니다. 기다리지 않도록 한 틱에 여러 틱을 진행합니다. */
+async function playToEnd(t, a, b) {
+    const overs = a.all('over').length;
+    const { step } = GameRules;
+    const fast = t.mock.method(GameRules, 'step', match => { for (let i = 0; i < 200; i++) step(match); });
+    a.say('pick', 'mort');
+    b.say('pick', 'doux');
+    await until(() => a.all('over').length > overs);
+    fast.mock.restore();
+}
+
+async function friends(t) {
+    const all = await lobby(t);
+    const a = await all.connect('a'), b = await all.connect('b');
+    a.say('host');
+    b.say('join', a.last('hosting').code);
+    await playToEnd(t, a, b);
+    return { ...all, a, b };
+}
+
+test('친구와 한 판 더는 둘 다 눌러야 시작하고, 컷신 없이 바로 고른다', async t => {
+    const { a, b, saved } = await friends(t);
+    assert.strictEqual(a.last('over').again, true);
+    a.say('again');
+    a.say('again');
+    assert.strictEqual(a.all('found').length, 1);
+    assert.strictEqual(b.all('againAsked').length, 1);
+    b.say('again');
+    assert.strictEqual(a.all('found').length, 2);
+    assert.strictEqual(b.last('found').greetSeconds, 0);
+    assert.notStrictEqual(a.last('found').you, b.last('found').you);
+    await playToEnd(t, a, b);
+    assert.strictEqual(a.last('over').again, true);
+    assert.strictEqual(saved.length, 0);
+});
+
+for (const [how, go] of [['로비로 가면', p => p.say('leave')], ['접속이 끊기면', p => p.drop()], ['새 방을 만들면', p => p.say('host')], ['다른 상대를 찾으면', p => p.say('find')]]) {
+    test(`결과 창에서 한 사람이 ${how} 한 판 더는 없어진다`, async t => {
+        const { a, b } = await friends(t);
+        a.say('again');
+        b.say('again', go(b));
+        assert.strictEqual(a.all('againGone').length, 1);
+        assert.strictEqual(a.all('found').length, 1);
+    });
+}
+
+test('같은 상대와는 정한 판 수까지만 저장하고, 두 사람에게 미리 알린다', async t => {
+    let played = RATED_PER_DAY - 1;
+    const { connect, saved } = await lobby(t, { playedToday: async () => played, rematchWaitSeconds: 0 });
+    const a = await connect('a'), b = await connect('b');
+    for (const rated of [true, false]) {
+        const before = b.all('found').length;
+        a.say('find');
+        b.say('find');
+        await until(() => b.all('found').length > before);
+        assert.strictEqual(a.last('found').rated, rated);
+        assert.strictEqual(b.last('found').rated, rated);
+        a.say('pick', 'mort');
+        b.say('pick', 'doux');
+        const overs = a.all('over').length;
+        b.say('leave');
+        await until(() => a.all('over').length > overs);
+        assert.strictEqual(a.last('over').rated, rated);
+        assert.strictEqual(a.last('over').again, false);
+        const { before: from, after } = a.last('over').mmr;
+        assert.strictEqual(after - from, rated ? 10 : 0);
+        played++;
+    }
+    assert.strictEqual(saved.length, 1);
+});
+
+test('방금 만난 상대보다 다른 사람을 먼저 만나고, 아무도 없으면 기다린 뒤 다시 만난다', async t => {
+    const { connect } = await lobby(t, { rematchWaitSeconds: 0.5, leaveWaits: [0] });
+    const a = await connect('a'), b = await connect('b'), c = await connect('c');
+    const meet = async (x, y) => {
+        const before = x.all('found').length;
+        x.say('find');
+        y.say('find');
+        await until(() => x.all('found').length > before);
+        x.say('leave');
+    };
+    await meet(a, b);
+    a.say('find');
+    b.say('find');
+    assert.strictEqual(a.all('found').length, 1);
+    c.say('find');
+    await until(() => c.last('found'));
+    assert.strictEqual(a.all('found').length, 2);
+    assert.strictEqual(b.all('found').length, 1);
+    c.say('leave');
+    b.say('cancel');
+    await meet(a, c); // 둘뿐이면 잠시 뒤 다시 만납니다
+});
+
+test('손님이 끊겼다가 다시 들어오면 기다리던 친구에게 바로 알린다', async t => {
+    const { connect } = await lobby(t);
+    const host = await connect('host'), guest = await connect('guest', { guest: 'a', key: KEY });
+    host.say('host');
+    guest.say('join', host.last('hosting').code);
+    await playToEnd(t, host, guest);
+    host.say('again');
+    const back = await connect('guest', { guest: 'a', key: KEY }); // 서버는 아직 옛 연결이 끊긴 줄 모릅니다
+    assert.strictEqual(host.all('againGone').length, 1);
+    assert.ok(back.last('me'));
+});
+
+test('손님은 친구 방에서만 놀 수 있다', async t => {
+    const { connect, saved } = await lobby(t);
+    const guest = await connect('guest', { guest: ' a ', key: KEY }), other = await connect('a');
+    assert.deepStrictEqual(guest.last('me'), { username: '손님 a', mmr: null, guest: true });
+    other.say('find');
+    guest.say('find');
+    assert.strictEqual(guest.last('waiting'), undefined);
+    assert.strictEqual(other.last('found'), undefined);
+    other.say('host');
+    guest.say('join', other.last('hosting').code);
+    await playToEnd(t, guest, other);
+    assert.strictEqual(guest.last('over').mmr.after, null);
+    assert.strictEqual(saved.length, 0);
+});
+
+test('손님 닉네임은 보이는 글자가 있어야 하고 열 글자까지다', () => {
+    for (const bad of ['', '   ', '\u3164', '\u200b\u200b', '...', 7, null, undefined, {}, 'a'.repeat(101)]) assert.strictEqual(createGuest(bad, KEY), null);
+    assert.strictEqual(createGuest('김\u202e  철\n수', KEY).username, '손님 김 철 수');
+    assert.strictEqual(createGuest('가나다라마바사아자차카', KEY).username, '손님 가나다라마바사아자차');
+    for (const bad of [undefined, '', 'x'.repeat(32), KEY + '0', {}]) assert.strictEqual(createGuest('a', bad), null);
+});
+
+test('랭크에서는 상대 이름을 경기가 시작할 때 알려 준다', async t => {
+    const { connect } = await lobby(t);
+    const a = await connect('a'), b = await connect('b');
+    a.say('find');
+    b.say('find');
+    await until(() => a.last('found'));
+    assert.deepStrictEqual(Object.values(a.last('found').names), ['a']);
+    a.say('pick', 'mort');
+    b.say('pick', 'doux');
+    assert.deepStrictEqual(Object.values(a.last('start').names).sort(), ['a', 'b']);
+    b.say('leave');
+    await until(() => a.last('over'));
+    assert.deepStrictEqual(a.last('over').placement, { game: 10, of: 10 });
+});
+
+test('랭크에서 고르다 나간 사람만, 거듭할수록 오래 기다린다', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    const { connect } = await lobby(t, { rematchWaitSeconds: 0 });
+    const other = await connect('other');
+    let quitter = await connect('quitter');
+    for (const [wait, how] of [[30, 'leave'], [120, 'drop'], [600, 'leave'], [600, 'leave']]) {
+        const met = other.all('found').length;
+        other.say('find');
+        quitter.say('find');
+        await until(() => other.all('found').length > met);
+        if (how === 'drop') {
+            quitter.drop();
+            quitter = await connect('quitter');
+        } else quitter.say('leave');
+        quitter.say('find');
+        assert.deepStrictEqual(quitter.last('mustWait'), { seconds: wait });
+        t.mock.timers.tick(wait * 1000);
+    }
+    assert.strictEqual(other.last('mustWait'), undefined);
+    quitter.say('host'); // 기다리는 동안에도 친구 방은 됩니다
+    assert.ok(quitter.last('hosting'));
 });

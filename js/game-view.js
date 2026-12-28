@@ -6,7 +6,7 @@
  *   const view = GameView.mount(element);            // 무대(캔버스와 겹침 화면)를 만든다
  *   const picker = view.pickCharacters({ ... });     // 캐릭터 선택
  *   const game = view.play({ ... });                 // 한 컴퓨터에서 하는 경기(로컬, 싱글)
- *   view.draw(match, { chars, skins, names, keys, you }, part);   // 한 장면만 그리기(온라인). you는 내 쪽 표시
+ *   view.draw(match, { chars, skins, names, keys, you }, part);   // 한 장면만 그리기(온라인). keys는 Settings.labels(), you는 내 쪽 표시
  */
 const GameView = (() => {
     'use strict';
@@ -19,6 +19,7 @@ const GameView = (() => {
     const PICK_SHOW_MS = 750; // 마지막 사람이 고른 뒤 움직임을 보여 주는 시간
     const KNOCK_BACK = 30; // 맞은 공룡이 밀려나는 거리
     const DOT = 64 / 24; // 공룡 그림의 도트 한 칸
+    const TAIL = 16; // 공룡 가운데에서 꽁무니까지
     // 고기가 넘어가는 장면(맞는 장면이 끝난 뒤의 틱): 화산이 터져 놀라고, 놓치고, 알아채고, 새 주인이 물고, 돌아서 달아납니다
     const BOOM_AT = 14, DROP_AT = 20, NOTICE_AT = 50, SNATCH_AT = 80, FLEE_AT = 90, HOME_AT = 124;
     /** assets/faces.png의 줄. 칸은 공룡 넷 x 서 있는 동작 4칸입니다 */
@@ -26,6 +27,7 @@ const GameView = (() => {
     const FACE_ORDER = ['mort', 'doux', 'tard', 'vita'];
     // 맞는 순간: 잠깐 멈췄다가(HIT_STOP) SLOW_END까지 느리게 보여 주고, HIT_SHOW_TICKS에 원래 속도로 돌아옵니다
     const HIT_STOP_TICKS = 6, SLOW_END = 62, SLOW_SPEED = .16, FADE_TICKS = 24;
+    const FULL_SCORE = R.SURVIVE_POINTS_PER_SECOND * R.ROUND_TICKS / R.TICKS_PER_SECOND; // 한 라운드에서 얻을 수 있는 가장 높은 점수
     const COLORS = { p1: '#1c6fd1', p2: '#c93a26', ink: '#14283f' };
     const DISPLAY = "'Supply Center', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif";
     const PIXEL = "Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif";
@@ -41,7 +43,7 @@ const GameView = (() => {
         return img;
     }
     const images = {};
-    for (const name of [...CHARACTERS, 'explosion', 'faces']) images[name] = loadImage(name);
+    for (const name of [...CHARACTERS, 'faces']) images[name] = loadImage(name);
     const ready = img => img.complete && img.naturalWidth > 0;
 
     /** 잠깐 재생하는 움직임. 움직임 줄이기 설정에서는 재생하지 않습니다. */
@@ -78,19 +80,7 @@ const GameView = (() => {
         }
     }
 
-    // 도트 키캡. keys.png의 칸 순서이고, 여기 없는 키는 긴 키캡에 이름을 적습니다
-    const CAPS = ['W', 'S', '↑', '↓', 'A', 'D', '←', '→'];
-    const KEY_NAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: '스페이스', Enter: '엔터' };
     const listed = codes => [].concat(codes || []).filter(code => code !== 'NumpadEnter'); // 엔터와 같은 이름이라 한 번만 보여 줍니다
-
-    function keycap(code) {
-        const name = KEY_NAMES[code] || code.replace(/^Key/, '');
-        const known = CAPS.indexOf(name);
-        const cap = el('kbd', known < 0 ? 'cap wide' : 'cap', name);
-        cap.dataset.code = code;
-        if (known >= 0) cap.style.setProperty('--at', known);
-        return cap;
-    }
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -196,12 +186,18 @@ const GameView = (() => {
         return R.MIN_SPEED * t + (R.MAX_SPEED - R.MIN_SPEED) * t * t / (2 * R.ROUND_TICKS);
     }
 
+    const BEST_KEY = 'dinoRunBest';
+    function loadBest() { try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch (error) { return 0; } }
+    function saveBest(value) { try { localStorage.setItem(BEST_KEY, value); } catch (error) { /* 저장이 막힌 브라우저에서는 이번 기록만 보입니다 */ } }
+
     function mount(host) {
         host.classList.add('stage');
         const canvas = el('canvas');
         const overlay = el('div', 'overlay');
         overlay.hidden = true;
-        host.append(canvas, overlay, Sound.button());
+        // 음악 버튼까지 두면 대결 화면의 큰 공룡에 닿습니다. 음악은 N 키나 설정 창에서 끕니다
+        host.append(canvas, overlay, Sound.buttons(['effects']));
+        Music.play('menu');
         const ctx = canvas.getContext('2d', { alpha: false });
         const sharpness = makeSharpness();
         const ground = makeGround();
@@ -309,20 +305,7 @@ const GameView = (() => {
             }
         }
 
-        /**
-         * 공룡 뒤로 번지는 화산빛. 언덕이 어두워진 만큼 공룡이 도드라지게 합니다.
-         * 장애물보다 먼저 그리므로 불덩이나 벽을 가리지 않고, 땅에는 번지지 않습니다.
-         */
-        function halo(cx, bottom, strength) {
-            const y = H - bottom - 30, radius = 60;
-            const light = ctx.createRadialGradient(cx, y, 8, cx, y, radius);
-            for (const [at, alpha] of [[0, .52], [.4, .43], [.7, .17], [1, 0]]) light.addColorStop(at, `rgba(255,190,112,${alpha * strength})`);
-            ctx.fillStyle = light;
-            ctx.fillRect(cx - radius, y - radius, radius * 2, Math.min(radius * 2, H - R.GROUND_Y - y + radius));
-        }
-
-        /** light를 주면 공룡 대신 그 자리의 후광만 그립니다 */
-        function drawDinos(match, info, light = 0) {
+        function drawDinos(match, info) {
             const mirrored = match.round === 2;
             const running = match.phase === 'playing';
             const runFrame = 4 + Math.floor(distance(match) / 30) % 6;
@@ -349,12 +332,9 @@ const GameView = (() => {
                 else frame = blow.landed ? 14 : 16;
             } else if (match.phase === 'roundOver') {
                 runnerY = settle(r.y, match.phaseTick);
-            } else if (!over && r.y > R.GROUND_Y) {
-                frame = r.vy > 0 ? 12 : 8;
-                angle = -r.vy * 2 * Math.PI / 180;
-            } else if (!over && r.sliding) {
-                frame = 18 + Math.floor(distance(match) / 30) % 6;
-                flat = true; // 그림이 판정보다 커서, 납작하게 그려야 머리 위로 지나가는 불덩이와 겹치지 않습니다
+            } else if (!over) {
+                const look = stride(r, distance(match));
+                if (look.flat || r.y > R.GROUND_Y) ({ frame, angle, flat } = look);
             }
             let runnerFlip = mirrored;
             if (scene && scene.runner) {
@@ -365,8 +345,7 @@ const GameView = (() => {
                 frame = act.running ? 4 + Math.floor(after / 3) % 6 : idleFrame;
                 angle = 0;
             }
-            if (light) halo(runnerX, runnerY - 10, light);
-            else if (scene && scene.runner) actor(info.chars[GameRules.runnerId(match)], scene.runner, frame, runnerX, runnerY - 10, runnerFlip);
+            if (scene && scene.runner) actor(info.chars[GameRules.runnerId(match)], scene.runner, frame, runnerX, runnerY - 10, runnerFlip);
             else sprite(images[info.chars[GameRules.runnerId(match)]], frame, 64, runnerX, runnerY - (flat ? 8 : 10), runnerFlip, angle, flat ? .78 : 1);
 
             // 공격자는 앞서 달리다가, 공격할 때만 주자를 돌아봅니다
@@ -378,7 +357,6 @@ const GameView = (() => {
             const attackerY = (act ? act.hop : 0) + (!over ? a.y : match.phase === 'finished' ? R.GROUND_Y : settle(a.y, blow ? slowTicks(match) : match.phaseTick));
             const attackerFrame = running ? runFrame : act && act.running ? 4 + Math.floor(after / 3) % 6 : idleFrame;
             const attackerFlip = act ? act.left !== mirrored : facingRunner !== mirrored;
-            if (light) return halo(attackerX, attackerY - 10, light);
             const attackerId = info.chars[GameRules.attackerId(match)];
             if (act) actor(attackerId, act, attackerFrame, attackerX, attackerY - 10, attackerFlip);
             else sprite(images[attackerId], attackerFrame, 64, attackerX, attackerY - 10, attackerFlip, 0);
@@ -417,6 +395,14 @@ const GameView = (() => {
             ctx.restore();
         }
 
+        /** 달리고 뛰고 미끄러지는 주자의 그림 칸 */
+        function stride(r, travelled) {
+            const step = Math.floor(travelled / 30) % 6;
+            if (r.y > R.GROUND_Y) return { frame: r.vy > 0 ? 12 : 8, angle: -r.vy * 2 * Math.PI / 180, flat: false };
+            // 그림이 판정보다 커서, 납작하게 그려야 머리 위로 지나가는 불덩이와 겹치지 않습니다
+            return r.sliding ? { frame: 18 + step, angle: 0, flat: true } : { frame: 4 + step, angle: 0, flat: false };
+        }
+
         /** 끝난 순간의 높이에서 땅까지 내려오는 높이 */
         function settle(y, ticks) { return Math.max(R.GROUND_Y, y - .2 * ticks * ticks); }
 
@@ -451,9 +437,25 @@ const GameView = (() => {
             };
         }
 
-        /** 맞은 공룡으로 다가갔다가 돌아오는 카메라 */
+        /**
+         * 화산이 터질 때의 땅울림 0~1. 솟는 순간 세게 한 번, 가장 크게 터질 때 약하게 한 번 흔들립니다.
+         * 조작할 수 없는 라운드 사이에만 흔들고, 점수와 안내 상자는 흔들지 않습니다.
+         */
+        function rumble(match) {
+            if (match.phase !== 'roundOver' || calm.matches || !Settings.shake || !Scenery.busy(match)) return 0;
+            const t = afterShow(match);
+            const jolt = (from, length) => t < from ? 0 : Math.min(1, (t - from) / 4) * Math.pow(Math.max(0, 1 - (t - from) / length), 1.5);
+            return Math.max(jolt(2, 44), .6 * jolt(52, 44));
+        }
+
+        /** 맞은 공룡으로 다가갔다가 돌아오는 카메라. 화산이 터지면 흔들립니다. */
         function camera(match) {
-            const still = { scale: 1, x: W / 2, y: H / 2 };
+            const power = rumble(match);
+            const still = { // 흔들려도 화면 끝이 비지 않을 만큼만 다가갑니다
+                scale: 1 + .036 * power,
+                x: W / 2 + Math.sin(match.phaseTick * 1.9) * 9 * power,
+                y: H / 2 + Math.sin(match.phaseTick * 2.6 + 1) * 7 * power
+            };
             if (match.phase !== 'roundOver' || match.endReason !== 'hit' || match.phaseTick >= R.HIT_SHOW_TICKS || calm.matches) return still;
             const t = match.phaseTick;
             const enter = 1 - Math.pow(1 - Math.min(1, t / 10), 3);
@@ -462,7 +464,7 @@ const GameView = (() => {
             const scale = 1 + 1.4 * near;
             const blow = knockback(match);
             const dino = GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2 + (match.round === 1 ? -blow.back : blow.back);
-            const shake = Math.max(0, 1 - t / 16) * 5;
+            const shake = Settings.shake ? Math.max(0, 1 - t / 16) * 5 : 0;
             return {
                 scale,
                 x: W / 2 + (dino - W / 2) * near + Math.sin(t * 2.9) * shake,
@@ -489,7 +491,7 @@ const GameView = (() => {
 
         // ---------- 고기가 넘어가는 장면 ----------
         // 화산이 터지는 소리에 도망가던 공룡이 펄쩍 뛰며 고기를 놓치고, 쫓던 공룡이 달려와 낚아채 제자리로 달아납니다.
-        // 화면은 흔들지 않고, 공룡이 놀라 뛰고 떠는 모습으로만 땅울림을 보여 줍니다. 고기를 지켜 냈으면 터지지 않고 웃습니다.
+        // 땅울림은 rumble이 화면을 짧게 흔들어 보여 줍니다. 고기를 지켜 냈으면 터지지 않고 웃습니다.
         // 여기서 x는 주자가 왼쪽인 규칙 좌표이고, 화면에 그릴 때만 라운드에 맞춰 뒤집습니다.
 
         function onScreen(match, x) { return match.round === 2 ? W - x : x; }
@@ -685,13 +687,13 @@ const GameView = (() => {
             const now = { round: match.round, phase: match.phase, jumps: match.runner.jumps };
             if (previous && previous.round === now.round) {
                 const x = GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2;
-                if (previous.jumps === 1 && now.jumps === 2) effects.push({ x, y: match.runner.y - 26, size: 48, tick: match.tick });
+                if (previous.jumps === 1 && now.jumps === 2) effects.push({ x: x + (match.round === 2 ? TAIL : -TAIL), y: H - match.runner.y - 8, flip: match.round === 2, tick: match.tick });
             } else {
                 effects = [];
             }
             previous = now;
-            effects = effects.filter(e => match.tick >= e.tick && match.tick - e.tick < 27);
-            for (const e of effects) sprite(images.explosion, Math.floor((match.tick - e.tick) / 3), e.size, e.x, e.y, false, 0);
+            effects = effects.filter(e => match.tick >= e.tick && match.tick - e.tick < Puff.TICKS);
+            for (const e of effects) Puff.draw(ctx, match.tick - e.tick, e.x, e.y, e.flip);
             const a = match.attacker;
             if (match.phase === 'playing' && a.recoil > 0) {
                 const flip = match.round === 2;
@@ -736,14 +738,30 @@ const GameView = (() => {
                 portrait(info.chars[id], face, 17, 3, { flip: !left });
                 const size = nameSize(info.names[id], 16, 72);
                 text(shorten(info.names[id], size, 73), edge, 32, size, { color: '#fff', align });
-                text((running === id ? '추격' : '도망') + (info.you === id ? ' (나)' : ''), edge, 51, 14, { color: CREAM, align });
-                text(String(match.scores[id]), other, 42, 26, { color: '#fff', font: DISPLAY, align: left ? 'right' : 'left' });
+                text((running === id ? '피하기' : '맞히기') + (info.you === id ? ' (나)' : ''), edge, 51, 14, { color: CREAM, align });
+                if (!(running === id && scoreFlight(match) > 0)) text(String(match.scores[id]), other, 42, HUD_SCORE, { color: '#fff', font: DISPLAY, align: left ? 'right' : 'left' });
             }
-            if (Scenery.busy(match)) return; // 화산이 솟는 자리라 시계를 잠깐 숨깁니다
+            drawClock(match);
+        }
+
+        /** 남은 시간. 카운트다운 숫자가 이 자리에서 나왔다가 돌아오고, 화산이 솟는 동안에는 위로 비켜납니다. */
+        function drawClock(match) {
+            if (match.phase === 'countdown') return;
+            const busy = Scenery.busy(match);
+            const away = !busy ? 0 : match.phase === 'roundOver' && !calm.matches ? ease(afterShow(match) / 12) : 1;
+            if (away === 1) return;
             const seconds = GameRules.secondsLeft(match);
             const hurry = match.phase === 'playing' && seconds <= 10;
-            text(String(seconds), W / 2, 34, 40, { font: DISPLAY, color: hurry ? '#ffd23f' : '#fff', outline: COLORS.ink });
-            text(`라운드 ${match.round} / 2`, W / 2, 68, 14, { color: '#fff', outline: COLORS.ink, outlineWidth: 5 });
+            // 2라운드에는 라운드 번호 대신 넘어야 할 기록을 보여 줍니다. 더 아래에 두면 분화구를 가립니다
+            const chasing = match.round === 2 && match.phase === 'playing';
+            const goal = !chasing ? `라운드 ${match.round} / 2`
+                : match.scores.p1 < FULL_SCORE ? `${match.scores.p1}점 넘으면 역전!` : '끝까지 버티면 무승부!';
+            const land = match.phase === 'playing' && !calm.matches ? 1 + .15 * (1 - ease(match.phaseTick / 14)) : 1; // 내려앉는 순간 한 번 커집니다
+            ctx.save();
+            ctx.translate(0, -100 * away);
+            text(String(seconds), W / 2, 34, 40 * land, { font: DISPLAY, color: hurry ? '#ffd23f' : '#fff', outline: COLORS.ink });
+            text(goal, W / 2, chasing ? 70 : 68, chasing ? 18 : 14, { color: chasing ? YELLOW : '#fff', outline: COLORS.ink, outlineWidth: chasing ? 6 : 5 });
+            ctx.restore();
         }
 
         function drawCountdown(match, info) {
@@ -770,6 +788,16 @@ const GameView = (() => {
             });
         }
 
+        const HUD_SCORE = 26, BOX_SCORE = 42, FLY_TICKS = 20; // 점수 글자의 크기와 점수가 오가는 시간
+
+        /** 점수가 점수판(0)에서 안내 상자(1)로 내려왔다가 돌아가는 정도 */
+        function scoreFlight(match) {
+            if (match.phase !== 'roundOver') return 0;
+            const t = afterShow(match);
+            if (t < 0) return 0;
+            return calm.matches ? 1 : Math.min(ease(t / FLY_TICKS), ease((R.ROUND_OVER_TICKS - t) / FLY_TICKS));
+        }
+
         /** 라운드가 끝난 이유와 점수만 알립니다. 고기에 얽힌 이야기는 글 대신 공룡들의 움직임으로 보여 줍니다. */
         function drawRoundOver(match, info) {
             const id = GameRules.runnerId(match);
@@ -777,18 +805,28 @@ const GameView = (() => {
             // 위로는 분화구, 아래로는 날아가는 고기를 가리지 않는 자리입니다
             const w = 456, h = 64, x = (W - w) / 2, y = 190;
             const t = calm.matches ? 99 : afterShow(match);
-            const grow = 1 - Math.pow(1 - Math.min(1, t / 12), 3);
+            const flight = scoreFlight(match);
+            // 점수가 다가올 때 가운데에서 펼쳐지며 한 번 출렁이고, 점수가 돌아가면 접힙니다
+            const grow = calm.matches ? 1 : Math.min(1 - Math.pow(1 - Math.min(1, t / 14), 3), ease((R.ROUND_OVER_TICKS - 4 - t) / 12));
             ctx.save();
             ctx.translate(W / 2, y + h / 2);
-            ctx.scale(1, grow + .16 * Math.sin(Math.PI * grow)); // 가운데에서 펼쳐지며 한 번 출렁입니다
+            ctx.scale(1, grow + (t < 20 ? .16 * Math.sin(Math.PI * grow) : 0));
             ctx.translate(-W / 2, -y - h / 2);
             plate(x, y, w, h, COLORS.ink, CREAM, 5);
             ctx.fillStyle = COLORS[id];
             ctx.fillRect(x, y, h, h);
             portrait(info.chars[id], x, y, 4, hit ? { frame: 14 + Math.floor(t / 8) % 2 * 2 } : { row: SMUG });
-            text(hit ? '맞았다!' : '60초 버텼다!', x + h + 16, y + h / 2 + 1, 34, { color: YELLOW, font: PIXEL_TITLE, align: 'left' });
-            text(String(match.scores[id]), x + w - 14, y + h / 2 + 2, 42, { color: '#fff', font: DISPLAY, align: 'right' });
+            text({ hit: '맞았다!', passed: '역전!' }[match.endReason] || '60초 버텼다!', x + h + 16, y + h / 2 + 1, 34, { color: YELLOW, font: PIXEL_TITLE, align: 'left' });
             ctx.restore();
+
+            const score = String(match.scores[id]), size = HUD_SCORE + (BOX_SCORE - HUD_SCORE) * flight;
+            ctx.font = `700 ${HUD_SCORE}px ${DISPLAY}`;
+            const half = ctx.measureText(score).width / 2;
+            const from = id === 'p1' ? 231 - half : W - 231 + half; // 점수판에 적힌 점수의 가운데
+            const to = x + w - 14 - half * BOX_SCORE / HUD_SCORE;
+            const moving = flight > 0 && flight < 1;
+            text(score, from + (to - from) * flight, 42 + (y + h / 2 + 2 - 42) * flight, size,
+                { color: '#fff', font: DISPLAY, outline: moving ? COLORS.ink : null, outlineWidth: 8 });
         }
 
         function draw(match, info, part = 0) {
@@ -803,8 +841,6 @@ const GameView = (() => {
             ctx.scale(view.scale, view.scale);
             ctx.translate(-view.x, -view.y);
             drawScenery(match);
-            const lavaLight = Scenery.lavaLight(match);
-            if (lavaLight > 0) drawDinos(match, info, lavaLight);
             // 라운드가 끝나면 장애물은 고기가 날아가기 전에 사라집니다
             const fade = match.phase === 'roundOver' ? 1 - match.phaseTick / FADE_TICKS : match.phase === 'finished' ? 0 : 1;
             if (fade > 0) {
@@ -824,6 +860,7 @@ const GameView = (() => {
 
         // ---------- 겹침 화면 ----------
 
+        let stopRun = null; // 연결이 끊긴 동안의 달리기를 멈추는 함수
         let sceneId = 0; // 결과 창과 안내 창 뒤에서 움직이는 장면
 
         /** 창 뒤의 장면을 창이 닫히거나 바뀔 때까지 그립니다. paint(t)의 t는 지난 시간(1/60초) */
@@ -841,6 +878,7 @@ const GameView = (() => {
 
         /** 장면을 멈추고, 다음 화면 뒤에 공룡이 남지 않게 배경만 다시 그립니다 */
         function endScene() {
+            if (stopRun) stopRun();
             if (!sceneId) return;
             cancelAnimationFrame(sceneId);
             sceneId = 0;
@@ -861,10 +899,11 @@ const GameView = (() => {
             overlay.hidden = false;
         }
 
-        /** 도트 버튼 묶음. buttons: [{ label, onClick, primary }] */
+        /** 도트 버튼 묶음. buttons: [{ label, onClick, primary }]이고, 만들어 둔 버튼을 넣어도 됩니다 */
         function dotButtons(buttons) {
             const row = el('div', 'dot-buttons');
             for (const b of buttons) {
+                if (b instanceof HTMLElement) { row.append(b); continue; }
                 const button = el('button', b.primary ? 'dot-button go' : 'dot-button', b.label);
                 button.type = 'button';
                 button.addEventListener('click', b.onClick);
@@ -878,6 +917,7 @@ const GameView = (() => {
             const panel = el('div', 'pause-panel');
             panel.append(el('h1', 'dot-title', '일시정지'), dotButtons(buttons));
             Sound.hush();
+            Music.pause();
             Sound.play('pause');
             showOverlay('pause', panel);
             panel.querySelector('.go').focus();
@@ -886,6 +926,7 @@ const GameView = (() => {
         /**
          * 결과 창. 밤의 모닥불 장면 왼쪽에 이긴 쪽 색의 판을 세우고 점수와 메뉴를 놓습니다.
          * winner: 'p1' | 'p2' | 'draw', notes: 점수 아래에 붙일 말들
+         * 창이 열린 채로 말과 버튼을 바꾸는 update({ notes, buttons })를 돌려줍니다
          * you: 이 컴퓨터의 사람이 한 명이면 그쪽('p1' | 'p2'). 졌을 때 이긴 음악이 나오지 않게 합니다
          */
         function showResult({ winner, you, title, notes = [], chars, skins, names, scores, buttons }) {
@@ -906,12 +947,11 @@ const GameView = (() => {
                 best.append(who, el('span', 'score', String(scores[winner])));
                 card.append(best, line('', winner === 'p1' ? 'p2' : 'p1'));
             }
-            card.append(...notes.map(note => el('p', 'result-note', note)));
 
             const night = Object.assign(GameRules.createMatch(), { round: 2, phase: 'finished', roundTick: R.ROUND_TICKS });
             const meat = skinsOf({ skins }, GameRules.attackerId(night)).meat; // 마지막까지 다툰 고기
             const menu = el('div', 'result-menu');
-            for (const b of buttons) { // 고기가 고른 줄을 가리킵니다. 마우스를 올리거나 위아래 키로 옮깁니다
+            const itemFor = b => { // 고기가 고른 줄을 가리킵니다. 마우스를 올리거나 위아래 키로 옮깁니다
                 const item = el('button', b.primary ? 'go' : '');
                 item.type = 'button';
                 const icon = el('canvas');
@@ -919,7 +959,14 @@ const GameView = (() => {
                 item.append(icon, b.label);
                 item.addEventListener('click', b.onClick);
                 item.addEventListener('pointerenter', () => item.focus());
-                menu.append(item);
+                return item;
+            };
+            function update({ notes, buttons }) {
+                const focused = [...menu.children].indexOf(document.activeElement); // 고르던 줄을 그대로 가리킵니다
+                card.querySelectorAll('.result-note').forEach(note => note.remove());
+                menu.before(...notes.map(note => el('p', 'result-note', note)));
+                menu.replaceChildren(...buttons.map(itemFor));
+                if (focused >= 0) menu.children[Math.min(focused, buttons.length - 1)].focus();
             }
             menu.addEventListener('keydown', e => {
                 const step = { ArrowUp: -1, ArrowDown: 1 }[e.code];
@@ -929,7 +976,9 @@ const GameView = (() => {
                 items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus();
             });
             card.append(menu);
+            update({ notes, buttons });
             Sound.play(winner === 'draw' ? 'draw' : you && winner !== you ? 'lose' : 'win');
+            Music.play('menu', { after: 2.4 }); // 결과 음악이 끝난 뒤에
             showOverlay('result', card);
             menu.querySelector('.go').focus();
 
@@ -946,6 +995,7 @@ const GameView = (() => {
                 Campfire.drawPanel(ctx, night.tick, winner);
             };
             sceneId = requestAnimationFrame(paint);
+            return { update };
         }
 
         /**
@@ -988,6 +1038,130 @@ const GameView = (() => {
             const flip = walking ? back : back !== (Math.floor((step - WALK) / 24) % 2 === 1);
             sprite(images.mort, walking ? 4 + Math.floor(t / 7) % 6 : Math.floor(t / 10) % 4, 64, x, R.GROUND_Y - 10, flip, 0);
             if (!walking) text('?', x, H - R.GROUND_Y - 66, 24, { color: YELLOW, font: PIXEL_TITLE, outline: COLORS.ink, outlineWidth: 6 });
+        }
+
+        /**
+         * 연결이 끊긴 동안 보여 주는 안내와 달리기 게임. 다른 화면을 열면 저절로 멈춥니다.
+         * 돌려주는 객체:
+         *   lost(title)    다시 끊겼을 때. 하던 판은 그대로 두고 안내만 바꿉니다
+         *   back(onReady)  다시 연결됐을 때. 달리는 중이면 그 판이 끝난 뒤에 onReady를 부릅니다
+         */
+        function showOffline({ title, lines = [], buttons = [] }) {
+            const panel = el('div', 'notice-panel offline');
+            const heading = el('h1', 'dot-title', title), note = el('p', '', lines.join(' '));
+            panel.setAttribute('role', 'status');
+            panel.append(heading, note, dotButtons(buttons));
+            showOverlay('notice', panel);
+
+            const OVER_TICKS = 36; // 부딪힌 순간에 누르고 있던 키로 바로 다시 시작하지 않게 합니다
+            const wallOf = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)]; // 판마다 누구의 벽이 나올지
+            const scene = GameRules.createMatch();
+            let run = DinoRun.create(), running = false, since = 0, best = loadBest(), record = false, onReady = null, puff = null;
+
+            function press(action) {
+                if (action !== 'up') return running && DinoRun.input(run, action);
+                if (!running) {
+                    if (run.over && (since < OVER_TICKS || onReady)) return;
+                    run = DinoRun.create();
+                    running = true;
+                    record = false;
+                }
+                const before = run.runner.jumps;
+                DinoRun.input(run, 'up');
+                if (before === 1 && run.runner.jumps === 2) puff = { y: H - run.runner.y - 8, tick: scene.tick };
+            }
+            const controls = { Space: ['me', 'up'], ...Settings.controls({ me: ['p1', 'p2'] }) };
+            const unbind = bindControls(controls, (who, action) => press(action));
+            // 터치: 오른쪽은 점프, 왼쪽은 누르는 동안 숙이기. 마우스는 어디를 눌러도 점프
+            const onPointer = e => {
+                if (e.target.closest('button')) return;
+                const box = host.getBoundingClientRect();
+                const duck = running && e.pointerType !== 'mouse' && e.clientX < box.left + box.width / 2;
+                press(duck ? 'down' : 'up');
+            };
+            const onLift = () => press('release');
+            overlay.addEventListener('pointerdown', onPointer);
+            window.addEventListener('pointerup', onLift);
+            window.addEventListener('pointercancel', onLift);
+
+            const loop = createLoop({
+                tick() {
+                    scene.tick++;
+                    since++;
+                    if (running) {
+                        DinoRun.step(run);
+                        if (run.over) {
+                            running = false;
+                            since = 0;
+                            record = DinoRun.score(run) > best;
+                            if (record) saveBest(best = DinoRun.score(run));
+                        }
+                    }
+                },
+                frame(part) {
+                    if (onReady && !running && since > 70) return onReady();
+                    sharpness.measure(performance.now(), canvas.width);
+                    resize();
+                    ctx.setTransform(canvas.width / W, 0, 0, canvas.width / W, 0, 0);
+                    drawRun(part);
+                }
+            });
+            stopRun = () => {
+                stopRun = null;
+                loop.stop();
+                unbind();
+                overlay.removeEventListener('pointerdown', onPointer);
+                window.removeEventListener('pointerup', onLift);
+                window.removeEventListener('pointercancel', onLift);
+                paintBackdrop();
+            };
+            loop.start();
+
+            function drawRun(part) {
+                const ahead = running ? part : 0; // 틱 사이의 움직임
+                const travelled = run.travelled + run.speed * ahead;
+                scene.roundTick = R.ROUND_TICKS * .9 * (.5 - .5 * Math.cos(travelled / 18000 * Math.PI)); // 달릴수록 낮과 노을이 바뀝니다
+                drawScenery(scene, travelled);
+                for (const o of run.obstacles) {
+                    const x = o.x - (run.speed + o.extra) * ahead;
+                    if (o.type === 'bird') Pterosaur.draw(ctx, run.over ? 0 : scene.tick, x, H - o.y - o.h);
+                    else Walls.draw(ctx, wallOf, { x, base: H - o.y, w: o.w, h: o.h, age: 99, flip: false });
+                }
+                const r = run.runner, x = r.x + R.BODY / 2;
+                if (puff) Puff.draw(ctx, scene.tick - puff.tick, x - TAIL, puff.y, false);
+                if (running) {
+                    const { frame, angle, flat } = stride(r, travelled);
+                    const y = r.y > R.GROUND_Y ? Math.max(R.GROUND_Y, r.y + (r.vy - R.GRAVITY) * ahead) : r.y;
+                    sprite(images.mort, frame, 64, x, y - (flat ? 8 : 10), false, angle, flat ? .78 : 1);
+                } else {
+                    sprite(images.mort, run.over ? 14 : Math.floor(scene.tick / 10) % 4, 64, x, (run.over ? settle(r.y, since) : r.y) - 10, false, 0);
+                }
+
+                const label = (value, y, size, color = '#fff', at = W / 2) => text(value, at, y, size,
+                    { color, font: size > 20 ? PIXEL_TITLE : null, outline: COLORS.ink, outlineWidth: size > 20 ? 9 : 5 });
+                text(String(DinoRun.score(run)), W - 24, 40, 34, { color: '#fff', font: DISPLAY, align: 'right', outline: COLORS.ink, outlineWidth: 8 });
+                text(`최고 ${best}`, W - 24, 70, 15, { color: YELLOW, align: 'right', outline: COLORS.ink, outlineWidth: 5 });
+                if (running || onReady) return;
+                const touch = window.matchMedia('(pointer: coarse)').matches;
+                label(run.over ? (record ? '신기록!' : '꽈당!') : '기다리는 동안 달려요', 192, 32, YELLOW);
+                if (run.over && since < OVER_TICKS) return;
+                label(touch ? '화면을 누르면 출발' : `스페이스로 ${run.over ? '다시 ' : ''}출발`, 228, 18);
+                label(touch ? '오른쪽 점프, 두 번은 높이  /  왼쪽 숙이기' : '↑ 점프, 두 번은 높이  /  ↓ 숙이기', 254, 16, CREAM);
+            }
+
+            return {
+                lost(value) {
+                    onReady = null;
+                    heading.textContent = value;
+                    note.textContent = lines.join(' ');
+                },
+                back(ready) {
+                    if (!running) return ready();
+                    onReady = ready;
+                    heading.textContent = '다시 연결됐습니다';
+                    note.textContent = '이번 판이 끝나면 로비로 갑니다.';
+                }
+            };
         }
 
         /**
@@ -1057,11 +1231,11 @@ const GameView = (() => {
                 const pick = el('span', 'step'), decide = el('span', 'step'), decideWord = el('b', 'decide');
                 listed(p.keys.left).forEach((code, i) => {
                     const pair = el('span', 'pair');
-                    pair.append(keycap(code), keycap(listed(p.keys.right)[i]));
+                    pair.append(Keycap.node(code), Keycap.node(listed(p.keys.right)[i]));
                     pick.append(pair);
                 });
                 pick.append(el('b', '', '고르기'));
-                decide.append(...listed(p.keys.ok).map(keycap), decideWord);
+                decide.append(...listed(p.keys.ok).map(Keycap.node), decideWord);
                 guides[p.id] = { pick, decideWord };
                 const steps = el('div', 'steps');
                 if (locals.length > 1) steps.append(el('span', 'who', p.label));
@@ -1084,7 +1258,7 @@ const GameView = (() => {
                     const words = el('span', 'words'), frame = el('span', 'picture');
                     words.append(el('span', 'kind', label), name);
                     frame.append(picture);
-                    button.append(...listed(p.keys[kind]).map(keycap), frame, words);
+                    button.append(...listed(p.keys[kind]).map(Keycap.node), frame, words);
                     const show = () => {
                         const id = skins[p.id][kind];
                         art.paint(picture, id);
@@ -1247,19 +1421,28 @@ const GameView = (() => {
 
         /**
          * 한 컴퓨터에서 하는 경기.
-         * controls: { KeyW: ['p1', 'up'], KeyS: ['p1', 'down'], ... } (KeyboardEvent.code 기준이라 한글 입력 상태에서도 됩니다)
+         * hands: 누가 어느 자리의 키를 쓰는지. { p1: ['p1'], p2: ['p2'] }이면 둘이 나눠 쓰고, { p1: ['p1', 'p2'] }면 한 사람이 다 씁니다
          * beforeTick(match): 매 틱 직전에 부릅니다. AI가 여기서 GameRules.input을 넣습니다.
          * onFinish(match): 두 라운드가 끝나면 부릅니다.
          * pauseButtons: 일시정지 창에 더할 버튼들
          */
-        function play({ chars, skins, names, keys, controls, beforeTick, onFinish, pauseButtons = [] }) {
+        function play({ chars, skins, names, hands, beforeTick, onFinish, pauseButtons = [] }) {
             const match = GameRules.createMatch();
-            const info = { chars, skins, names, keys };
+            const info = { chars, skins, names };
             previous = null;
             effects = [];
             hideOverlay();
 
-            const unbind = bindControls(controls, (player, action) => { if (!loop.paused()) GameRules.input(match, player, action); });
+            // 멈춘 동안 뗀 키도 알려야 이어 할 때 계속 누른 것으로 남지 않습니다
+            const onInput = (player, action) => { if (!loop.paused() || action === 'release') GameRules.input(match, player, action); };
+            let unbind = () => {};
+            /** 설정에서 고른 키를 경기와 화면의 안내에 적용합니다 */
+            function useKeys() {
+                unbind();
+                unbind = bindControls(Settings.controls(hands), onInput);
+                info.keys = Settings.labels(hands);
+            }
+            useKeys();
             const loop = createLoop({
                 tick() {
                     if (beforeTick) beforeTick(match);
@@ -1276,11 +1459,20 @@ const GameView = (() => {
             function pause() {
                 if (loop.paused() || match.phase === 'finished') return;
                 loop.pause();
-                showPause([{ label: '계속하기', primary: true, onClick: resume }, ...pauseButtons]);
+                const gear = SettingsWindow.button(host, {
+                    onOpen: () => paintScenery(match), // 설정 창이 공룡과 점수판을 반만 가리지 않게 배경만 남깁니다
+                    onClose() {
+                        for (const player in hands) GameRules.input(match, player, 'release'); // 키가 바뀌면 뗀 것을 알 수 없습니다
+                        useKeys();
+                        draw(match, info);
+                    }
+                });
+                showPause([{ label: '계속하기', primary: true, onClick: resume }, ...pauseButtons, gear]);
             }
             function resume() {
                 if (!loop.paused()) return;
                 hideOverlay();
+                Music.resume();
                 loop.resume();
             }
             function onKey(e) {
@@ -1302,11 +1494,12 @@ const GameView = (() => {
             return { match, pause, resume, stop };
         }
 
-        function paintBackdrop() {
+        function paintScenery(match) {
             resize();
             ctx.setTransform(canvas.width / W, 0, 0, canvas.width / W, 0, 0);
-            drawScenery(GameRules.createMatch());
+            drawScenery(match);
         }
+        function paintBackdrop() { paintScenery(GameRules.createMatch()); }
 
         /** 경기 뒤에 비칠 배경만 그립니다(로비, 캐릭터 선택). */
         function drawBackdrop() {
@@ -1314,7 +1507,7 @@ const GameView = (() => {
             Scenery.loaded.then(() => { if (!overlay.hidden && !sceneId) paintBackdrop(); }); // 그사이 경기가 시작됐으면 건드리지 않습니다
         }
 
-        return { draw, drawBackdrop, pickCharacters, play, showPanel, showResult, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; } };
+        return { draw, drawBackdrop, pickCharacters, play, showPanel, showOffline, showResult, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; } };
     }
 
     /** 화면 구석의 돌아가기 버튼. Esc를 눌러도 됩니다. 화면을 닫을 때 remove()를 부릅니다. */
@@ -1327,6 +1520,7 @@ const GameView = (() => {
         const onKey = e => {
             if (e.code !== 'Escape' || e.repeat) return;
             e.preventDefault();
+            Sound.play('cancel');
             onClick();
         };
         window.addEventListener('keydown', onKey);

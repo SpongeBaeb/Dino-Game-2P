@@ -1,8 +1,9 @@
 /**
- * 온라인 대전의 로비 화면: 첫 화면, 방 만들고 기다리기, 코드로 들어가기, 상대 찾기, 친구가 들어온 장면
+ * 온라인 대전의 로비 화면: 손님 닉네임 정하기, 첫 화면, 방 만들고 기다리기, 코드로 들어가기, 상대 찾기, 친구가 들어온 장면
  *
- *   const lobby = OnlineLobby.create(view, { onHost, onJoin(code), onFind, onCancel, onMenu, onLeave });
- *   lobby.home({ name, rating, status });
+ *   const lobby = OnlineLobby.create(view, { onHost, onJoin(code), onFind, onLogin, onGuest(name), onCancel, onMenu, onLeave });
+ *   lobby.entry({ name, message }); // 로그인하지 않은 사람의 첫 화면
+ *   lobby.home({ name, rating, guest, status });
  *
  * 화면만 그립니다. 서버와 주고받는 일은 online.html이 합니다.
  */
@@ -10,6 +11,7 @@ const OnlineLobby = (() => {
     'use strict';
 
     const CODE_LENGTH = 4;
+    const GUEST_NAME_LENGTH = 10;
     const GREETING = { host: '한입만 빌런 등장!', guest: '한 입만 줘!' };
 
     function el(tag, className, ...children) {
@@ -66,7 +68,7 @@ const OnlineLobby = (() => {
         }
     }
 
-    function create(view, { onHost, onJoin, onFind, onCancel, onMenu, onLeave }) {
+    function create(view, { onHost, onJoin, onFind, onLogin, onGuest, onCancel, onMenu, onLeave }) {
         let joining = null; // 코드 입력 화면이 열려 있을 때만 있습니다
 
         function show(title, corner, actors, ...content) {
@@ -80,7 +82,32 @@ const OnlineLobby = (() => {
         const menuButton = (className, title, note, onClick) =>
             button(`menu ${className}`, onClick, el('strong', '', title), el('small', '', note));
 
-        function home({ name, rating, status = '' }) {
+        function entry({ name, message = '' }) {
+            const input = el('input', 'nickname');
+            input.maxLength = GUEST_NAME_LENGTH;
+            input.autocomplete = 'off';
+            input.spellcheck = false;
+            input.placeholder = '닉네임';
+            input.setAttribute('aria-label', '닉네임');
+            input.value = name;
+            const enter = button('primary wide', () => {}, '친구와 놀기');
+            enter.type = 'submit';
+            const form = el('form', 'card slim', el('p', '', '가입하지 않아도 친구와 놀 수 있어요'), input, enter,
+                el('p', `note ${message ? 'wrong' : ''}`, message || '로그인하면 랭크 경기도 할 수 있어요'),
+                button('quiet wide', onLogin, '로그인'));
+            const render = () => { enter.disabled = !input.value.trim(); };
+            input.addEventListener('input', render);
+            form.addEventListener('submit', e => {
+                e.preventDefault();
+                onGuest(input.value.trim());
+            });
+            show('온라인 대결', { label: '메인 메뉴', onClick: onMenu },
+                [meat('middle'), dino('doux', 'left').node, dino('mort', 'right flip').node], form);
+            render();
+            input.focus();
+        }
+
+        function home({ name, rating, guest, status = '' }) {
             const info = status
                 ? el('p', 'pill notice', status)
                 : el('p', 'pill', el('span', 'name', name), el('span', '', rating));
@@ -89,8 +116,10 @@ const OnlineLobby = (() => {
                 [meat('middle'), dino('doux', 'left').node, dino('mort', 'right flip').node],
                 el('div', 'column',
                     menuButton('primary', '방 만들기', '코드를 보내 친구를 불러요', onHost),
-                    menuButton('', '코드로 들어가기', '친구가 보낸 코드를 넣어요', () => join({ name, rating })),
-                    menuButton('', '아무나와 대결', '실력이 비슷한 상대를 찾아요', onFind),
+                    menuButton('', '코드로 들어가기', '친구가 보낸 코드를 넣어요', () => join({ name, rating, guest })),
+                    guest
+                        ? menuButton('', '아무나와 대결', '로그인하면 할 수 있어요', onLogin)
+                        : menuButton('', '아무나와 대결', '실력이 비슷한 상대를 찾아요', onFind),
                     info));
         }
 
@@ -191,7 +220,7 @@ const OnlineLobby = (() => {
             return left => { count.textContent = String(left); };
         }
 
-        return { home, hosting, searching, greet, joinFailed() { if (joining) joining.fail(); } };
+        return { entry, home, hosting, searching, greet, joinFailed() { if (joining) joining.fail(); } };
     }
 
     return { create };

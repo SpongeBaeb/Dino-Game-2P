@@ -11,9 +11,18 @@
 | `scenery.js` | 경기 배경. 낮, 노을, 화산 폭발, 밤. 그림은 `tools/draw-scenery.py`로 그린다 |
 | `versus.js` | 경기 시작 전 카운트다운의 대결 화면. 역할과 조작 키를 보여 준다. 키캡은 `tools/bake-guide.py`로 굽는다 |
 | `campfire.js` | 결과 창의 모닥불 장면과 이긴 쪽 색의 왼쪽 판. 표정 그림은 `tools/bake-faces.py`로 굽는다 |
+| `dino-run.js` | 서버와 연결이 끊긴 동안 혼자 하는 달리기의 규칙. 그리기는 `game-view.js`의 `showOffline` |
+| `pterosaur.js` | 그 달리기에 나오는 익룡의 그림 |
+| `puff.js` | 더블 점프할 때 꽁무니에서 나오는 방귀 구름 |
+| `tiers.js` | MMR 등급의 이름, 색, 기준 점수. 서버도 쓴다. 기준은 `tools/simulate-mmr.js`로 정했다 |
 | `sound-effects.js` | 모든 효과음의 악보와 합성기. 녹음 파일 없이 코드로 만든다 |
-| `sound.js` | 소리 재생, 소리 끄는 버튼(M 키), 메뉴 버튼 소리 |
-| `match-sound.js` | 경기 장면을 보고 점프, 발사, 화산 같은 소리를 때맞춰 낸다 |
+| `settings.js` | 화면 흔들림과 조작 키의 설정값과 저장 |
+| `settings-window.js` | 설정 창과 여는 톱니바퀴. 메인 화면과 일시정지 창에서 연다 |
+| `keycap.js` | 도트 키캡 그리기(화면 요소, 캔버스) |
+| `sound.js` | 효과음 재생, 효과음 끄는 버튼(M 키), 메뉴 버튼 소리, 효과음과 음악의 크기 |
+| `music-tracks.js` | 배경음악 세 곡(메뉴, 낮, 밤)의 악보 |
+| `music.js` | 배경음악 재생, 음악 끄는 버튼(N 키) |
+| `match-sound.js` | 경기 장면을 보고 점프, 발사, 화산 같은 소리와 음악을 때맞춰 낸다 |
 | `net-match.js` | 온라인 대전 화면이 서버와 경기를 맞추는 코드 |
 | `single-ai.js` | 싱글 플레이의 AI 상대와 난이도 |
 | `level-picker.js` | 싱글 플레이의 난이도 고르기 화면 |

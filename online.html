@@ -7,10 +7,14 @@
     <title>DinoJam - 온라인 대전</title>
     <link rel="stylesheet" href="css/game-view.css">
     <link rel="stylesheet" href="css/sound.css">
+    <link rel="stylesheet" href="css/settings.css">
     <link rel="stylesheet" href="css/online-lobby.css">
     <!-- 게임 서버가 직접 제공하는 파일입니다 -->
     <script src="/socket.io/socket.io.js"></script>
     <script src="js/game-rules.js"></script>
+    <script src="js/settings.js"></script>
+    <script src="js/keycap.js"></script>
+    <script src="js/settings-window.js"></script>
     <script src="js/fireball.js"></script>
     <script src="js/scenery.js"></script>
     <script src="js/walls.js"></script>
@@ -18,10 +22,16 @@
     <script src="js/skins.js"></script>
     <script src="js/versus.js"></script>
     <script src="js/campfire.js"></script>
+    <script src="js/pterosaur.js"></script>
+    <script src="js/dino-run.js"></script>
+    <script src="js/puff.js"></script>
     <script src="js/sound-effects.js"></script>
     <script src="js/sound.js"></script>
+    <script src="js/music-tracks.js"></script>
+    <script src="js/music.js"></script>
     <script src="js/match-sound.js"></script>
     <script src="js/game-view.js"></script>
+    <script src="js/tiers.js"></script>
     <script src="js/net-match.js"></script>
     <script src="js/online-lobby.js"></script>
 </head>
@@ -30,19 +40,25 @@
     <main id="stage"></main>
     <script>
         const view = GameView.mount(document.getElementById('stage'));
-        const token = localStorage.getItem('authToken');
         const toMenu = { label: '메인 메뉴', onClick: () => { location.href = 'index.html'; } };
-        const TIERS = [[2200, '마스터'], [1800, '다이아몬드'], [1500, '플래티넘'], [1300, '골드'], [1100, '실버'], [0, '브론즈']];
-        const tierOf = mmr => TIERS.find(([least]) => mmr >= least)[1];
+        const tierOf = mmr => Tiers.tierOf(mmr).ko;
 
+        // 끊겼다가 다시 들어온 손님을 서버가 알아보게 합니다. 창마다 다릅니다
+        const guestKey = [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');
         let socket = null;
-        let me = null;       // { username, mmr }
-        let room = null;     // { you, names, picks, picker, net, loop, unbind, timer }
+        let me = null;       // { username, mmr, guest }. 손님은 mmr이 null입니다
+        let room = null;     // { you, names, rated, friendly, picks, picker, net, loop, unbind, timer }
+        let again = null;    // 친구와의 결과 창이 열려 있을 때만 있는 { asked(), gone() }
 
         const lobby = OnlineLobby.create(view, {
             onHost: () => socket.emit('host'),
             onJoin: code => socket.emit('join', code),
             onFind: () => socket.emit('find'),
+            onLogin: () => { location.href = 'login.html'; },
+            onGuest: name => {
+                localStorage.setItem('guestName', name);
+                connect({ guest: name, key: guestKey });
+            },
             onCancel: () => socket.emit('cancel'),
             onMenu: toMenu.onClick,
             onLeave: exitRoom
@@ -51,16 +67,14 @@
         view.drawBackdrop();
 
         function showLobby(status) {
-            lobby.home({ name: me.username, rating: `${tierOf(me.mmr)} ${me.mmr}`, status });
+            again = null;
+            lobby.home({ name: me.username, rating: me.guest ? '' : `${tierOf(me.mmr)} ${me.mmr}`, guest: me.guest, status });
         }
 
-        function askLogin(message) {
-            localStorage.removeItem('authToken');
-            view.showPanel({
-                title: '로그인이 필요합니다',
-                lines: [message],
-                buttons: [{ label: '로그인', primary: true, onClick: () => { location.href = 'login.html'; } }, toMenu]
-            });
+        /** 로그인하지 않은 사람에게 손님 닉네임을 묻습니다. */
+        function askName(message) {
+            if (socket) socket.close(); // 새 연결은 닉네임을 정한 뒤에 만듭니다
+            lobby.entry({ name: localStorage.getItem('guestName') || '', message });
         }
 
         // ---------- 캐릭터 선택과 경기 ----------
@@ -81,11 +95,12 @@
             room = null;
         }
 
-        function enterRoom({ you, names, pickSeconds, friendly, host, greetSeconds }) {
+        function enterRoom({ you, names, pickSeconds, rated, friendly, host, greetSeconds }) {
             leaveRoom();
             Sound.play('found');
-            room = { you, names, picks: [] };
-            if (!friendly) {
+            again = null;
+            room = { you, names, rated, friendly, picks: [] };
+            if (!greetSeconds) {
                 openPicker(pickSeconds);
                 return;
             }
@@ -104,13 +119,15 @@
         function openPicker(pickSeconds) {
             clearInterval(room.timer);
             view.drawBackdrop(); // 앞 경기의 결과 장면이 뒤에 남지 않게 합니다
-            const { you, names } = room;
+            const { you, names, rated, friendly } = room;
             const other = you === 'p1' ? 'p2' : 'p1';
-            const keys = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], ok: ['Space', 'Enter', 'NumpadEnter'], meat: ['KeyS', 'ArrowDown'] };
+            const keys = Settings.pickKeys(['p1', 'p2']);
             let left = pickSeconds;
             const title = () => `캐릭터를 골라 주세요 (${left})`;
+            const note = friendly ? `상대는 ${names[other]} 님입니다.${me.guest ? '' : ' MMR이 바뀌지 않는 경기입니다.'}`
+                : `${rated ? '상대 이름은 시작하면 보입니다.' : 'MMR이 바뀌지 않는 경기입니다.'} 나가면 잠시 기다려야 합니다.`;
             const players = [
-                { id: you, label: '나', slot: 'p1', keys, note: `상대는 ${names[other]} 님입니다.` },
+                { id: you, label: '나', slot: 'p1', keys, note },
                 { id: other, label: '상대' }
             ];
             room.picker = view.pickCharacters({
@@ -135,21 +152,19 @@
             else room.picks = room.picks.filter(pick => pick.player !== player);
         }
 
-        function startMatch({ chars, skins }) {
+        function startMatch({ chars, skins, names }) {
             if (!room) return; // 시작하는 순간에 나갔습니다
             if (!room.picker) openPicker(0); // 가려진 탭은 타이머가 느려서 아직 안 열렸을 수 있습니다
             clearInterval(room.timer);
             // 카운트다운이 흐르는 동안 마지막 선택 동작을 보여 준 뒤 닫습니다
             setTimeout(room.picker.close, GameView.PICK_SHOW_MS);
             view.resetEffects();
-            Object.assign(room, { chars, skins });
-            const { you, names } = room;
-            const info = { chars, skins, names, you, keys: { [you]: { up: 'W, ↑', down: 'S, ↓' } } };
+            Object.assign(room, { chars, skins, names }); // 랭크 상대의 이름은 여기서 처음 알게 됩니다
+            const { you } = room;
+            const info = { chars, skins, names, you, keys: Settings.labels({ [you]: ['p1', 'p2'] }) };
             const net = NetMatch.create({ player: you, send: input => socket.emit('input', input) });
             room.net = net;
-            room.unbind = GameView.bindControls({
-                KeyW: ['me', 'up'], ArrowUp: ['me', 'up'], KeyS: ['me', 'down'], ArrowDown: ['me', 'down']
-            }, (player, action) => net.press(action, performance.now()));
+            room.unbind = GameView.bindControls(Settings.controls({ me: ['p1', 'p2'] }), (player, action) => net.press(action, performance.now()));
             room.loop = GameView.createLoop({
                 tick() {},
                 frame() {
@@ -160,7 +175,7 @@
             room.loop.start();
         }
 
-        function showResult({ winner, reason, scores, mmr, saved, friendly }) {
+        function showResult({ winner, reason, scores, mmr, saved, friendly, rated, ratedPerDay, placement, again: canAgain }) {
             if (!room) { // 시작하는 순간에 나갔습니다
                 me.mmr = mmr.after;
                 return showLobby();
@@ -171,39 +186,65 @@
             const change = mmr.after - mmr.before;
             const notes = [];
             if (reason === 'forfeit') notes.push(winner === you ? '상대가 나가서 이겼습니다.' : '경기 중에 나가서 졌습니다.');
-            if (friendly) notes.push('친구와 하는 경기는 MMR이 바뀌지 않습니다.');
+            if (me.guest) notes.push('가입하면 랭크에 도전할 수 있습니다.');
+            else if (friendly) notes.push('친구 방은 MMR이 바뀌지 않습니다.');
+            else if (!rated) notes.push('MMR이 바뀌지 않았습니다.', `같은 상대와는 하루 ${ratedPerDay}판까지입니다.`);
             else notes.push(saved
                 ? `${tierOf(mmr.after)}  ${mmr.after} MMR (${change > 0 ? '+' : ''}${change})`
                 : '서버 문제로 이번 결과는 MMR에 반영되지 않았습니다.');
-            view.showResult({
+            if (saved && placement) notes.push(`첫 ${placement.of}판은 크게 바뀝니다. (${placement.game}/${placement.of})`);
+            const toLobby = { label: '로비로', onClick: () => { socket.emit('leave'); showLobby(); } };
+            const hostAgain = { label: '방 만들기', primary: true, onClick: () => { socket.emit('host'); } };
+            const askAgain = {
+                label: '한 판 더', primary: true, onClick: () => {
+                    socket.emit('again');
+                    // 두 번 눌러도 로비로 나가지 않도록 같은 자리에 아무 일도 하지 않는 줄을 둡니다
+                    result.update({ notes, buttons: [{ label: '친구 기다리는 중', primary: true, onClick() {} }, toLobby] });
+                }
+            };
+            const result = view.showResult({
                 winner, you, chars, skins, names, scores, notes,
                 title: winner === 'draw' ? '비겼다!' : winner === you ? '이겼다!' : '졌다…',
                 buttons: [
-                    friendly
-                        ? { label: '방 만들기', primary: true, onClick: () => { socket.emit('host'); } }
+                    canAgain ? askAgain : friendly ? hostAgain
                         : { label: '다른 상대 찾기', primary: true, onClick: () => { socket.emit('find'); } },
-                    { label: '로비로', onClick: () => showLobby() }
+                    toLobby
                 ]
             });
+            again = canAgain && {
+                asked: () => result.update({ notes: [...notes, '친구가 한 판 더 하자고 합니다.'], buttons: [askAgain, toLobby] }),
+                gone: () => result.update({ notes: [...notes, '친구가 나갔습니다.'], buttons: [hostAgain, toLobby] })
+            };
         }
 
         // ---------- 서버 연결 ----------
 
-        function connect() {
+        /** auth: { token } 또는 { guest: 닉네임, key: guestKey } */
+        function connect(auth) {
             view.showPanel({ title: '서버에 연결하고 있습니다', busy: true, buttons: [toMenu] });
-            socket = io({ auth: { token } });
+            socket = io({ auth, forceNew: true });
+            let offline = null; // 연결이 끊긴 동안의 달리기 화면
+            const showOffline = title => { // 다시 연결을 시도할 때마다 불리므로, 하던 판은 그대로 둡니다
+                if (offline) offline.lost(title);
+                else offline = view.showOffline({ title, lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
+            };
             let blocked = false; // 다시 연결해도 소용없는 이유로 멈춘 상태
 
             const showBanned = () => view.showPanel({ title: '이용이 제한된 계정입니다', buttons: [toMenu] });
 
             socket.on('connect_error', error => {
-                if (error.message === 'unauthorized') return askLogin('로그인한 지 오래되어 다시 로그인해야 합니다.');
+                if (error.message === 'unauthorized') {
+                    for (const key of ['authToken', 'username', 'userId']) localStorage.removeItem(key);
+                    return askName('로그인한 지 오래되어 다시 로그인해야 해요');
+                }
+                if (error.message === 'badGuestName') return askName('쓸 수 없는 닉네임이에요');
                 if (error.message === 'banned') return showBanned();
-                view.showPanel({ title: '서버에 연결할 수 없습니다', lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
+                showOffline('서버에 연결할 수 없습니다');
             });
             socket.on('disconnect', () => {
+                again = null;
                 leaveRoom();
-                if (!blocked) view.showPanel({ title: '연결이 끊겼습니다', lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
+                if (!blocked) showOffline('연결이 끊겼습니다');
             });
             socket.on('banned', () => {
                 blocked = true;
@@ -219,12 +260,14 @@
             });
             socket.on('me', data => {
                 me = data;
-                localStorage.setItem('username', me.username); // 관리자가 닉네임을 바꿨을 수 있습니다
-                showLobby();
+                if (!me.guest) localStorage.setItem('username', me.username); // 관리자가 닉네임을 바꿨을 수 있습니다
+                const enter = () => { offline = null; showLobby(); };
+                if (offline) offline.back(enter); else enter();
             });
-            socket.on('waiting', lobby.searching);
-            socket.on('hosting', ({ code }) => lobby.hosting(code));
+            socket.on('waiting', () => { again = null; lobby.searching(); });
+            socket.on('hosting', ({ code }) => { again = null; lobby.hosting(code); });
             socket.on('joinFailed', lobby.joinFailed);
+            socket.on('mustWait', ({ seconds }) => showLobby(`${seconds < 60 ? `${seconds}초` : `${Math.ceil(seconds / 60)}분`} 뒤에 상대를 찾을 수 있어요`));
             socket.on('idle', () => showLobby());
             socket.on('found', enterRoom);
             socket.on('pick', pick => { if (room) showPick(pick); });
@@ -235,11 +278,14 @@
             socket.on('lag', ms => { if (room && room.net) room.net.setRtt(ms); });
             socket.on('snapshot', snapshot => { if (room && room.net) room.net.receive(snapshot, performance.now()); });
             socket.on('over', showResult);
+            socket.on('againAsked', () => { if (again) again.asked(); });
+            socket.on('againGone', () => { if (again) again.gone(); });
         }
 
-        if (!token) askLogin('온라인 대전은 MMR을 기록하기 때문에 계정이 필요합니다.');
-        else if (typeof io === 'undefined') view.showPanel({ title: '서버에 연결할 수 없습니다', lines: ['게임 서버가 켜져 있는지 확인해 주세요.'], buttons: [toMenu] });
-        else connect();
+        const token = localStorage.getItem('authToken');
+        if (typeof io === 'undefined') view.showOffline({ title: '서버에 연결할 수 없습니다', lines: ['게임 서버가 켜져 있는지 확인해 주세요.'], buttons: [toMenu] });
+        else if (token) connect({ token });
+        else askName();
     </script>
 </body>
 

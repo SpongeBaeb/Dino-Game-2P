@@ -5,6 +5,8 @@
  * 새 항목은 SLOTS에 { id, label } 한 줄을 더하면 저장과 검증이 됩니다. id는 저장되는 값이라 바꾸지 마세요.
  * 잠긴 항목은 hint(조건 설명)와 ok(stats)를 함께 적습니다. stats = { mmr, rank, matches, wins }
  */
+const { atLeast } = require('../js/tiers.js');
+
 const SLOTS = {
     flagColor: ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'].map(id => ({ id, label: id })),
     flagSymbol: ['star', 'claw', 'meteor', 'egg', 'bolt', 'bone', 'flame'].map(id => ({ id, label: id })),
@@ -14,8 +16,8 @@ const SLOTS = {
         { id: 'old-fossil', label: 'Old Fossil', hint: 'Play 100 online matches', ok: s => s.matches >= 100 },
         { id: 'meteor-rider', label: 'Meteor Rider', hint: 'Win 10 online matches', ok: s => s.wins >= 10 },
         { id: 'bone-collector', label: 'Bone Collector', hint: 'Win 50 online matches', ok: s => s.wins >= 50 },
-        { id: 'gold-digger', label: 'Gold Digger', hint: 'Be Gold or higher', ok: s => s.mmr >= 1300 },
-        { id: 'diamond-dino', label: 'Diamond Dino', hint: 'Be Diamond or higher', ok: s => s.mmr >= 1800 },
+        { id: 'gold-digger', label: 'Gold Digger', hint: 'Be Gold or higher', ok: s => atLeast(s.mmr, 'gold') },
+        { id: 'diamond-dino', label: 'Diamond Dino', hint: 'Be Diamond or higher', ok: s => atLeast(s.mmr, 'diamond') },
         { id: 'volcano-king', label: 'Volcano King', hint: 'Be ranked 1st', ok: s => s.rank === 1 }
     ]
 };

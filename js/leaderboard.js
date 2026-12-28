@@ -1,13 +1,5 @@
 /** 리더보드 화면: 1~3위는 시상대, 4~10위는 표에 보여줍니다. */
 (() => {
-    const TIERS = [
-        [2200, 'Master', '#c2327f'],
-        [1800, 'Diamond', '#2f7fe0'],
-        [1500, 'Platinum', '#1f9e93'],
-        [1300, 'Gold', '#e0a100'],
-        [1100, 'Silver', '#8795a5'],
-        [-Infinity, 'Bronze', '#a8642a']
-    ];
     const { el, podiumSpot } = Stage;
     const table = document.querySelector('#board table');
     const rows = table.tBodies[0];
@@ -33,9 +25,9 @@
         flag.src = Flag.still(look.flagColor, look.flagSymbol);
         flag.alt = '';
         name.append(flag, username);
-        const [, tierName, tierColor] = TIERS.find(([least]) => mmr >= least);
-        const tier = el('td', 'tier', tierName);
-        tier.style.setProperty('--tier', tierColor);
+        const { en, color } = Tiers.tierOf(mmr);
+        const tier = el('td', 'tier', en);
+        tier.style.setProperty('--tier', color);
         row.append(el('td', '', rank), name, tier, el('td', '', mmr));
         return row;
     }
