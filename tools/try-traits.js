@@ -1,42 +1,22 @@
 /**
- * 공룡마다 공격 성능을 다르게 하면 공평한지 봇으로 시험합니다. 게임은 이 파일을 쓰지 않습니다.
+ * 공룡마다 다른 능력치(js/game-rules.js의 TRAITS)가 공평한지 봇으로 잽니다. 능력치를 고치면 다시 돌려 봅니다.
  *
- *   node tools/try-traits.js <후보 이름> [판 수]     후보는 tools/traits.json에 있습니다. 적지 않은 숫자는 지금 규칙 그대로입니다
+ *   node tools/try-traits.js [판 수]
  *
- * 성능은 공격할 때만 달라지므로, 공룡마다 "상대 주자가 얼마나 버티는지"를 재면 모든 대결의 승률이 나옵니다.
- * js/game-rules.js와 js/single-ai.js를 숫자만 바꿔 공룡 수만큼 따로 불러오기 때문에 규칙 코드는 게임과 똑같습니다.
+ * 한 경기에서 두 사람이 한 번씩 피하고 한 번씩 공격하므로, "X가 피하고 Y가 공격할 때 버틴 시간"을 모든 조합에서 재서
+ * 두 라운드를 짝지으면 대결마다의 승률이 나옵니다. 비긴 판은 뺍니다.
  */
-const fs = require('node:fs');
-const path = require('node:path');
-const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
+const { Worker, isMainThread, parentPort } = require('node:worker_threads');
+const GameRules = require('../js/game-rules.js');
+const SingleAI = require('../js/single-ai.js');
 
-const CANDIDATES = JSON.parse(fs.readFileSync(path.join(__dirname, 'traits.json'), 'utf8'));
-const LEVELS = ['easy', 'normal', 'hard'];
+const DINOS = Object.keys(GameRules.TRAITS), LEVELS = ['easy', 'normal', 'hard'];
+const MAX = GameRules.RULES.ROUND_TICKS / GameRules.RULES.TICKS_PER_SECOND * GameRules.RULES.SURVIVE_POINTS_PER_SECOND;
 
-/**
- * 공격 방식. 게임의 AI는 쉬엄쉬엄 공격해서 기력 소모의 차이가 드러나지 않으므로,
- * 몰아치거나 한 가지에 치우친 공격자도 넣어 공룡마다 가장 센 방식을 찾습니다.
- */
+/** 공격 방식. AI는 쉬엄쉬엄 공격하므로, 몰아치거나 한 가지에 치우친 공격자도 넣어 조합마다 가장 센 방식을 찾습니다. */
 const STYLES = [{ name: 'AI 그대로' }];
-for (const rest of [0, .4]) for (const fire of [.2, .5, .8]) for (const big of [0, .4, .8]) {
+for (const rest of [0, .4]) for (const fire of [0, .2, .5, .8, 1]) for (const big of fire === 1 ? [0] : [0, .4, .8]) {
     STYLES.push({ name: `쉼 ${rest} 불 ${fire} 큰벽 ${big}`, rest, fire, big });
-}
-
-function load(file, changes, imports) {
-    let code = fs.readFileSync(path.join(__dirname, '../js', file), 'utf8');
-    for (const [from, to] of changes) {
-        if (!from.test(code)) throw new Error(`${file}에서 ${from}을 찾지 못했습니다`);
-        code = code.replace(from, to);
-    }
-    const module = { exports: {} };
-    new Function('module', 'require', code)(module, () => imports);
-    return module.exports;
-}
-
-function game(trait) {
-    const rules = load('game-rules.js', Object.entries(trait).map(([key, value]) => [new RegExp(`(\\b${key}: )[\\d.]+`), `$1${value}`]));
-    const ai = load('single-ai.js', [[/rng\(\) < 0\.55 \?/, 'rng() < (level.fire ?? 0.55) ?']], rules);
-    return { rules, ai };
 }
 
 function seeded(seed) {
@@ -49,64 +29,81 @@ function seeded(seed) {
 }
 
 /** 한 라운드에서 주자의 점수 */
-function survive({ rules, ai }, levelName, style, seed) {
-    const level = ai.LEVELS[levelName];
-    const attackLevel = style.rest === undefined ? level
-        : { ...level, rest: level.rest.map(t => t * style.rest), combo: Math.max(.4, level.combo), bigWall: style.big, fire: style.fire };
-    const match = rules.createMatch();
-    const runner = ai.create(level, { player: 'p1', rng: seeded(seed) });
-    const attacker = ai.create(attackLevel, { player: 'p2', rng: seeded(seed + 5e8) });
-    while (match.phase !== 'roundOver') {
-        for (const a of runner.think(match)) rules.input(match, 'p1', a);
-        for (const a of attacker.think(match)) rules.input(match, 'p2', a);
-        rules.step(match);
+function survive({ runner, attacker, level: name, style }, seed) {
+    const level = SingleAI.LEVELS[name], way = STYLES[style];
+    const attackLevel = style === 0 ? level
+        : { ...level, rest: level.rest.map(t => t * way.rest), combo: Math.max(.4, level.combo), bigWall: way.big, fire: way.fire };
+    const match = GameRules.createMatch({ p1: runner, p2: attacker });
+    match.phase = 'playing';
+    const runs = SingleAI.create(level, { player: 'p1', rng: seeded(seed) });
+    const attacks = SingleAI.create(attackLevel, { player: 'p2', rng: seeded(seed + 5e8) });
+    while (match.phase === 'playing') {
+        for (const a of runs.think(match)) GameRules.input(match, 'p1', a);
+        for (const a of attacks.think(match)) GameRules.input(match, 'p2', a);
+        GameRules.step(match);
     }
     return match.scores.p1;
 }
 
-/** a로 공격한 쪽의 승률(비긴 판은 뺌). 상대가 덜 버틸수록 이깁니다. */
+/** a가 b보다 오래 버틸 확률 */
 function winRate(a, b) {
-    const count = list => { const n = new Array(602).fill(0); for (const s of list) n[s]++; return n; };
+    const count = list => { const n = new Array(MAX + 1).fill(0); for (const s of list) n[s]++; return n; };
     const na = count(a), nb = count(b);
-    let win = 0, lose = 0, below = 0;
-    for (let s = 0; s < 602; s++) { lose += na[s] * below; below += nb[s]; }
-    below = 0;
-    for (let s = 0; s < 602; s++) { win += nb[s] * below; below += na[s]; }
+    let win = 0, lose = 0, belowA = 0, belowB = 0;
+    for (let s = 0; s <= MAX; s++) {
+        win += na[s] * belowB;
+        lose += nb[s] * belowA;
+        belowA += na[s];
+        belowB += nb[s];
+    }
     return win / (win + lose);
 }
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
 
 if (!isMainThread) {
-    const { trait, level, rounds } = workerData, play = game(trait);
-    // 가장 센 방식을 고를 때 쓴 판과 승률을 재는 판은 겹치지 않게 합니다
-    const tries = STYLES.map(style => mean(Array.from({ length: Math.min(400, rounds / 4) }, (_, i) => survive(play, level, style, 1e6 + i))));
-    const best = STYLES[tries.indexOf(Math.min(...tries))];
-    const run = style => Array.from({ length: rounds }, (_, i) => survive(play, level, style, i));
-    parentPort.postMessage({ best: best.name, plain: run(STYLES[0]), strong: run(best) });
+    parentPort.on('message', job => parentPort.postMessage(Array.from({ length: job.rounds }, (_, i) => survive(job, job.from + i))));
 } else {
     (async () => {
-        const name = process.argv[2], rounds = Number(process.argv[3]) || 3000, set = CANDIDATES[name];
-        if (!set) throw new Error('후보: ' + Object.keys(CANDIDATES).join(', '));
-        const dinos = Object.keys(set);
-        const jobs = LEVELS.flatMap(level => dinos.map(dino => ({ level, dino }))), done = {};
-        await Promise.all(Array.from({ length: 4 }, async () => {
-            for (let job; (job = jobs.shift());) {
-                const { level, dino } = job;
-                done[level + dino] = await new Promise((resolve, reject) => {
-                    const worker = new Worker(__filename, { workerData: { trait: set[dino], level, rounds }, argv: process.argv.slice(2) });
-                    worker.once('message', resolve).once('error', reject);
-                });
-            }
-        }));
-        const percent = v => (v * 100).toFixed(1).padStart(6);
-        console.log(`후보 ${name}, 공룡마다 ${rounds}판`);
-        for (const level of LEVELS) for (const [kind, label] of [['plain', 'AI 그대로'], ['strong', '가장 센 방식']]) {
-            console.log(`\n${level} / ${label}   (가로줄 공룡이 이길 확률, 마지막은 셋 평균과 상대가 버틴 점수)`);
-            for (const a of dinos) {
-                const rates = dinos.map(b => a === b ? null : winRate(done[level + a][kind], done[level + b][kind]));
-                console.log(a.padEnd(6), rates.map(r => r === null ? '     -' : percent(r)).join(''), ' |', percent(mean(rates.filter(r => r !== null))),
-                    mean(done[level + a][kind]).toFixed(0).padStart(4), kind === 'strong' ? done[level + a].best : '');
+        const rounds = Number(process.argv[2]) || 2000, idle = [], waiting = [];
+        const workers = Array.from({ length: 4 }, () => new Worker(__filename));
+        idle.push(...workers);
+        const run = async job => {
+            const worker = idle.pop() || await new Promise(resolve => waiting.push(resolve));
+            const scores = await new Promise((resolve, reject) => {
+                worker.once('message', resolve);
+                worker.once('error', reject);
+                worker.postMessage(job);
+            });
+            worker.removeAllListeners('error');
+            if (waiting.length) waiting.shift()(worker); else idle.push(worker);
+            return scores;
+        };
+        const plain = {}, strong = {}, best = {}, jobs = [];
+        for (const level of LEVELS) for (const runner of DINOS) for (const attacker of DINOS) {
+            if (runner === attacker) continue;
+            const key = level + runner + attacker, pair = { level, runner, attacker };
+            jobs.push((async () => {
+                // 가장 센 방식을 고를 때 쓴 판과 승률을 재는 판은 겹치지 않게 합니다
+                const tries = await Promise.all(STYLES.map((_, style) => run({ ...pair, style, rounds: Math.ceil(rounds / 10), from: 1e6 })));
+                const means = tries.map(mean);
+                best[key] = means.indexOf(Math.min(...means));
+                [plain[key], strong[key]] = await Promise.all([0, best[key]].map(style => run({ ...pair, style, rounds, from: 0 })));
+            })());
+        }
+        await Promise.all(jobs);
+        workers.forEach(worker => worker.terminate());
+        const percent = v => (v * 100).toFixed(1).padStart(7);
+        let worst = .5;
+        for (const [label, scores] of [['AI 그대로', plain], ['상대마다 가장 센 공격', strong]]) for (const level of LEVELS) {
+            console.log(`\n${label} / ${level}   (가로줄 공룡이 이길 확률, 마지막은 평균)`);
+            console.log(' '.repeat(5) + DINOS.map(d => d.padStart(7)).join(''));
+            for (const a of DINOS) {
+                const rates = DINOS.map(b => a === b ? null : winRate(scores[level + a + b], scores[level + b + a]));
+                for (const r of rates) if (r !== null && r > worst) worst = r;
+                console.log(a.padEnd(5) + rates.map(r => r === null ? '      -' : percent(r)).join(''), ' |', percent(mean(rates.filter(r => r !== null))));
             }
         }
+        console.log(`\n가장 기운 대결: ${percent(worst).trim()}%`);
+        console.log('가장 센 방식:', Object.entries(best).map(([key, style]) => `${key}=${STYLES[style].name}`).join(', '));
     })();
 }

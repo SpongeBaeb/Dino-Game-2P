@@ -155,7 +155,7 @@
 
         /** 작은 벽도 잠깐은 충전 동작을 보여 줘서, 사람이 미리 알아챌 수 있게 한다 */
         function pickWall(match, big) {
-            const ready = GameRules.numbersOf(match.attacker).BIG_WALL_CHARGE_TICKS;
+            const ready = big ? GameRules.numbersOf(match.attacker).BIG_WALL_CHARGE_TICKS : R.BIG_WALL_CHARGE_TICKS;
             return {
                 type: 'wall', big,
                 charge: Math.round(big ? between(ready + 2, ready + 12) : between(ready * 0.4, ready * 0.75))
