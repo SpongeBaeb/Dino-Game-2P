@@ -9,6 +9,7 @@ const { initDatabase } = require('./models/schema');
 const db = require('./config/db'); // [추가] DB 접근을 위해 추가
 const authRoutes = require('./routes/auth');
 const leaderboardRoutes = require('./routes/leaderboard');
+const profileRoutes = require('./routes/profile');
 const User = require('./models/User');
 
 const app = express();
@@ -34,6 +35,7 @@ app.use(express.json());
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
+app.use('/api/profile', profileRoutes);
 
 // Health check
 app.get('/health', (req, res) => {

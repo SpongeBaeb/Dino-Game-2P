@@ -21,6 +21,7 @@ const initDatabase = async () => {
             await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS mmr INTEGER DEFAULT 1000;`);
             await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_banned BOOLEAN DEFAULT FALSE;`);
             await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ban_reason VARCHAR(255);`);
+            await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS look JSONB NOT NULL DEFAULT '{}';`); // 꾸미기 (looks.js)
         } catch (e) { console.log('Column check skipped'); }
 
 
