@@ -81,7 +81,7 @@ test('스태미나는 마지막 공격 1초 뒤부터 회복된다', () => {
     assert.equal(m.attacker.stamina, 100);
 });
 
-test('피한 점수는 주자를 지나간 뒤 한 번만 오른다', () => {
+test('피한 횟수는 지나간 뒤 한 번만 세고, 점수는 버틴 시간만 센다', () => {
     const m = playing();
     wall(0)(m);
     assert.equal(m.scores.p1, 0);
@@ -90,7 +90,7 @@ test('피한 점수는 주자를 지나간 뒤 한 번만 오른다', () => {
     G.input(m, 'p1', 'up');
     run(m, 60);
     assert.equal(m.dodged, 1);
-    assert.equal(m.scores.p1, Math.floor(m.roundTick / 6) + R.DODGE_POINTS);
+    assert.equal(m.scores.p1, Math.floor(m.roundTick / 6));
 });
 
 test('두 라운드의 조건이 좌우만 다르고 똑같다', () => {
@@ -120,6 +120,13 @@ test('60초를 버티면 라운드가 끝나고, 2라운드 뒤 비긴다', () =
     assert.equal(m.scores.p1, 600);
     run(m, R.ROUND_OVER_TICKS + R.COUNTDOWN_TICKS + R.ROUND_TICKS + R.ROUND_OVER_TICKS);
     assert.equal(m.phase, 'finished');
+    assert.equal(G.winner(m), 'draw');
+});
+
+test('1라운드에 공격을 많이 피했어도, 2라운드에 공격을 안 하면 이길 수 없다', () => {
+    const m = playing();
+    m.dodged = 50;
+    run(m, R.ROUND_TICKS + R.ROUND_OVER_TICKS + R.COUNTDOWN_TICKS + R.ROUND_TICKS + R.ROUND_OVER_TICKS);
     assert.equal(G.winner(m), 'draw');
 });
 
