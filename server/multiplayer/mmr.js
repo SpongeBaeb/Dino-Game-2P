@@ -1,8 +1,5 @@
 const K = 32;
 
-/** 같은 상대와의 경기는 하루에 이만큼만 MMR에 반영합니다. 둘이 짜고 점수를 올리지 못하게 막습니다. */
-const RATED_PER_DAY = 3;
-
 /** 첫 PLACEMENT_GAMES판은 점수를 두 배로 움직여 제 실력 자리를 빨리 찾게 합니다. 상대의 점수는 보통 폭으로 움직입니다. */
 const PLACEMENT_GAMES = 10;
 const PLACEMENT_K = 64;
@@ -29,4 +26,4 @@ function nextRatings(a, b, score) {
     return [next(a, b, score - expected), next(b, a, expected - score)];
 }
 
-module.exports = { nextRatings, RATED_PER_DAY, PLACEMENT_GAMES };
+module.exports = { nextRatings, PLACEMENT_GAMES };

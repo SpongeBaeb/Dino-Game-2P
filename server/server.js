@@ -69,8 +69,6 @@ const lobby = attachLobby(io, {
         return { userId: user.id, username: user.username, mmr: user.mmr };
     },
 
-    playedToday: (p1, p2) => Match.countToday(p1.userId, p2.userId),
-
     async saveResult({ p1, p2, winner, seconds }) {
         const load = async ({ userId }) => ({ mmr: (await User.findById(userId)).mmr, games: await Match.countAll(userId) });
         const [a, b] = await Promise.all([load(p1), load(p2)]);

@@ -1,7 +1,7 @@
 /**
  * 온라인 대전의 흐름: 상대 찾기 또는 친구 방 → 캐릭터 선택 → 경기 → 결과
  * 친구 방은 4글자 코드로 만나며, 결과를 저장하지 않아 MMR이 바뀌지 않습니다. 끝나면 둘 다 원할 때 한 판 더 합니다.
- * 모르는 상대와의 경기도 같은 상대와는 하루 RATED_PER_DAY판까지만 저장합니다. 그 뒤에는 친구 방처럼 저장하지 않습니다.
+ * 모르는 상대와의 경기는 같은 상대와 몇 판을 하든 모두 저장하고 MMR에 반영합니다.
  *
  * 가입하지 않은 손님은 친구 방만 쓸 수 있습니다.
  *
@@ -12,7 +12,7 @@ const { performance } = require('perf_hooks');
 const { randomInt } = require('crypto');
 const GameRules = require('../../js/game-rules.js');
 const GameSession = require('./gameSession');
-const { RATED_PER_DAY, PLACEMENT_GAMES } = require('./mmr');
+const { PLACEMENT_GAMES } = require('./mmr');
 
 const CHARACTERS = ['mort', 'doux', 'tard', 'vita'];
 const TICK_MS = 1000 / GameRules.RULES.TICKS_PER_SECOND;
@@ -42,11 +42,10 @@ function cleanSkins(skins) {
 
 /**
  * authenticate(auth): 접속할 때 보낸 { token } 또는 { guest: 닉네임, key }로 { userId, username, mmr, guest }를 돌려주거나 Error를 던집니다.
- * playedToday(p1, p2): 두 사람이 오늘 저장한 경기 수를 돌려줍니다.
  * saveResult({ p1, p2, winner, seconds }): 결과를 저장하고 { p1: { mmr, games }, p2: { mmr, games } }를 돌려줍니다. 새 MMR과, 이 경기까지 저장한 경기 수입니다.
  */
 function attachLobby(io, {
-    authenticate, playedToday, saveResult,
+    authenticate, saveResult,
     pickSeconds = PICK_SECONDS, greetSeconds = GREET_SECONDS, rematchWaitSeconds = REMATCH_WAIT_SECONDS, leaveWaits = LEAVE_WAITS
 }) {
     const online = new Map(); // userId → socket
@@ -214,23 +213,15 @@ function attachLobby(io, {
     }
 
     /** host: 컷신에서 고기를 지키는, 친구 방을 만든 socket. 없으면 컷신 없이 바로 캐릭터를 고릅니다. */
-    async function openRoom(pair, { friendly = false, host = null } = {}) {
+    function openRoom(pair, { friendly = false, host = null } = {}) {
         // 먼저 온 사람이나 방을 만든 사람이 늘 먼저 뛰지 않도록 무작위로 정합니다
         const [p1, p2] = Math.random() < 0.5 ? pair : [...pair].reverse();
-        const room = { friendly, rated: !friendly, sockets: { p1, p2 }, chars: {}, skins: {}, session: null, timer: null };
+        const room = { friendly, sockets: { p1, p2 }, chars: {}, skins: {}, session: null, timer: null };
         rooms.add(room);
         for (const player of ['p1', 'p2']) {
             const socket = room.sockets[player];
             socket.data.room = room;
             socket.data.player = player;
-        }
-        if (!friendly) {
-            try {
-                room.rated = await playedToday(p1.data.user, p2.data.user) < RATED_PER_DAY;
-            } catch (error) {
-                console.error('오늘 경기 수 확인 실패:', error);
-            }
-            if (!rooms.has(room)) return; // 확인하는 사이에 나갔습니다
         }
         const greeting = host ? greetSeconds : 0;
         const names = room.names = { p1: p1.data.user.username, p2: p2.data.user.username };
@@ -238,7 +229,6 @@ function attachLobby(io, {
             you: player, pickSeconds, friendly,
             // 강한 사람을 보고 피하지 못하도록 랭크 상대의 이름은 경기가 시작할 때 알려 줍니다
             names: friendly ? names : { [player]: names[player] },
-            rated: room.rated,
             host: room.sockets[player] === host,
             greetSeconds: greeting
         });
@@ -295,7 +285,7 @@ function attachLobby(io, {
         // 나가서 끝난 경기는 다시 할 상대가 없습니다
         const again = room.friendly && match.endReason !== 'forfeit';
         if (again) offerAgain(room);
-        if (room.rated) {
+        if (!room.friendly) {
             try {
                 after = await saveResult({ p1: users.p1, p2: users.p2, winner, seconds });
             } catch (error) {
@@ -308,7 +298,7 @@ function attachLobby(io, {
                 winner, reason: match.endReason, scores: match.scores,
                 mmr: { before: before[player], after: users[player].mmr },
                 saved: after !== null,
-                friendly: room.friendly, rated: room.rated, ratedPerDay: RATED_PER_DAY, again,
+                friendly: room.friendly, again,
                 placement: after && after[player].games <= PLACEMENT_GAMES ? { game: after[player].games, of: PLACEMENT_GAMES } : null
             });
         }
