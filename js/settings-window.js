@@ -129,7 +129,7 @@ const SettingsWindow = (() => {
                 const { player, action } = waiting, name = Settings.keyName(e.code);
                 const result = Settings.setKey(player, action, e.code);
                 if (result === 'taken') tell(`${name} 키는 ${player === 'p1' ? 'P2' : 'P1'} 것이에요. 다른 키를 누르세요`, true);
-                else if (result === 'unusable') tell({ KeyM: 'M은 효과음을 끄는 키예요', KeyN: 'N은 음악을 끄는 키예요' }[e.code] || '이 키는 쓸 수 없어요. 다른 키를 누르세요', true);
+                else if (result === 'unusable') tell(Sound.ready && { KeyM: 'M은 효과음을 끄는 키예요', KeyN: 'N은 음악을 끄는 키예요' }[e.code] || '이 키는 쓸 수 없어요. 다른 키를 누르세요', true);
                 else stop(result === 'swapped' ? '두 키를 서로 바꿨어요' : '바꿨어요');
                 if (result === 'taken' || result === 'unusable') Sound.play('refuse');
                 else Sound.play('skin');

@@ -21,7 +21,7 @@ const Music = (() => {
 
     /** 곡을 조금씩 나눠 만듭니다. 다 되면 틀 곡이 있는지 다시 봅니다 */
     function prepare(name) {
-        if (buffers[name] || waiting[name] || !window.AudioBuffer) return;
+        if (!Sound.ready || buffers[name] || waiting[name] || !window.AudioBuffer) return;
         waiting[name] = true;
         const work = MusicTracks.renderer(MusicTracks.TRACKS[name]);
         const slice = () => {

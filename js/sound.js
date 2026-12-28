@@ -15,6 +15,9 @@
 const Sound = (() => {
     'use strict';
 
+    // 아직 들어 보고 고르지 않아 꺼 두었습니다. true로 바꾸면 모든 소리와 끄는 버튼, 설정 창의 소리 조절이 함께 나옵니다
+    const READY = false;
+
     const VARIED = new Set(['jump', 'jump2', 'land', 'slide', 'fire', 'wallSmall', 'move']); // 자주 나는 소리는 조금씩 다르게
     const OWN_SOUND = '.picker-card, .skin, .spot, .sound-toggle'; // 소리를 스스로 내는 버튼
 
@@ -51,7 +54,7 @@ const Sound = (() => {
     }
 
     function unlock() {
-        if (!window.AudioContext) return;
+        if (!READY || !window.AudioContext) return;
         if (!context) {
             context = new AudioContext({ latencyHint: 'interactive' });
             limiter = context.createDynamicsCompressor(); // 여러 소리가 겹쳐도 찢어지지 않게
@@ -154,7 +157,7 @@ const Sound = (() => {
                 return node;
             }
         };
-        toggles[kind] = toggle;
+        if (READY) toggles[kind] = toggle;
         return toggle;
     }
 
@@ -207,7 +210,7 @@ const Sound = (() => {
     }, true);
     window.addEventListener('focusin', e => { if (control(e) && performance.now() - steppedAt < 50) play('move'); });
 
-    prepare(Object.keys(SoundEffects.EFFECTS));
+    if (READY) prepare(Object.keys(SoundEffects.EFFECTS));
 
-    return { play, hush, buttons, addToggle, toggles, volume: kind => volumes[kind], setVolume, output, wake: unlock, onReady(call) { listeners.push(call); } };
+    return { ready: READY, play, hush, buttons, addToggle, toggles, volume: kind => volumes[kind], setVolume, output, wake: unlock, onReady(call) { listeners.push(call); } };
 })();
