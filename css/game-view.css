@@ -617,6 +617,20 @@ body.game-page:has(.stage.touch .touch-controls) {
     .stage .touch-guide canvas { animation: none; }
 }
 
+/* 하늘에 두어 벽과 불덩이를 가리지 않습니다 */
+.stage .touch-btn.feint {
+    top: calc(50% - var(--u) * 150);
+    left: calc(50% - 25vw - var(--u) * 190);
+    width: calc(var(--u) * 380);
+    height: calc(var(--u) * 140);
+    background: #ffd23f;
+    color: var(--ink);
+    border-color: var(--ink);
+    font-size: calc(var(--u) * 42);
+}
+.stage .touch-btn.feint[hidden],
+.touch-controls:has(.feint:not([hidden])) .touch-btn.up .touch-guide { display: none; }
+
 .stage .touch-btn.pause-btn {
     top: calc(var(--u) * 18);
     right: calc(var(--u) * 408);

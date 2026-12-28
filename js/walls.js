@@ -8,6 +8,7 @@
  *   Walls.known(id)                     아는 id면 그대로, 아니면 기본값
  *   Walls.draw(ctx, id, { x, base, w, h, age, flip })   벽 하나. base = 땅의 y, age = 솟은 뒤 지난 틱
  *   Walls.shatter(ctx, id, { x, base, w, h, flip }, s, toward, alpha)   부서지는 모습. s = 지난 시간
+ *   Walls.vanish(ctx, { x, base, w, h }, s, paintWall)   가짜 벽이 사라지는 모습. s = 0~1
  *   Walls.paint(canvas, id)             작은 벽 미리보기. 캔버스 크기는 도트 수에 맞게 바뀝니다
  */
 const Walls = (() => {
@@ -230,6 +231,37 @@ const Walls = (() => {
         ctx.restore();
     }
 
+    /**
+     * 가짜 벽이 사라지는 모습. paintWall이 그린 벽을 흐리게 하고 그 위에 구름을 얹습니다.
+     * 벽의 색이나 그림을 쓰지 않으므로 어느 벽이든 똑같이 보입니다. s = 사라진 정도(0~1)
+     */
+    function vanish(ctx, { x, base, w, h }, s, paintWall) {
+        ctx.save();
+        ctx.globalAlpha = .6 * (1 - s);
+        paintWall();
+        ctx.restore();
+        const puffs = [];
+        for (let i = 0; i < 9; i++) {
+            const side = i % 2 ? 1 : -1, up = (i + .5) / 9 * h;
+            const r = Math.round((3.4 + wild(i, 12.9) * 1.6) * Math.min(1, .7 + s * 3) * Math.min(1, (1 - s) * 1.35));
+            if (r >= 1) puffs.push([x + w / 2 + side * (6 + 34 * Math.sqrt(s)) * (.5 + wild(i, 78.2) * .8), base - up - 22 * s * (.4 + wild(i, 5.1)), r]);
+        }
+        const disc = ([cx, cy, r], more, color) => {
+            ctx.fillStyle = color;
+            for (let y = -(r + more); y <= r + more; y++) {
+                const half = Math.round(Math.sqrt((r + more) ** 2 - y * y));
+                if (half) ctx.fillRect(cx - half * DOT, cy + y * DOT, half * 2 * DOT, DOT + .5);
+            }
+        };
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-50, -50, 2000, base + 50); // 흙 아래로는 나오지 않습니다
+        ctx.clip();
+        for (const puff of puffs) disc(puff, 1, '#14283f');
+        for (const puff of puffs) disc(puff, 0, '#ffffff');
+        ctx.restore();
+    }
+
     function shatter(ctx, id, wall, s, toward, alpha) {
         const { x, base, w, h, flip } = wall;
         const art = ART[known(id)], img = h > 60 ? art.big : art.small;
@@ -266,5 +298,5 @@ const Walls = (() => {
         canvas.getContext('2d').drawImage(img, 0, 0);
     }
 
-    return { SKINS, known, draw, shatter, paint };
+    return { SKINS, known, draw, shatter, vanish, paint };
 })();

@@ -232,3 +232,51 @@ test('스태미나가 모자랄 때 누른 벽은 계속 누르고 있으면 충
     assert.equal(tapped.obstacles.length, 0);
     assert.equal(tapped.attacker.charging, false);
 });
+
+/** 큰 벽을 모은 뒤 action으로 내보낸 경기 */
+const charged = (action, wait = 0) => { const m = playing(); run(m, wait); G.input(m, 'p2', 'down'); run(m, R.BIG_WALL_CHARGE_TICKS); G.input(m, 'p2', action); return m; };
+
+test('가짜 벽은 신호가 나오기 전까지 기력 막대까지 진짜와 똑같고, 닿기 전에 사라지며 차이를 돌려준다', () => {
+    const fake = charged('feint'), real = charged('release');
+    fake.attacker.stamina = real.attacker.stamina = 0; // 가득 차서 넘치지 않게
+    const seen = m => ({ ...G.clone(m), held: null, obstacles: m.obstacles.map(({ fake, ...o }) => o) });
+    while (G.fading(fake, fake.obstacles[0]) === 0) {
+        assert.deepEqual(seen(fake), seen(real));
+        G.step(fake); G.step(real);
+    }
+    assert.ok(G.ticksToRunner(fake, fake.obstacles[0]) > R.FAKE_TELL_TICKS - 2);
+    while (fake.obstacles.length) { G.step(fake); G.step(real); }
+    assert.equal(fake.phase, 'playing');
+    assert.ok(Math.abs(fake.attacker.stamina - real.attacker.stamina - (R.BIG_WALL_COST - R.FAKE_WALL_COST)) < 1e-6);
+    run(fake, 120);
+    assert.equal(fake.phase, 'playing', '가만히 있어도 맞지 않는다');
+});
+
+test('신호를 읽을 시간은 라운드 처음과 끝이 같다', () => {
+    const tellTicks = wait => {
+        const m = playing();
+        m.roundTick = wait;
+        G.input(m, 'p2', 'down'); run(m, R.BIG_WALL_CHARGE_TICKS); G.input(m, 'p2', 'feint');
+        let ticks = 0;
+        while (m.obstacles.length) { if (G.fading(m, m.obstacles[0]) > 0) ticks++; G.step(m); }
+        return ticks;
+    };
+    assert.ok(Math.abs(tellTicks(0) - tellTicks(3300)) <= 1);
+});
+
+test('큰 벽을 다 모으기 전이거나 주자일 때 옆 키는 아무 일도 하지 않는다', () => {
+    const m = playing();
+    G.input(m, 'p2', 'down');
+    run(m, R.BIG_WALL_CHARGE_TICKS - 2);
+    assert.equal(G.input(m, 'p2', 'feint'), false);
+    assert.equal(G.input(m, 'p1', 'feint'), false);
+    assert.equal(m.obstacles.length, 0);
+    G.input(m, 'p2', 'release');
+    assert.equal(m.obstacles[0].fake, undefined);
+});
+
+test('가짜 벽을 낸 뒤 아래 키를 떼도 벽이 또 나가지 않는다', () => {
+    const m = charged('feint');
+    assert.equal(G.input(m, 'p2', 'release'), false);
+    assert.equal(m.obstacles.length, 1);
+});

@@ -6,6 +6,7 @@
  *   Settings.setKey('p1', 'up', 'KeyT')     // 결과는 아래 setKey 설명
  *   Settings.controls({ p1: ['p1', 'p2'] }) // 경기에 쓸 { KeyW: ['p1', 'up'], ... }
  *   Settings.labels({ p1: ['p1', 'p2'] })   // 대결 화면에 쓸 { p1: { up: ['W', '↑'], down: ['S', '↓'] } }
+ *     둘 다 { feint: true }를 더하면 옆 키(왼쪽, 오른쪽)로 가짜 벽을 냅니다
  *   Settings.pickKeys(['p1'])               // 캐릭터 선택에 쓸 { left, right, ok, wall, meat }
  *
  * controls와 labels가 받는 것은 "경기의 누가 어느 자리의 키를 쓰는지"입니다.
@@ -89,18 +90,22 @@
         resetKeys() { value.keys = copy(DEFAULT_KEYS); save(); },
         get shake() { return value.shake; },
         set shake(on) { value.shake = Boolean(on); save(); },
-        controls(hands) {
+        controls(hands, { feint = false } = {}) {
             const controls = {};
+            if (feint) for (const player in hands) for (const side of ['left', 'right']) {
+                for (const code of codes(hands[player], side)) controls[code] = [player, 'feint'];
+            }
             for (const player in hands) for (const action of ['up', 'down']) {
                 for (const code of codes(hands[player], action)) controls[code] = [player, action];
             }
             return controls;
         },
-        labels(hands) {
+        labels(hands, { feint = false } = {}) {
             const labels = {};
             for (const player in hands) {
                 const names = action => hands[player].map(seat => keyName(value.keys[seat][action]));
                 labels[player] = { up: names('up'), down: names('down') };
+                if (feint) labels[player].feint = names('left');
             }
             return labels;
         },

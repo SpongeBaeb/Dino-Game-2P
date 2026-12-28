@@ -27,6 +27,7 @@
                 vy: runner.vy, flying: runner.y > R.GROUND_Y, sliding: runner.sliding,
                 charging: attacker.charging, ready: GameRules.bigWallReady(match),
                 newest: obstacles.reduce((id, o) => Math.max(id, o.id), 0),
+                fading: obstacles.filter(o => GameRules.fading(match, o) > 0).map(o => o.id),
                 seconds: GameRules.secondsLeft(match)
             };
         }
@@ -88,6 +89,7 @@
             for (const o of match.obstacles) {
                 if (o.id > before.newest) player.play(o.type === 'bullet' ? 'fire' : o.h > R.SMALL_WALL_H ? 'wallBig' : 'wallSmall', { pan });
             }
+            if (now.fading.some(id => !before.fading.includes(id))) player.play('wallFade'); // 어느 쪽에서도 똑같이 들리게 가운데에서
             if (!now.charging) endCharge();
             else if (!before.charging) charging = player.play('charge', { pan });
             if (now.ready && !before.ready) player.play('ready', { pan });

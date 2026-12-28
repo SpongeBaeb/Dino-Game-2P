@@ -10,7 +10,7 @@ const SettingsWindow = (() => {
     'use strict';
 
     const SOUNDS = [['effects', '효과음'], ['music', '배경음악']];
-    const ACTIONS = { up: ['점프', '불덩이'], down: ['슬라이드', '벽'], left: ['왼쪽'], right: ['오른쪽'], ok: ['결정'] };
+    const ACTIONS = { up: ['점프', '불덩이'], down: ['슬라이드', '벽'], left: ['왼쪽', '가짜 벽'], right: ['오른쪽', '가짜 벽'], ok: ['결정'] };
     const STEPS = 10; // 소리 크기의 칸 수
     const GEAR = ['....###....', '.##.###.##.', '.#########.', '..#######..', '####...####', '####...####', '####...####', '..#######..', '.#########.', '.##.###.##.', '....###....'];
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');

@@ -11,6 +11,8 @@ test('처음 값: 둘이 나눠 쓰고, 혼자면 한 사람이 다 씁니다', 
     const s = open();
     assert.deepEqual(s.controls({ p1: ['p1'], p2: ['p2'] }), { KeyW: ['p1', 'up'], KeyS: ['p1', 'down'], ArrowUp: ['p2', 'up'], ArrowDown: ['p2', 'down'] });
     assert.deepEqual(s.labels({ p1: ['p1', 'p2'] }), { p1: { up: ['W', '↑'], down: ['S', '↓'] } });
+    assert.deepEqual(s.controls({ p1: ['p1'] }, { feint: true }), { KeyA: ['p1', 'feint'], KeyD: ['p1', 'feint'], KeyW: ['p1', 'up'], KeyS: ['p1', 'down'] });
+    assert.deepEqual(s.labels({ p1: ['p1'] }, { feint: true }), { p1: { up: ['W'], down: ['S'], feint: ['A'] } });
     assert.deepEqual(s.pickKeys(['p2']).ok, ['Enter', 'NumpadEnter']);
     assert.equal(s.shake, true);
 });

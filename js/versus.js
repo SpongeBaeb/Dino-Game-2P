@@ -32,7 +32,8 @@ const Versus = (() => {
         ],
         attacker: [
             { key: 'up', word: '불덩이', more: '톡 누르기', pressed: [[10, 20]] },
-            { key: 'down', word: '벽', more: '꾹: 큰 벽', pressed: [[6, 14], [40, 72]] }
+            { key: 'down', word: '벽', more: '꾹: 큰 벽', pressed: [[6, 14], [40, 72]] },
+            { key: 'feint', word: '가짜 벽', more: '큰 벽을 모은 채로', pressed: [[66, 72]] }
         ]
     };
 
@@ -85,7 +86,8 @@ const Versus = (() => {
     }
 
 
-    function actions(ctx, list, keys, cx, tick) {
+    function actions(ctx, all, keys, cx, tick) {
+        const list = all.filter(action => keys[action.key]);
         const labels = list.map(action => keys[action.key]);
         const rowWidth = row => row.reduce((sum, label) => sum + labelWidth(label) + CAP_GAP, 0);
         const capsWidth = Math.max(...labels.map(rowWidth));

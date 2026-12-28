@@ -77,6 +77,7 @@
                 { wave: 'square', f: [120, 60], at: .1, dur: .18, vol: .5, fade: 1.2 }
             ]
         },
+        wallFade: { vol: .7, layers: [{ wave: 'noise', f: [2500, 9000], dur: .2, attack: .01, fade: 1.4 }, { wave: 'square', duty: .125, f: [880, 330], dur: .16, vol: .5, fade: 1.2 }] },
 
         // 라운드가 끝나는 순간. 맞는 소리의 긴 꼬리는 느린 장면에 맞춘 것입니다
         hitFire: {

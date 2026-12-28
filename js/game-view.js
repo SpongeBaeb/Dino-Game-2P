@@ -919,7 +919,11 @@ const GameView = (() => {
                 }
                 // 솟은 뒤 지난 시간을 움직인 거리로 셈해, 온라인에서 장면이 건너뛰어도 이어집니다
                 const age = calm.matches ? 99 : (R.ATTACKER_X - o.w - o.x) / GameRules.obstacleSpeed(match, o);
-                Walls.draw(ctx, skinsOf(info, GameRules.attackerId(match)).wall, { x, base: H - o.y, w: o.w, h: o.h, age, flip: match.round === 2 });
+                const wall = { x, base: H - o.y, w: o.w, h: o.h, age, flip: match.round === 2 };
+                const paintWall = () => Walls.draw(ctx, skinsOf(info, GameRules.attackerId(match)).wall, wall);
+                const faded = GameRules.fading(match, o);
+                if (faded > 0) Walls.vanish(ctx, wall, faded, paintWall);
+                else paintWall();
             }
         }
 
@@ -1778,8 +1782,8 @@ const GameView = (() => {
             /** 설정에서 고른 키를 경기와 화면의 안내에 적용합니다 */
             function useKeys() {
                 unbind();
-                unbind = bindControls(Settings.controls(hands), onInput);
-                info.keys = keyLabels = Settings.labels(hands);
+                unbind = bindControls(Settings.controls(hands, { feint: true }), onInput);
+                info.keys = keyLabels = Settings.labels(hands, { feint: true });
             }
             useKeys();
 
@@ -1787,6 +1791,7 @@ const GameView = (() => {
             let touchRole = '';
             let upBtn = null;
             let downBtn = null;
+            let feintBtn = null;
             if (touchPlayer) {
                 touchEl = el('div', 'touch-controls');
                 upBtn = el('button', 'touch-btn up');
@@ -1834,7 +1839,14 @@ const GameView = (() => {
                     e.preventDefault();
                     (e.clientX < window.innerWidth / 2 ? pressLeft : pressRight)(e);
                 });
-                touchEl.append(upBtn, downBtn, pauseBtn);
+                // 큰 벽을 다 모으면 나타납니다. 오른쪽을 누른 채 왼손으로 누릅니다
+                feintBtn = el('button', 'touch-btn feint', '가짜 벽');
+                feintBtn.type = 'button';
+                feintBtn.addEventListener('pointerdown', e => {
+                    e.preventDefault();
+                    onInput(touchPlayer, 'feint');
+                });
+                touchEl.append(upBtn, downBtn, feintBtn, pauseBtn);
                 host.append(touchEl);
             }
             const syncTouch = () => {
@@ -1852,6 +1864,7 @@ const GameView = (() => {
                         b.classList.remove('tried');
                     }
                 }
+                feintBtn.hidden = role !== 'attacker' || match.phase !== 'playing' || !GameRules.bigWallReady(match);
                 touchEl.classList.toggle('playing', match.phase === 'playing');
                 // 대결 화면의 조작 안내도 터치로 할 때는 키 대신 화면의 절반을 보여 줍니다
                 info.keys = host.classList.contains('touch') ? { ...keyLabels, [touchPlayer]: Versus.TOUCH_KEYS } : keyLabels;

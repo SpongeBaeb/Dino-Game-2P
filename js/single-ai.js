@@ -28,9 +28,9 @@
      *  leap        큰 벽이 닿기 몇 칸 전에 뛰는지 [최소, 최대]. 일찍 뛰면 가짜에 속는다
      */
     const LEVELS = {
-        easy: { reaction: 20, timingError: 3, lapse: 0.09, rest: [75, 130], combo: 0, bigWall: 0, feint: 0, leap: [28, 28] },
-        normal: { reaction: 16, timingError: 2, lapse: 0.04, rest: [50, 95], combo: 0.35, bigWall: 0.2, feint: 0.3, leap: [28, 28] },
-        hard: { reaction: 12, timingError: 1.2, lapse: 0.012, rest: [30, 65], combo: 0.6, bigWall: 0.35, feint: 0.3, leap: [28, 28] }
+        easy: { reaction: 20, timingError: 3, lapse: 0.09, rest: [75, 130], combo: 0, bigWall: 0, feint: 0, leap: [30, 50] },
+        normal: { reaction: 16, timingError: 2, lapse: 0.04, rest: [50, 95], combo: 0.35, bigWall: 0.2, feint: 0.3, leap: [26, 46] },
+        hard: { reaction: 12, timingError: 1.2, lapse: 0.012, rest: [30, 65], combo: 0.6, bigWall: 0.35, feint: 0.3, leap: [24, 36] }
     };
 
     const HORIZON = 70;             // 몇 칸 앞까지 내다볼지
@@ -178,7 +178,10 @@
             const first = rng() < 0.55 ? { type: 'bullet', charge: 0 } : pickWall(rng() < level.bigWall);
             first.arriveAt = tick + first.charge + 1 + travelTicks(match, first.type);
             queue = [first];
-            if (rng() < level.combo) {
+            if (first.feint) {
+                // 속아서 뛴 주자가 내려오는 순간을 노린다
+                queue.push({ type: 'bullet', charge: 0, arriveAt: first.arriveAt + between(2, 15) });
+            } else if (rng() < level.combo) {
                 // 착지하는 순간을 노린다. 가끔은 벽과 불덩이를 거의 동시에 보낸다
                 const together = first.type === 'wall' && !first.big && rng() < 0.35;
                 const second = together || rng() < 0.6 ? { type: 'bullet', charge: 0 } : pickWall(false);
