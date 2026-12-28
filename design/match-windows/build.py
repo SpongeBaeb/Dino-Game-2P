@@ -1,4 +1,4 @@
-"""시안(.dc.html) 열한 장을 만듭니다. 사용법: python3 build.py 주소표.json 나올폴더
+"""시안(.dc.html) 열네 장을 만듭니다. 사용법: python3 build.py 주소표.json 나올폴더
 주소표는 { "faces": "/_blob/...", ... } 꼴로, 올린 그림과 글꼴의 주소입니다."""
 import json, sys, pathlib
 
@@ -20,6 +20,8 @@ span,p{{-webkit-text-stroke:.05em currentColor}}
 .b:active{{box-shadow:0 -4px 0 #0a1626,0 4px 0 #0a1626,-4px 0 0 #0a1626,4px 0 0 #0a1626;padding-bottom:0}}
 .b:focus-visible{{outline:4px solid #fff;outline-offset:6px}}
 .cap{{width:45px;height:48px;background:url("{urls['keys']}") 0 0/405px 96px;image-rendering:pixelated;flex:none}}
+.m{{display:flex;align-items:center;gap:16px;height:56px;padding:0 18px 0 0;border:0;background:none;color:#fff;font:400 32px/1 Galmuri,sans-serif;-webkit-text-stroke:.05em currentColor;cursor:pointer;white-space:nowrap}}
+.m img{{opacity:0}}.m:first-child img,.m:hover img,.m:focus-visible img{{opacity:1}}.m:first-child,.m:hover,.m:focus-visible{{color:#ffd23f;outline:0}}
 .pop{{animation:pop .4s cubic-bezier(.3,1.9,.5,1) backwards}}
 @keyframes pop{{from{{transform:scale(.3);opacity:0}}}}
 @media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}
@@ -157,13 +159,40 @@ boards = {
     'C-pause': ('C 일시정지', None, None, '멈춘 경기 장면이 그대로 보인다', FROZEN),
 }
 boards = {k: boards[k] for k in ['B-win', 'B-draw', 'Pause', 'Hungry', 'A-win', 'A-draw', 'A-pause', 'B-pause', 'C-win', 'C-draw', 'C-pause']}
+def over(css, color, name, score, time):
+    return (f'<div style="position: absolute; top: 188px; {css}; width: 300px; display: flex; flex-direction: column; align-items: center; gap: 20px">'
+            f'<span class="n" style="font-size: 84px; -webkit-text-stroke: 18px #14283f; paint-order: stroke fill">{score}</span>'
+            f'<div style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 16px; background: {color}; box-shadow: 0 -4px 0 #0a1626, 0 4px 0 #0a1626, -4px 0 0 #0a1626, 4px 0 0 #0a1626"><span style="font-size: 24px; line-height: 1; white-space: nowrap">{name}</span><span style="font-size: 20px; line-height: 1; white-space: nowrap">{time}</span></div></div>')
+def hud(css, color, name, score, time, flip):
+    words = f'<div style="display: flex; flex-direction: column; gap: 10px; align-items: {"flex-end" if flip else "flex-start"}"><span style="font-size: 26px; line-height: 1; white-space: nowrap">{name}</span><span style="font-size: 20px; line-height: 1; white-space: nowrap">{time}</span></div>'
+    number = f'<span class="n" style="font-size: 60px">{score}</span>'
+    return (f'<div style="position: absolute; top: 28px; {css}; width: 368px; height: 96px; box-sizing: border-box; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; background: {color}; box-shadow: 0 -4px 0 #0a1626, 0 4px 0 #0a1626, -4px 0 0 #0a1626, 4px 0 0 #0a1626">'
+            + (number + words if flip else words + number) + '</div>')
+FOOT = '<div style="position: absolute; left: 0; right: 0; bottom: 34px; display: flex; align-items: center; justify-content: center; gap: 20px">' + BUTTONS + MMR + '</div>'
+ITEM = ('<button type="button" class="m" {click}><img src="' + urls['meat'] + '" alt="" style="width: 55px; height: 35px; image-rendering: pixelated">{word}</button>')
+MENU = (ITEM.replace('{click}', 'onClick="{{ again }}"').replace('{word}', '{{ first }}') + ITEM.replace('{click}', '').replace('{word}', '{{ second }}')
+        + '<sc-if value="{{ offline }}" hint-placeholder-val="{{ true }}">' + ITEM.replace('{click}', '').replace('{word}', '메인 메뉴') + '</sc-if>')
+LAYOUTS = {
+    'Layout-1': ('1. 머리 위 점수', 'center', 'win', '모닥불 옆 두 공룡의 머리 위에 저마다의 점수가 떠 있다',
+        '<div style="position: absolute; left: 0; right: 0; top: 34px; display: flex; justify-content: center">' + HEAD('{{ headline }}', 92) + '</div>'
+        + over('left: 273px', '#1c6fd1', '{{ p1 }}', '{{ s1 }}', '{{ time1 }}') + over('left: 708px', '#c93a26', '{{ p2 }}', '{{ s2 }}', '{{ time2 }}') + FOOT),
+    'Layout-2': ('2. 색판', 'side', 'win', '이긴 쪽 색의 판에 큰 점수가 있고 오른쪽에서 이긴 공룡이 고기를 먹는다',
+        '<div style="position: absolute; left: 56px; top: 52px; width: 400px; display: flex; flex-direction: column; align-items: flex-start; gap: 20px">' + HEAD('{{ headline }}', 88)
+        + '<div style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px"><span class="n" style="font-size: 124px">{{ ws }}</span><span style="font-size: 24px; line-height: 1; white-space: nowrap">{{ wt }}</span></div>'
+        + '<div style="display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: rgba(10,20,50,.45)"><span style="font-size: 22px; line-height: 1; white-space: nowrap">{{ loser }}</span><span class="n" style="font-size: 34px">{{ ls }}</span><span style="font-size: 20px; line-height: 1; white-space: nowrap">{{ lt }}</span></div>'
+        + MMR + '<div style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px">' + MENU + '</div></div>'),
+    'Layout-3': ('3. 경기 점수판 그대로', 'center', 'win', '경기 중 점수판이 제자리에 남고 시계 자리에 승리 글자가 온다',
+        hud('left: 28px', '#1c6fd1', '{{ p1 }}', '{{ s1 }}', '{{ time1 }}', False) + hud('right: 28px', '#c93a26', '{{ p2 }}', '{{ s2 }}', '{{ time2 }}', True)
+        + '<div style="position: absolute; left: 0; right: 0; top: 34px; display: flex; justify-content: center">' + HEAD('{{ headline }}', 84) + '</div>' + FOOT),
+}
+boards = {**{k: boards[k] for k in list(boards)[:0]}, **boards, **LAYOUTS}
 scene_urls = {k: urls[k] for k in ('faces', 'hungry', 'mort', 'doux', 'day', 'night')}
 index = {}
 for n, (file, (name, scene, kind, alt, body)) in enumerate(boards.items()):
     props = {'$preview': {'width': 1280, 'height': 720}}
     if kind: props['mode'] = {'editor': 'enum', 'options': ['로컬', '싱글', '온라인'], 'default': '로컬'}
     if kind == 'win': props['win'] = {'editor': 'enum', 'options': ['p1', 'p2'], 'default': 'p1'}
-    if scene in ('push', 'feast'): props['hungry'] = {'editor': 'enum', 'options': ['침 꼴깍', '울먹울먹', '풀 죽음'], 'default': '침 꼴깍'}
+    if scene in ('push', 'feast', 'center', 'side'): props['hungry'] = {'editor': 'enum', 'options': ['침 꼴깍', '울먹울먹', '풀 죽음'], 'default': '침 꼴깍'}
     if not scene:
         body = f'<img src="{urls["frozen"]}" alt="" style="position: absolute; left: 0; top: 0; width: 1280px; height: 720px">' + body
     path = ('Main' if n == 0 else file) + '.dc.html'
@@ -173,11 +202,11 @@ for n, (file, (name, scene, kind, alt, body)) in enumerate(boards.items()):
         mount=(TICK if scene == 'race' else '') + ('this.scene.set(this.result());' if scene else ''),
         win="'draw'" if kind == 'draw' else "this.props.win ?? 'p1'", reset='',
         more=RACE_MORE if scene == 'race' else PAUSED_GO if file == 'Pause' else GO if not scene else ''))
-    now = n < 4
-    k = n if now else [0, 1, 2, 5, 6, 7, 8][n - 4] # 첫 쪽은 고른 시안, 둘째 쪽은 고르지 않은 시안
-    index[path] = {'x': (k % 2 if now else k % 3) * 1360, 'y': (k // 2 * 860) if now else k // 3 * 1140, 'w': 1280, 'h': 720, 'title': name, 'page': 'now' if now else 'first', 'is_interactive': True}
+    now, extra = n < 4, name[0].isdigit()
+    k = n if now else n - 11 if extra else [0, 1, 2, 5, 6, 7, 8][n - 4] # 첫 쪽은 고른 시안, 둘째 쪽은 고르지 않은 시안
+    index[path] = {'x': (k % 2 if now else k % 3) * 1360, 'y': (k // 2 * 860) if now else k // 3 * 1140, 'w': 1280, 'h': 720, 'title': name, 'page': 'now' if now else 'layout' if extra else 'first', 'is_interactive': True}
 rows = ['A. 판 밀어내기', 'B. 모닥불 저녁', 'C. 기록 달리기']
 (out / 'canvas.json').write_text(json.dumps({
-    'v': 3, 'createdOnFiles': {'v': 1, 'at': '2026-12-28T04:30:00Z'}, 'title': '결과 창과 일시정지 창 시안', 'launch': {'view': 'canvas', 'page': 'now'},
-    'pages': [{'id': 'now', 'name': '고른 시안'}, {'id': 'first', 'name': '다른 시안'}], 'boards': index, 'order': list(index),
+    'v': 3, 'createdOnFiles': {'v': 1, 'at': '2026-12-28T04:30:00Z'}, 'title': '결과 창과 일시정지 창 시안', 'launch': {'view': 'canvas', 'page': 'layout'},
+    'pages': [{'id': 'layout', 'name': '점수와 버튼 배치'}, {'id': 'now', 'name': '고른 시안'}, {'id': 'first', 'name': '다른 시안'}], 'boards': index, 'order': list(index),
     'notes': {f'row{i}': {'x': 0, 'y': i * 1140 - 260, 'text': t, 'kind': 'title1', 'maxW': 4000, 'page': 'first'} for i, t in enumerate(rows)}, 'designSystems': []}, ensure_ascii=False, indent=1))
