@@ -195,6 +195,9 @@
     border-radius: 0;
 }
 
+/* 위아래 키와 이름표에 닿지 않게 키캡에 바짝 붙입니다 */
+.settings-window button.slot:focus-visible { outline-width: calc(var(--u) * 2); outline-offset: calc(var(--u) * -1); }
+
 /* 세로로 긴 창 */
 .menu.tall .settings-panel { grid-template-columns: calc(var(--u) * 480); }
 
