@@ -7,6 +7,8 @@
 | `game-view.js` | 모든 모드가 함께 쓰는 경기 화면, 캐릭터 선택, 일시정지 |
 | `net-match.js` | 온라인 대전 화면이 서버와 경기를 맞추는 코드 |
 | `single-ai.js` | 싱글 플레이의 AI 상대와 난이도 |
+| `level-picker.js` | 싱글 플레이의 난이도 고르기 화면 |
+| `dino-faces.js` | 난이도 화면에 크게 나오는 공룡 얼굴과 표정 |
 
 `config.js`와 `physics.js`는 옛 `analysis.html`에서만 쓴다.
 

@@ -6,16 +6,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DinoJam - 싱글 플레이</title>
     <link rel="stylesheet" href="css/game-view.css">
+    <link rel="stylesheet" href="css/level-picker.css">
     <script src="js/game-rules.js"></script>
     <script src="js/fireball.js"></script>
     <script src="js/game-view.js"></script>
     <script src="js/single-ai.js"></script>
+    <script src="js/dino-faces.js"></script>
+    <script src="js/level-picker.js"></script>
 </head>
 
 <body class="game-page">
     <main id="stage"></main>
     <script>
-        const LEVELS = [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']];
+        const LEVEL_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' };
         const view = GameView.mount(document.getElementById('stage'));
         const toMenu = { label: '메인 메뉴', onClick: () => { location.href = 'index.html'; } };
 
@@ -34,22 +37,15 @@
             });
         }
 
-        function chooseLevel(chars) {
-            view.drawBackdrop();
-            view.showPanel({
-                title: '난이도를 골라 주세요',
-                buttons: LEVELS.map(([level, label]) => ({
-                    label, primary: level === 'normal', onClick: () => startMatch(chars, level)
-                }))
-            });
+        function chooseLevel(chars, level) {
+            LevelPicker.open(view, { char: chars.p2, level, onPick: picked => startMatch(chars, picked) });
         }
 
         function startMatch(chars, level) {
             const ai = SingleAI.create(level);
-            const levelName = LEVELS.find(([id]) => id === level)[1];
             view.play({
                 chars,
-                names: { p1: '나', p2: `AI (${levelName})` },
+                names: { p1: '나', p2: `AI (${LEVEL_NAMES[level]})` },
                 keys: { p1: { up: 'W', down: 'S' } },
                 controls: { KeyW: ['p1', 'up'], KeyS: ['p1', 'down'], ArrowUp: ['p1', 'up'], ArrowDown: ['p1', 'down'] },
                 pauseButtons: [toMenu],
@@ -63,7 +59,7 @@
                         lines: [`나 ${match.scores.p1}점, AI ${match.scores.p2}점`],
                         buttons: [
                             { label: '다시 하기', primary: true, onClick: () => startMatch(chars, level) },
-                            { label: '난이도 바꾸기', onClick: () => chooseLevel(chars) },
+                            { label: '난이도 바꾸기', onClick: () => chooseLevel(chars, level) },
                             { label: '캐릭터 바꾸기', onClick: chooseCharacter },
                             toMenu
                         ]
