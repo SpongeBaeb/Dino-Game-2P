@@ -201,7 +201,7 @@ const GameView = (() => {
         const canvas = el('canvas');
         const overlay = el('div', 'overlay');
         overlay.hidden = true;
-        host.append(canvas, overlay);
+        host.append(canvas, overlay, Sound.button());
         const ctx = canvas.getContext('2d', { alpha: false });
         const sharpness = makeSharpness();
         const ground = makeGround();
@@ -792,6 +792,7 @@ const GameView = (() => {
         }
 
         function draw(match, info, part = 0) {
+            MatchSound.follow(match, { owner: meatOwner(match), boom: BOOM_AT, drop: DROP_AT, snatch: SNATCH_AT });
             sharpness.measure(performance.now(), canvas.width);
             match = between(match, part);
             resize();
@@ -876,6 +877,8 @@ const GameView = (() => {
         function showPause(buttons) {
             const panel = el('div', 'pause-panel');
             panel.append(el('h1', 'dot-title', '일시정지'), dotButtons(buttons));
+            Sound.hush();
+            Sound.play('pause');
             showOverlay('pause', panel);
             panel.querySelector('.go').focus();
         }
@@ -884,8 +887,9 @@ const GameView = (() => {
          * 결과 창. 밤의 모닥불 장면 왼쪽에 이긴 쪽 색의 판을 세우고 점수와 메뉴를 놓습니다.
          * winner: 'p1' | 'p2' | 'draw', notes: 점수 아래에 붙일 말들
          * 창이 열린 채로 말과 버튼을 바꾸는 update({ notes, buttons })를 돌려줍니다
+         * you: 이 컴퓨터의 사람이 한 명이면 그쪽('p1' | 'p2'). 졌을 때 이긴 음악이 나오지 않게 합니다
          */
-        function showResult({ winner, title, notes = [], chars, skins, names, scores, buttons }) {
+        function showResult({ winner, you, title, notes = [], chars, skins, names, scores, buttons }) {
             const card = el('div', 'result-card');
             const time = id => `${(scores[id] / R.SURVIVE_POINTS_PER_SECOND).toFixed(1)}초 버팀`;
             const line = (className, id) => {
@@ -933,6 +937,7 @@ const GameView = (() => {
             });
             card.append(menu);
             update({ notes, buttons });
+            Sound.play(winner === 'draw' ? 'draw' : you && winner !== you ? 'lose' : 'win');
             showOverlay('result', card);
             menu.querySelector('.go').focus();
 
@@ -1028,6 +1033,7 @@ const GameView = (() => {
                 card.append(face);
                 card.addEventListener('pointerenter', e => {
                     if (e.pointerType === 'touch') return;
+                    Sound.play('move');
                     hovered = index;
                     if (locals.length === 1 && !state[locals[0].id].ready) state[locals[0].id].index = index;
                     render();
@@ -1091,6 +1097,7 @@ const GameView = (() => {
                         Skins.save(slot, skins[p.id]);
                         show();
                         bounce(picture, HOP, 420);
+                        Sound.play('skin');
                         if (onSkins) onSkins(p.id, { ...skins[p.id] });
                     };
                     button.addEventListener('click', () => { button.blur(); nextSkin[p.id][kind](); });
@@ -1133,7 +1140,10 @@ const GameView = (() => {
 
             function confirm(id) {
                 if (state[id].ready) return;
-                if (takenBy(state[id].index, id)) return bounce(nodes[state[id].index].face, REFUSE, 260);
+                if (takenBy(state[id].index, id)) {
+                    Sound.play('refuse');
+                    return bounce(nodes[state[id].index].face, REFUSE, 260);
+                }
                 if (canPick && canPick(id, CHARACTERS[state[id].index]) === false) return;
                 setReady(id, CHARACTERS[state[id].index]);
             }
@@ -1141,6 +1151,7 @@ const GameView = (() => {
             function setReady(id, char) {
                 state[id].index = CHARACTERS.indexOf(char);
                 state[id].ready = true;
+                Sound.play('pick');
                 render();
                 const { face, body } = nodes[state[id].index];
                 bounce(body, LEAP, 620);
@@ -1164,6 +1175,7 @@ const GameView = (() => {
 
             function setUnready(id) {
                 state[id].ready = false;
+                Sound.play('cancel');
                 render();
                 bounce(nodes[state[id].index].face, REFUSE, 260);
             }
@@ -1191,8 +1203,10 @@ const GameView = (() => {
                         continue;
                     }
                     const move = [].concat(p.keys.left).includes(e.code) ? -1 : [].concat(p.keys.right).includes(e.code) ? 1 : 0;
-                    if (move) state[p.id].index = (state[p.id].index + move + CHARACTERS.length) % CHARACTERS.length;
-                    else if ([].concat(p.keys.ok).includes(e.code)) { if (!e.repeat) confirm(p.id); }
+                    if (move) {
+                        state[p.id].index = (state[p.id].index + move + CHARACTERS.length) % CHARACTERS.length;
+                        Sound.play('move');
+                    } else if ([].concat(p.keys.ok).includes(e.code)) { if (!e.repeat) confirm(p.id); }
                     else continue;
                     e.preventDefault();
                     render();

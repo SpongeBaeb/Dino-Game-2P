@@ -11,7 +11,8 @@
     text-align: left;
     color: var(--ink);
     font-family: 'Supply Center', 'Black Han Sans', sans-serif;
-    background: #3f9df5 url('../assets/menu-meadow.jpg') right top / calc(var(--u) * 1500) auto no-repeat;
+    background: #3a93ee url('../assets/menu/meadow.png') right top / calc(var(--u) * 1500) auto no-repeat;
+    image-rendering: pixelated;
 }
 
 .online-lobby .scene { position: absolute; inset: 0; overflow: hidden; }
