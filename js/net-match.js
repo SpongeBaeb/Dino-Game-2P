@@ -86,7 +86,13 @@
             return match;
         }
 
-        return { receive, setRtt, press, view };
+        /** view가 돌려준 장면에서 다음 틱까지 지난 비율(0~1). 서버 소식이 끊겨 멈춰 있으면 0 */
+        function part() {
+            if (!snapshot || clock === null || clock >= snapshot.match.tick + MAX_STALL_TICKS) return 0;
+            return clock - Math.floor(clock);
+        }
+
+        return { receive, setRtt, press, view, part };
     }
 
     return { create };

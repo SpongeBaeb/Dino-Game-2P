@@ -145,7 +145,7 @@
                 tick() {},
                 frame() {
                     const match = net.view(performance.now());
-                    if (match) view.draw(match, info);
+                    if (match) view.draw(match, info, net.part());
                 }
             });
             room.loop.start();
