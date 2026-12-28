@@ -72,8 +72,26 @@
 
     const R = RULES;
 
-    function createMatch() {
+    /**
+     * 공룡마다 다른 숫자. 적지 않은 것은 RULES와 같습니다.
+     * 고칠 때는 tools/try-traits.js로 네 공룡의 승률을 다시 재야 합니다.
+     */
+    const TRAITS = {
+        mort: {},
+        doux: {},
+        tard: {},
+        vita: {}
+    };
+    const NUMBERS = {};
+    for (const char in TRAITS) NUMBERS[char] = Object.freeze({ ...RULES, ...TRAITS[char] });
+
+    /** 주자나 공격자 한 명에게 적용되는 숫자. 공룡을 정하지 않았으면 RULES 그대로입니다. */
+    function numbersOf(body) { return NUMBERS[body.char] || R; }
+
+    /** chars: { p1: 'mort', p2: 'doux' }. 없으면 두 사람 모두 기본 숫자로 겨룹니다. */
+    function createMatch(chars) {
         const match = {
+            chars: { p1: (chars && chars.p1) || null, p2: (chars && chars.p2) || null },
             tick: 0,
             phase: 'countdown', // countdown → playing → roundOver → (2라운드) → finished
             phaseTick: 0,
@@ -92,8 +110,9 @@
         match.dodged = 0;
         match.nextObstacleId = 1;
         match.obstacles = [];
-        match.runner = { x: R.RUNNER_X, y: R.GROUND_Y, vy: 0, jumps: 0, sliding: false, earlyJump: 0 };
+        match.runner = { char: match.chars[runnerId(match)], x: R.RUNNER_X, y: R.GROUND_Y, vy: 0, jumps: 0, sliding: false, earlyJump: 0 };
         match.attacker = {
+            char: match.chars[attackerId(match)],
             x: R.ATTACKER_X, y: R.GROUND_Y, vy: 0, recoil: 0,
             stamina: R.MAX_STAMINA,
             idleTicks: R.REGEN_WAIT_TICKS,
@@ -129,8 +148,8 @@
     }
     /** 지금 아래 키를 떼면 큰 벽이 나가는지 */
     function bigWallReady(match) {
-        const a = match.attacker;
-        return a.charging && a.chargeTicks >= R.BIG_WALL_CHARGE_TICKS && a.stamina >= R.BIG_WALL_COST;
+        const a = match.attacker, N = numbersOf(a);
+        return a.charging && a.chargeTicks >= N.BIG_WALL_CHARGE_TICKS && a.stamina >= N.BIG_WALL_COST;
     }
 
     /**
@@ -151,20 +170,21 @@
     }
 
     function runnerInput(runner, action) {
+        const N = numbersOf(runner);
         if (action === 'up') {
             if (runner.jumps >= R.MAX_JUMPS) {
                 runner.earlyJump = R.EARLY_PRESS_TICKS;
                 return false;
             }
             runner.earlyJump = 0;
-            runner.vy = R.JUMP_SPEED;
+            runner.vy = N.JUMP_SPEED;
             runner.jumps++;
             return true;
         }
         if (action === 'down') {
             runner.sliding = true;
             runner.earlyJump = 0; // 나중에 누른 키를 따릅니다
-            if (runner.y > R.GROUND_Y) runner.vy = R.FAST_FALL_SPEED;
+            if (runner.y > R.GROUND_Y) runner.vy = N.FAST_FALL_SPEED;
             return true;
         }
         if (action === 'release') {
@@ -175,14 +195,14 @@
     }
 
     function attackerInput(match, action) {
-        const a = match.attacker;
+        const a = match.attacker, N = numbersOf(a);
         if (action === 'up') {
-            if (a.fireCooldown > 0 || a.stamina < R.FIRE_COST) {
+            if (a.fireCooldown > 0 || a.stamina < N.FIRE_COST) {
                 a.earlyFire = R.EARLY_PRESS_TICKS;
                 return false;
             }
             a.earlyFire = 0;
-            a.stamina -= R.FIRE_COST;
+            a.stamina -= N.FIRE_COST;
             a.fireCooldown = cooldownTicks(match);
             a.idleTicks = 0;
             a.vy = R.RECOIL_JUMP_SPEED;
@@ -191,7 +211,7 @@
             return true;
         }
         if (action === 'down') {
-            if (a.charging || a.stamina < R.SMALL_WALL_COST) {
+            if (a.charging || a.stamina < N.SMALL_WALL_COST) {
                 a.wallWaiting = true;
                 return false;
             }
@@ -201,7 +221,7 @@
         if (action === 'release') {
             if (a.wallWaiting) {
                 a.wallWaiting = false;
-                if (a.charging || a.stamina < R.SMALL_WALL_COST) return false;
+                if (a.charging || a.stamina < N.SMALL_WALL_COST) return false;
                 startCharge(a);
             }
             if (!a.charging) return false;
@@ -225,17 +245,17 @@
      * 그래서 새로 가능해지는 공격이나 회피는 없습니다.
      */
     function applyEarlyInputs(match) {
-        const { runner, attacker } = match;
+        const { runner, attacker } = match, N = numbersOf(attacker);
         if (runner.earlyJump > 0) {
             if (runner.jumps < R.MAX_JUMPS) runnerInput(runner, 'up');
             else runner.earlyJump--;
         }
         if (attacker.earlyFire > 0) {
-            if (attacker.fireCooldown <= 0 && attacker.stamina >= R.FIRE_COST) attackerInput(match, 'up');
+            if (attacker.fireCooldown <= 0 && attacker.stamina >= N.FIRE_COST) attackerInput(match, 'up');
             else attacker.earlyFire--;
         }
         // 누르고 있는 벽은 큰 벽을 낼 수 있을 때까지 기다립니다. 충전을 시작하면 스태미나가 더 차지 않습니다
-        if (attacker.wallWaiting && !attacker.charging && attacker.stamina >= R.BIG_WALL_COST) startCharge(attacker);
+        if (attacker.wallWaiting && !attacker.charging && attacker.stamina >= N.BIG_WALL_COST) startCharge(attacker);
     }
 
     function addObstacle(match, type, y, w, h) {
@@ -245,9 +265,9 @@
     }
 
     function spawnWall(match) {
-        const a = match.attacker;
+        const a = match.attacker, N = numbersOf(a);
         const big = bigWallReady(match);
-        const cost = big ? R.BIG_WALL_COST : R.SMALL_WALL_COST;
+        const cost = big ? N.BIG_WALL_COST : N.SMALL_WALL_COST;
         a.charging = false;
         a.released = false;
         a.chargeTicks = 0;
@@ -259,7 +279,7 @@
     }
 
     function obstacleSpeed(match, obstacle) {
-        return speed(match) + (obstacle.type === 'bullet' ? R.FIRE_EXTRA_SPEED : 0);
+        return speed(match) + (obstacle.type === 'bullet' ? numbersOf(match.attacker).FIRE_EXTRA_SPEED : 0);
     }
 
     function runnerBox(match) {
@@ -273,7 +293,7 @@
 
     function fall(body) {
         if (body.y <= R.GROUND_Y && body.vy === 0) return;
-        body.vy -= R.GRAVITY;
+        body.vy -= numbersOf(body).GRAVITY;
         body.y += body.vy;
         if (body.y <= R.GROUND_Y) {
             body.y = R.GROUND_Y;
@@ -330,7 +350,7 @@
         } else if (a.idleTicks < R.REGEN_WAIT_TICKS) {
             a.idleTicks++;
         } else {
-            a.stamina = Math.min(R.MAX_STAMINA, a.stamina + R.REGEN_PER_TICK);
+            a.stamina = Math.min(R.MAX_STAMINA, a.stamina + numbersOf(a).REGEN_PER_TICK);
         }
 
         fall(match.runner);
@@ -396,7 +416,7 @@
     }
 
     return {
-        RULES, createMatch, input, step, forfeit, winner, clone,
+        RULES, TRAITS, NUMBERS, numbersOf, createMatch, input, step, forfeit, winner, clone,
         runnerId, attackerId, roleOf, speed, obstacleSpeed, cooldownTicks,
         secondsLeft, bigWallReady, runnerInput, fall, runnerBox, overlaps, screenX
     };

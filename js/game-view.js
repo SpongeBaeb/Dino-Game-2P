@@ -230,7 +230,7 @@ const GameView = (() => {
         if (!(part > 0) || match.phase === 'finished') return match;
         const playing = match.phase === 'playing';
         const float = body => body.y <= R.GROUND_Y && body.vy === 0 ? body
-            : { ...body, y: Math.max(R.GROUND_Y, body.y + (body.vy - R.GRAVITY) * part) };
+            : { ...body, y: Math.max(R.GROUND_Y, body.y + (body.vy - GameRules.numbersOf(body).GRAVITY) * part) };
         return {
             ...match,
             tick: match.tick + part,
@@ -974,7 +974,7 @@ const GameView = (() => {
             const x = GameRules.screenX(match, a.x, R.BODY) + R.BODY / 2 - width / 2;
             const y = H - a.y - 62;
             plate(x, y, width, 8, COLORS.ink, COLORS.ink, 2);
-            const low = a.stamina < R.FIRE_COST;
+            const low = a.stamina < GameRules.numbersOf(a).FIRE_COST;
             if (a.stamina > 0) {
                 const filled = Math.max(4, Math.round(width * a.stamina / R.MAX_STAMINA));
                 ctx.fillStyle = big ? '#ffffff' : low ? '#ff6a4d' : YELLOW;
@@ -1784,7 +1784,7 @@ const GameView = (() => {
          * pauseButtons: 일시정지 창에 더할 버튼들
          */
         function play({ chars, skins, names, hands, beforeTick, onFinish, pauseButtons = [], touchPlayer }) {
-            const match = GameRules.createMatch();
+            const match = GameRules.createMatch(chars);
             const info = { chars, skins, names };
             previous = null;
             effects = [];

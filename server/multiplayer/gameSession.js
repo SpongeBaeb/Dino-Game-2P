@@ -10,9 +10,9 @@ const MAX_FUTURE_TICKS = 30;   // 입력을 미리 받아 둘 수 있는 한계
 const MAX_WAITING_INPUTS = 40; // 한 사람이 쌓아 둘 수 있는 입력 수
 
 class GameSession {
-    /** onSnapshot({ match, ack }), onFinish(match) */
-    constructor({ onSnapshot, onFinish }) {
-        this.match = GameRules.createMatch();
+    /** chars: { p1, p2 } 고른 공룡, onSnapshot({ match, ack }), onFinish(match) */
+    constructor({ chars, onSnapshot, onFinish }) {
+        this.match = GameRules.createMatch(chars);
         this.waiting = { p1: [], p2: [] };
         this.ack = { p1: 0, p2: 0 };
         this.onSnapshot = onSnapshot;
