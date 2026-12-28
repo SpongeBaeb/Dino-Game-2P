@@ -12,6 +12,7 @@
     <script src="js/walls.js"></script>
     <script src="js/meats.js"></script>
     <script src="js/skins.js"></script>
+    <script src="js/versus.js"></script>
     <script src="js/game-view.js"></script>
 </head>
 
@@ -26,8 +27,8 @@
             view.drawBackdrop();
             view.pickCharacters({
                 players: [
-                    { id: 'p1', label: 'P1', keys: { left: 'KeyA', right: 'KeyD', ok: 'Space', wall: 'KeyW', wallLabel: 'W', meat: 'KeyS', meatLabel: 'S' }, hint: 'P1: A, D로 고르고 스페이스로 결정, 다시 누르면 취소' },
-                    { id: 'p2', label: 'P2', keys: { left: 'ArrowLeft', right: 'ArrowRight', ok: ['Enter', 'NumpadEnter'], wall: 'ArrowUp', wallLabel: '↑', meat: 'ArrowDown', meatLabel: '↓' }, hint: 'P2: ←, →로 고르고 엔터로 결정, 다시 누르면 취소' }
+                    { id: 'p1', label: 'P1', keys: { left: 'KeyA', right: 'KeyD', ok: 'Space', wall: 'KeyW', meat: 'KeyS' } },
+                    { id: 'p2', label: 'P2', keys: { left: 'ArrowLeft', right: 'ArrowRight', ok: ['Enter', 'NumpadEnter'], wall: 'ArrowUp', meat: 'ArrowDown' } }
                 ],
                 onDone: startMatch
             });

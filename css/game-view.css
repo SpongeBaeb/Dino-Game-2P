@@ -3,6 +3,19 @@
     src: url('../assets/fonts/supply-center.regular.ttf') format('truetype');
 }
 
+/* 대결 화면의 큰 역할 글자에만 씁니다. "통"과 "동"이 똑같이 보여서 이름이나 설명에는 쓰지 않습니다 */
+@font-face {
+    font-family: 'Galmuri Title';
+    src: url('../assets/guide/Galmuri11-Bold.woff2') format('woff2');
+    font-weight: 700;
+}
+
+@font-face {
+    font-family: Galmuri;
+    src: url('../assets/guide/Galmuri14.woff2') format('woff2');
+    font-weight: 700;
+}
+
 :root {
     --ink: #14283f;
     --p1: #1c6fd1;
@@ -105,7 +118,14 @@ body.game-page {
 /* 고른 공룡이 뛰어올라도 제목에 닿지 않는 간격 */
 .stage .picker h1 { margin-bottom: 2.6cqw; }
 
-.picker .cards { display: flex; gap: 2.4cqw; }
+/* 두 선수의 테두리가 나란히 있어도 닿지 않는 간격 */
+.picker .cards { display: flex; gap: 3.6cqw; }
+
+/* 카드 색은 공룡 몸색을 어둡게 한 것 */
+.picker [data-char=mort] { --card: #7f2f38; --card-edge: #541b23; }
+.picker [data-char=doux] { --card: #28597c; --card-edge: #173a54; }
+.picker [data-char=tard] { --card: #a4660f; --card-edge: #6f4206; }
+.picker [data-char=vita] { --card: #56702a; --card-edge: #384b17; }
 
 /* 버튼 자체는 움직이지 않고 안의 .face만 움직입니다. 그래야 카드가 떠올라도 마우스가 벗어나지 않습니다. */
 .stage .picker-card {
@@ -121,28 +141,28 @@ body.game-page {
 
 .picker .face {
     --ring: 0 0 0 0 transparent;
-    --edge: #b9c9d8;
+    --edge: var(--card-edge);
     display: grid;
     justify-items: center;
     gap: .8cqw;
     padding: 1.2cqw 1cqw 1.4cqw;
     border-radius: 1.1cqw;
-    background: #fff;
-    color: var(--ink);
+    background: var(--card);
+    color: #fff;
     font-family: var(--display);
     font-size: 1.8cqw;
     box-shadow: var(--ring), 0 .45cqw 0 var(--edge);
     transform-origin: 50% 100%;
     /* 목표를 지나쳤다가 돌아오는 탄력 */
-    transition: transform .38s cubic-bezier(.3, 2.1, .45, 1), box-shadow .15s, background-color .15s, color .15s;
+    transition: transform .38s cubic-bezier(.3, 2.1, .45, 1), box-shadow .15s;
 }
 
-.picker-card.active .face { transform: translateY(-1cqw) scale(1.05); --edge: #8fa6bb; }
-.picker-card.sel-p1 .face { --ring: 0 0 0 .4cqw var(--p1); }
-.picker-card.sel-p2 .face { --ring: 0 0 0 .4cqw var(--p2); }
-.picker-card.sel-p1.sel-p2 .face { --ring: 0 0 0 .4cqw var(--p1), 0 0 0 .8cqw var(--p2); }
-.picker-card.ready-p1 .face { background: var(--p1); color: #fff; --edge: #124a8c; }
-.picker-card.ready-p2 .face { background: var(--p2); color: #fff; --edge: #862518; }
+.picker-card.active .face { transform: translateY(-1cqw) scale(1.05); }
+/* 테두리는 흰 띠로 카드와 떼어 놓아, 파란 공룡의 P1과 빨간 공룡의 P2도 구별됩니다 */
+.picker-card.sel-p1 .face, .picker-card.ready-p1 .face { --ring: 0 0 0 .35cqw #fff, 0 0 0 .85cqw var(--p1); }
+.picker-card.sel-p2 .face, .picker-card.ready-p2 .face { --ring: 0 0 0 .35cqw #fff, 0 0 0 .85cqw var(--p2); }
+.picker-card.sel-p1.sel-p2 .face, .picker-card.ready-p1.sel-p2 .face { --ring: 0 0 0 .35cqw #fff, 0 0 0 .75cqw var(--p1), 0 0 0 1.15cqw var(--p2); }
+.picker-card.ready-p2.sel-p1 .face { --ring: 0 0 0 .35cqw #fff, 0 0 0 .75cqw var(--p2), 0 0 0 1.15cqw var(--p1); }
 .picker-card:active:not(.ready-p1, .ready-p2) .face {
     transform: translateY(.3cqw) scale(1.08, .88);
     transition-duration: .07s;
@@ -176,10 +196,12 @@ body.game-page {
 }
 
 /* 이름표 자리는 항상 비워 두어 카드끼리, 카드와 이름표가 겹치지 않습니다 */
-.picker .tags { display: flex; gap: .5cqw; justify-content: center; min-height: 2.9cqw; }
+.picker .tags { display: flex; gap: .5cqw; justify-content: center; justify-self: stretch; min-height: 2.9cqw; }
 
 .picker .tag {
-    padding: .35cqw .9cqw;
+    padding: .15cqw .8cqw;
+    border: .2cqw solid #fff;
+    white-space: nowrap;
     border-radius: .6cqw;
     font: 700 1.5cqw/1.4 var(--body);
     color: #fff;
@@ -187,11 +209,8 @@ body.game-page {
 
 .tag.p1 { background: var(--p1); }
 .tag.p2 { background: var(--p2); }
-/* 같은 색으로 채워진 카드 위에서도 이름표가 보이게 */
-.ready-p1 .tag.p1 { background: #fff; color: var(--p1); }
-.ready-p2 .tag.p2 { background: #fff; color: var(--p2); }
-
-.picker .hints { display: flex; gap: 4cqw; justify-content: center; }
+/* 준비를 마치면 이름표가 카드 아래를 채웁니다 */
+.ready-p1 .tag.p1, .ready-p2 .tag.p2 { flex: 1; }
 
 @media (prefers-reduced-motion: reduce) {
     .picker .dino, .picker-card.active .dino { animation: none; }
@@ -199,32 +218,75 @@ body.game-page {
     .picker-card.active .face, .picker-card:active .face { transform: none; }
 }
 
-/* 스킨: 누를 때마다 다음 것으로 바뀝니다 */
-.picker .skins { display: flex; gap: 3cqw; }
-.picker .skin-group { display: flex; align-items: center; gap: 1cqw; }
-.picker .skin-group > b { padding: .35cqw .9cqw; border-radius: .6cqw; font-size: 1.5cqw; }
-.picker .skin-group.p1 > b { background: var(--p1); }
-.picker .skin-group.p2 > b { background: var(--p2); }
+/* 조작판: 사람마다 하나. 키캡으로 조작을 보여 주고, 스킨은 누를 때마다 다음 것으로 바뀝니다 */
+.picker { --dot: .25cqw; --pixel: Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; }
+.picker .pads { display: flex; gap: 2cqw; }
+
+.picker .pad {
+    display: grid;
+    justify-items: center;
+    gap: 1cqw;
+    padding: 1.1cqw 1.2cqw 1.3cqw;
+    font-family: var(--pixel);
+    -webkit-text-stroke: .05em currentColor; /* Galmuri에서 통과 동이 구별되는 14 굵기에는 굵은 글꼴이 없어 테두리로 굵게 합니다 */
+    /* 모서리를 한 도트 깎은 테두리 */
+    box-shadow: 0 calc(var(--dot) * -2) 0 var(--ink), 0 calc(var(--dot) * 2) 0 var(--ink), calc(var(--dot) * -2) 0 0 var(--ink), calc(var(--dot) * 2) 0 0 var(--ink);
+}
+
+.picker .pad.p1 { background: #164f97; }
+.picker .pad.p2 { background: #942a1b; }
+.picker .steps { display: flex; align-items: center; gap: 2.2cqw; min-height: 4cqw; }
+.picker .step, .picker .pair { display: flex; align-items: center; gap: .5cqw; }
+.picker .step { transition: opacity .15s; }
+.picker .step.off { opacity: .35; }
+.picker .pair + .pair { margin-left: .8cqw; }
+.picker .step b { margin-left: .4cqw; font-size: 1.9cqw; }
+.picker .decide { min-width: 4.6cqw; text-align: left; } /* 결정과 취소가 바뀌어도 옆이 움직이지 않게 */
+.picker .who { font-size: 2.4cqw; color: #ffd23f; }
+
+.picker .cap {
+    flex: none;
+    width: calc(var(--dot) * 15);
+    height: calc(var(--dot) * 16);
+    background: url('../assets/guide/keys.png') calc(var(--at) * 100% / 8) 0 / 900% 200%;
+    image-rendering: pixelated;
+    font-size: 0;
+}
+
+.picker .cap.wide {
+    width: calc(var(--dot) * 36);
+    background: url('../assets/guide/key-wide.png') 0 0 / 100% 200%;
+    color: var(--ink);
+    font: 700 1.6cqw/calc(var(--dot) * 12.5) var(--pixel);
+    text-align: center;
+}
+
+.picker .cap.down { background-position-y: 100%; }
+.picker .cap.wide.down { line-height: calc(var(--dot) * 18.5); }
+.picker .skins { display: flex; gap: 1.2cqw; }
 
 .stage .skin {
     display: flex;
     align-items: center;
-    gap: 1cqw;
-    width: 16.5cqw;
-    padding: .7cqw 1cqw;
-    background: #fff;
-    color: var(--ink);
+    gap: .7cqw;
+    padding: .6cqw 1cqw .6cqw .8cqw;
+    border-radius: 0;
+    background: rgba(10, 20, 50, .35);
+    box-shadow: none;
+    color: #fff;
+    font-family: var(--pixel);
     text-align: left;
 }
 
-.picker .skin canvas { flex: none; width: auto; height: auto; image-rendering: pixelated; }
+.stage .skin:hover:not(:disabled) { background: rgba(10, 20, 50, .55); }
 /* 도트 하나가 .3cqw. 벽은 10x15, 고기는 11x7 도트입니다 */
-.stage .skin.wall canvas { width: 3cqw; height: 4.5cqw; margin: 0 .5cqw; }
-.stage .skin.meat canvas { width: 5.5cqw; height: 3.5cqw; margin: .5cqw 0; }
-.picker .words { display: grid; gap: .2cqw; white-space: nowrap; }
-.picker .kind { display: flex; align-items: center; gap: .5cqw; font-size: 1.35cqw; }
-.picker .skin strong { font-size: 1.75cqw; }
-.picker .skin kbd { min-width: 1.8cqw; padding: 0 .4cqw; border-radius: .35cqw; background: #dbe5ee; font: 700 1.2cqw/1.5 var(--body); text-align: center; }
+.picker .picture { display: grid; place-items: center; width: 4cqw; height: 4.5cqw; }
+.picker .skin canvas { width: auto; height: auto; image-rendering: pixelated; }
+.stage .skin.wall canvas { width: 3cqw; height: 4.5cqw; }
+.stage .skin.meat canvas { width: 3.96cqw; height: 2.52cqw; }
+.picker .words { display: grid; gap: .3cqw; min-width: 7.6cqw; white-space: nowrap; }
+.picker .kind { font-size: 1.35cqw; color: #fff6dc; }
+.picker .skin strong { font-size: 1.7cqw; }
 
 /* 온라인 로비 */
 .stage .lobby { display: flex; align-items: stretch; gap: 2cqw; }
