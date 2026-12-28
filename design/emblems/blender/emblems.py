@@ -1,6 +1,7 @@
-"""랭크 엠블럼을 블렌더로 만듭니다: 티라노 얼굴 방패. 등급이 오르면 뿔, 발톱 날개, 보석이 붙습니다.
+"""랭크 엠블럼을 블렌더로 만듭니다. 등급이 오르면 뿔, 날개, 보석이 붙습니다.
+주제: trex(티라노 얼굴 방패), trike(트리케라톱스), claw(보석을 쥔 발톱), hatch(깨지는 알)
 
-  python emblems.py <저장할 폴더> [등급,등급 | all] [크기 px] [샘플 수] [blend]
+  python emblems.py <저장할 폴더> <주제> [등급,등급 | all] [크기 px] [샘플 수] [blend]
       <등급>.png 를 투명 배경으로 저장합니다. 끝에 blend를 붙이면 .blend 파일도 남깁니다
   pip install bpy pillow (Python 3.13)
 
@@ -14,9 +15,10 @@ from mathutils import Vector
 
 OUT = Path(sys.argv[1])
 IDS = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'master']
-WHICH = IDS if len(sys.argv) < 3 or sys.argv[2] == 'all' else sys.argv[2].split(',')
-SIZE = int(sys.argv[3]) if len(sys.argv) > 3 else 512
-SAMPLES = int(sys.argv[4]) if len(sys.argv) > 4 else 96
+THEME = sys.argv[2]
+WHICH = IDS if len(sys.argv) < 4 or sys.argv[3] == 'all' else sys.argv[3].split(',')
+SIZE = int(sys.argv[4]) if len(sys.argv) > 4 else 512
+SAMPLES = int(sys.argv[5]) if len(sys.argv) > 5 else 96
 VIEW = {'bronze': 3.5, 'silver': 3.8, 'gold': 4.3}  # 화면에 담기는 폭. 나머지 등급은 4.5
 
 
@@ -222,21 +224,38 @@ def wing(count, reach, mats, low=-8, high=66, width=.24, z=-.62, bend=-.15, step
         both(blade, base, tip, width * (.85 + .3 * t) * scale ** 2, mats[i % len(mats)], bend, z + .09 * (count - 1 - i), .2, belly=belly, steps=steps)
 
 
-def build(tier):
-    main, deep, inside, light = LOOK[tier]
-    level = IDS.index(tier)
-    metal = material('metal', main, .85, .33 if level else .44, .25)
-    second = material('second', deep, .8, .33, .3)
-    dark = material('dark', inside, .3, .45, .3)
-    black = material('black', '#0c070c', 0, .7)
-    eye = material('eye', light, 0, .4, 0, 5)
-    tooth = material('tooth', '#fff3da', 0, .35, .4)
-    bone = material('bone', '#f3dfb8', 0, .4, .4)
-    jewel = material('jewel', JEWEL[tier], .15, .06, 1, .12)
-    crystal = material('crystal', light, .3, .08, 1, .22, deep)
-    lava = material('lava', '#ff7a1c', 0, .5, 0, 3.2)
-    gold = material('gold', '#ffc02e', .85, .26, .3)
+class Kit:
+    """한 등급에 쓰는 재질 묶음"""
 
+    def __init__(self, tier):
+        main, deep, inside, light = LOOK[tier]
+        self.level = IDS.index(tier)
+        self.metal = material('metal', main, .85, .33 if self.level else .44, .25)
+        self.second = material('second', deep, .8, .33, .3)
+        self.dark = material('dark', inside, .3, .45, .3)
+        self.black = material('black', '#0c070c', 0, .7)
+        self.eye = material('eye', light, 0, .4, 0, 5)
+        self.tooth = material('tooth', '#fff3da', 0, .35, .4)
+        self.bone = material('bone', '#f3dfb8', 0, .4, .4)
+        self.jewel = material('jewel', JEWEL[tier], .15, .06, 1, .12)
+        self.crystal = material('crystal', light, .3, .08, 1, .22, deep)
+        self.lava = material('lava', '#ff7a1c', 0, .5, 0, 3.2)
+        self.gold = material('gold', '#ffc02e', .85, .26, .3)
+
+
+def crown_on(k, y, s=1., z=.42):
+    """이마에 얹는 왕관. y는 띠의 가운데"""
+    plate([(0, (.13 * s) + y), (.5 * s, .27 * s + y), (.56 * s, .07 * s + y), (0, -.13 * s + y)], z, k.gold, .08, .03, .2)
+    for x, a, b, w in ((0, 0, 1.33, .19), (.27, .36, .95, .14), (.48, .70, .73, .12)):
+        for side in ((1, -1) if x else (1,)):
+            blade(side, (x * s, (.13 + x * .2) * s + y), (a * s, b * s + y), w * s, k.gold, 0, z - .02, .12, belly=.05)
+    gem(0, .11 * s + y, z + .14, .17 * s, .22 * s, k.jewel, .16)
+    both(gem_side, .33 * s, .15 * s + y, z + .08, .07 * s, .08 * s, k.jewel)
+
+
+def trex(tier, k):
+    metal, second, dark, black, eye, tooth, bone = k.metal, k.second, k.dark, k.black, k.eye, k.tooth, k.bone
+    jewel, crystal, lava, gold = k.jewel, k.crystal, k.lava, k.gold
     if tier == 'bronze':  # 얼굴만 있는 작은 방패
         plate(scaled(SHIELD, .98, .96), -.25, second, .12, .12, .2, dark)
         face(metal, black, eye, tooth, .04, .96, scale_mat=second)
@@ -280,12 +299,311 @@ def build(tier):
         face(second, black, eye, tooth, -.04, .98, scale_mat=gold, spikes=3)
         both(blade, (.62, .54), (1.10, 1.70), .23, gold, -.40, .15, .22, belly=.05)
         both(blade, (.76, .30), (1.34, .74), .15, gold, -.28, .05, .16, belly=.05)
-        plate([(0, .88), (.5, 1.02), (.56, .82), (0, .62)], .42, gold, .08, .03, .2)  # 왕관
-        for x, a, b, w in ((0, 0, 2.08, .19), (.27, .36, 1.70, .14), (.48, .70, 1.48, .12)):
+        crown_on(k, .75)
+
+
+# ---------- 트리케라톱스: 목둘레 프릴이 등급마다 넓어집니다 ----------
+
+TRIKE = {
+    'top': (0, .56, .30), 'fore': (0, .26, .52), 'bridge': (0, -.08, .74), 'snout': (0, -.30, .92), 'beak': (0, -.52, 1.04), 'tip': (0, -1.16, .74),
+    'crest': (.40, .62, .15), 'browin': (.18, .16, .68), 'browmid': (.42, .32, .58), 'browout': (.70, .36, .25), 'temple': (.84, .10, -.02),
+    'eyein': (.24, -.02, .48), 'eyebot': (.47, -.04, .40), 'eyeout': (.68, .14, .18), 'cheek': (.90, -.30, .0), 'side': (.27, -.40, .78),
+    'beakside': (.28, -.72, .70), 'jaw': (.58, -.62, .12), 'chin': (.24, -1.06, .38)}
+TRIKE_FACES = [('top', 'fore', 'browmid', 'crest'), ('crest', 'browmid', 'browout'), ('crest', 'browout', 'temple'), ('fore', 'bridge', 'browin', 'browmid'),
+               ('temple', 'browout', 'eyeout'), ('bridge', 'eyein', 'browin'), ('temple', 'eyeout', 'cheek'), ('eyeout', 'eyebot', 'cheek'), ('eyebot', 'jaw', 'cheek'),
+               ('eyebot', 'eyein', 'side'), ('eyebot', 'side', 'beakside', 'jaw'), ('bridge', 'snout', 'side', 'eyein'), ('snout', 'beak', 'side'),
+               ('beakside', 'chin', 'jaw')]
+BEAK_FACES = [('beak', 'tip', 'beakside', 'side'), ('tip', 'chin', 'beakside')]
+
+
+def mask(half, faces, mat, y, s, z, back=.3):
+    """오른쪽 절반의 점과 면을 뒤집어 붙여 얼굴을 만듭니다."""
+    names = sorted({n for f in faces for n in f})
+    verts, index = [], {}
+    for side in (1, -1):
+        for n in names:
+            x, yy, zz = half[n]
+            if side < 0 and x == 0:
+                index[n, -1] = index[n, 1]
+                continue
+            index[n, side] = len(verts)
+            verts.append((x * side * s, yy * s + y, zz * s * .8 + z))
+    out = []
+    for f in faces:
+        for side in (1, -1):
+            ids = [index[n, side] for n in f]
+            a, b, c = (Vector(verts[i]) for i in ids[:3])
+            out.append(tuple(ids if (b - a).cross(c - a).z > 0 else ids[::-1]))
+    add(verts, out, mat, .018 * s, back)
+
+
+def trike_face(k, metal, horn, y, s, z, length, nose=.45):
+    mask(TRIKE, TRIKE_FACES, metal, y, s, z)
+    mask(TRIKE, BEAK_FACES, k.second if metal is not k.second else k.gold, y, s, z, .2)
+    for side in (1, -1):
+        quad = [(.25, .03, .56), (.45, .22, .56), (.64, .28, .42), (.63, .17, .34), (.46, .03, .46)]
+        order = tuple(range(5)) if side < 0 else tuple(range(5))[::-1]
+        add([(x * side * s, yy * s + y, zz * s * .8 + z + .03) for x, yy, zz in quad], [order], k.eye, 0)
+        blade(side, (.17 * s, .13 * s + y), (.86 * s, .42 * s + y), .11 * s, k.second if metal is not k.second else k.gold, .10, .56 * s + z, .1, tip_z=.16 * s + z, belly=.45, steps=6)
+        blade(side, (.80 * s, -.26 * s + y), (1.22 * s, -.62 * s + y), .15 * s, horn, .12, z + .02, .12, belly=.05)  # 볼의 뿔
+        blade(side, (.44 * s, .40 * s + y), ((.44 + length * .36) * s, (.40 + length) * s + y), .25 * s, horn, -.24, .55 * s + z, .24, tip_z=.75 * s + z, belly=.05)
+    blade(1, (0, -.30 * s + y), (0, (-.30 + nose) * s + y), .13 * s, horn, 0, .88 * s + z, .16, belly=.05)
+
+
+def frill(k, radius, rim, inner, studs, spike, mat_spike, start=-28, z=-.35, y=.12, wide=1.):
+    """studs: 가장자리 가시의 수(한쪽), spike: 가시 길이"""
+    points, n = [(0, radius * 1.02 + y)], 7
+    for i in range(1, n + 1):
+        a = math.radians(90 - (90 - start) * i / n)
+        points.append((math.cos(a) * radius * wide, math.sin(a) * radius + y))
+    points += [(.55, -.75 + y), (0, -.95 + y)]
+    for i in range(studs):
+        a = math.radians(90 - (90 - start) * (i + .5) / studs)
+        c, d = math.cos(a), math.sin(a)
+        both(blade, (c * radius * .86 * wide, d * radius * .86 + y), (c * (radius + spike) * wide, d * (radius + spike) + y), .17 + radius * .05, mat_spike, 0, z - .1, .16, belly=.4)
+    plate(points, z, rim, .13, .13, .2, inner)
+    for i in range(3):  # 프릴의 뼈대
+        a = math.radians(72 - i * 34)
+        both(blade, (math.cos(a) * .5, math.sin(a) * .5 + y), (math.cos(a) * radius * .86 * wide, math.sin(a) * radius * .86 + y), .09, rim, 0, z + .1, .07, belly=.1)
+
+
+def trike(tier, k):
+    if tier == 'bronze':
+        frill(k, 1.10, k.metal, k.second, 0, 0, k.metal)
+        trike_face(k, k.metal, k.second, 0, .92, .25, .42, .28)
+    elif tier == 'silver':
+        frill(k, 1.18, k.metal, k.second, 3, .20, k.second)
+        trike_face(k, k.metal, k.bone, -.04, .96, .25, .75, .36)
+    elif tier == 'gold':
+        frill(k, 1.32, k.metal, k.second, 4, .30, k.second)
+        trike_face(k, k.metal, k.bone, -.10, 1.0, .25, 1.05, .45)
+        both(gem_side, .98, .62, -.16, .13, .13, k.jewel)
+        gem(0, .50, .60, .13, .17, k.jewel)
+    elif tier == 'platinum':
+        frill(k, 1.40, k.metal, k.second, 5, .42, k.second)
+        frill(k, 1.04, k.second, k.metal, 0, 0, k.metal, z=-.12)
+        trike_face(k, k.metal, k.bone, -.12, .98, .3, 1.18, .5)
+        for a in (68, 34, 2):
+            both(gem_side, math.cos(math.radians(a)) * 1.2, math.sin(math.radians(a)) * 1.2 + .12, -.16, .10, .10, k.jewel)
+        gem(0, .40, .66, .15, .20, k.jewel)
+    elif tier == 'diamond':
+        wing(5, (.7, 1.25), [k.crystal], -26, 74, .24, z=-.8, bend=0, steps=6, belly=.6, root=(1.0, -.4, .62, 1.0))
+        blade(1, (0, 1.0), (0, 2.12), .24, k.crystal, 0, -.5, .24, belly=.65, steps=6)
+        frill(k, 1.30, k.metal, k.second, 5, .2, k.metal)
+        trike_face(k, k.metal, k.crystal, -.12, .98, .3, 1.2, .5)
+        for a in (68, 34, 2):
+            both(gem_side, math.cos(math.radians(a)) * 1.08, math.sin(math.radians(a)) * 1.08 + .12, -.16, .13, .13, k.jewel)
+        gem(0, .40, .66, .18, .24, k.jewel, .2)
+    else:
+        wing(6, (.75, 1.25), [k.lava], -34, 72, .25, z=-1.0, root=(.95, -.5, .62, 1.0), scale=1.04)
+        wing(6, (.75, 1.22), [k.second, k.gold], -34, 72, .24, z=-.8, root=(.95, -.5, .62, 1.0))
+        frill(k, 1.30, k.gold, k.second, 5, .2, k.gold)
+        frill(k, 1.02, k.lava, k.dark, 0, 0, k.gold, z=-.2)
+        trike_face(k, k.second, k.gold, -.16, .96, .3, 1.12, .48)
+        for a in (40, 6):
+            both(gem_side, math.cos(math.radians(a)) * 1.10, math.sin(math.radians(a)) * 1.10 + .12, -.16, .12, .12, k.jewel)
+        crown_on(k, .56, .82, .55)
+
+
+# ---------- 보석을 쥔 발톱: 보석이 커지고 발톱과 고리가 늘어납니다 ----------
+
+def big_gem(k, y, rx, ry, mat, z=0., sides=8, turn=.5):
+    """세 단으로 깎은 큰 보석"""
+    tiers = [(1.0, 0.), (.80, .26), (.46, .42)]
+    verts, faces = [], []
+    for scale, h in tiers:
+        for i in range(sides):
+            a = math.tau * (i + turn) / sides
+            verts.append((math.cos(a) * rx * scale, math.sin(a) * ry * scale + y, z + h))
+    for t in range(2):
+        for i in range(sides):
+            j = (i + 1) % sides
+            faces.append((t * sides + i, t * sides + j, (t + 1) * sides + j, (t + 1) * sides + i))
+    faces.append(tuple(range(2 * sides, 3 * sides)))
+    add(verts, faces, mat, .012, .25)
+
+
+def talon(side, knuckle, tip, width, k, scale_mat, nail, z=.35, bend=.22):
+    """마디 하나와 앞으로 굽은 발톱"""
+    kx, ky = knuckle
+    tx, ty = tip
+    mx, my = kx + (tx - kx) * .42, ky + (ty - ky) * .42
+    blade(side, (kx, ky), (kx + (tx - kx) * .36, ky + (ty - ky) * .36), width * 1.2, scale_mat, bend * .3, z - .1, .24, belly=.45, steps=8)
+    blade(side, (kx + (tx - kx) * .2, ky + (ty - ky) * .2), (kx + (tx - kx) * .62, ky + (ty - ky) * .62), width * 1.05, scale_mat, bend * .4, z + .04, .24, belly=.45, steps=8)
+    blade(side, (mx, my), (tx, ty), width * .8, nail, bend, z + .24, .2, tip_z=z + .32, belly=.08)
+
+
+def ring(radius, thick, mat, z, y=0., teeth=0, tooth_mat=None, tooth_len=.2):
+    n = 24
+    verts, faces = [], []
+    for i in range(n):
+        a = math.tau * i / n
+        for rr, h in ((radius + thick, 0), (radius, .16), (radius - thick, 0)):
+            verts.append((math.cos(a) * rr, math.sin(a) * rr + y, z + h))
+    for i in range(n):
+        j = (i + 1) % n
+        for t in range(2):
+            faces.append((i * 3 + t, j * 3 + t, j * 3 + t + 1, i * 3 + t + 1))
+    add(verts, faces, mat, .01, .12)
+    for i in range(teeth):
+        a = math.tau * (i + .5) / teeth + math.pi / 2
+        blade(1, (math.cos(a) * radius, math.sin(a) * radius + y), (math.cos(a) * (radius + thick + tooth_len), math.sin(a) * (radius + thick + tooth_len) + y), .15,
+              tooth_mat or mat, 0, z - .08, .14, belly=.2)
+
+
+def claw(tier, k):
+    stone = material('stone', '#b5552a', .1, .5, .3)
+    disc = lambda radius, z=-.3: add([(math.cos(math.tau * i / 24) * radius, math.sin(math.tau * i / 24) * radius, z) for i in range(24)], [tuple(range(24))], k.dark, 0)
+    grab = [((.0, 1.30), (.0, -.10)), ((.62, 1.12), (.42, -.22)), ((1.12, .62), (.74, -.42))]
+
+    def hand(scale_mat, nail, fingers=3, width=.25, thumb=True):
+        for (kx, ky), (tx, ty) in grab[:fingers][::-1]:
+            for side in ((1, -1) if kx else (1,)):
+                talon(side, (kx, ky), (tx, ty), width, k, scale_mat, nail, .38, .16 if kx else 0)
+        if thumb:
+            both(talon, (.72, -1.22), (.24, -.50), width * .9, k, scale_mat, nail, .34, -.18)
+
+    if tier == 'bronze':
+        disc(1.04)
+        ring(1.04, .12, k.second, -.3)
+        big_gem(k, 0, .74, .82, stone, sides=6)
+        for side in (1, -1):
+            talon(side, (.62, 1.12), (.30, -.1), .25, k, k.metal, k.bone)
+        return
+    if tier == 'silver':
+        disc(1.12)
+        ring(1.12, .13, k.metal, -.3, teeth=0)
+        big_gem(k, -.04, .78, .92, k.jewel)
+        hand(k.metal, k.bone, 2, thumb=False)
+        both(blade, (.9, -.82), (1.36, -1.18), .18, k.second, .1, -.4, .14, belly=.2)
+        return
+    if tier == 'gold':
+        disc(1.18)
+        ring(1.18, .14, k.metal, -.3, teeth=8, tooth_mat=k.second, tooth_len=.26)
+        big_gem(k, -.05, .84, .98, k.jewel)
+        hand(k.metal, k.bone, 3, .24)
+        return
+    if tier == 'platinum':
+        wing(4, (.8, 1.35), [k.second, k.metal], -34, 50, .30, root=(.85, -.8, .95, .45))
+        disc(1.14)
+        ring(1.14, .14, k.metal, -.3)
+        big_gem(k, -.05, .82, .98, k.jewel)
+        hand(k.metal, k.bone, 3, .24)
+        blade(1, (0, 1.2), (0, 1.86), .2, k.second, 0, .1, .16, belly=.2)
+        return
+    if tier == 'diamond':
+        wing(6, (.75, 1.3), [k.crystal], -58, 66, .23, bend=0, steps=6, belly=.62, root=(.7, -.9, .7, .85))
+        for x, y in ((0, 2.1), (0, -2.0)):
+            blade(1, (0, .9 if y > 0 else -.9), (0, y), .24, k.crystal, 0, -.4, .24, belly=.65, steps=6)
+        disc(1.14)
+        ring(1.14, .14, k.second, -.3, teeth=12, tooth_mat=k.metal, tooth_len=.16)
+        big_gem(k, -.05, .84, 1.0, k.jewel)
+        hand(k.metal, k.crystal, 3, .24)
+        return
+    wing(6, (.85, 1.45), [k.lava], -48, 60, .27, z=-.95, root=(.75, -.85, .85, .55), scale=1.03)
+    wing(6, (.85, 1.42), [k.second, k.gold], -48, 60, .26, z=-.75, root=(.75, -.85, .85, .55))
+    both(blade, (.2, -1.1), (.5, -2.05), .2, k.gold, -.1, -.4, .14, belly=.2)
+    disc(1.14)
+    ring(1.17, .16, k.lava, -.36)
+    ring(1.14, .13, k.gold, -.28)
+    big_gem(k, -.12, .86, 1.0, k.jewel)
+    hand(k.second, k.gold, 3, .24)
+    crown_on(k, 1.12, .80, .75)
+
+
+# ---------- 깨지는 알: 틈이 벌어지고 안의 눈이 드러납니다 ----------
+
+def egg_shell(mat, y, rx, ry, low, high, zig=0., z=0., n=14, lift=0., scale=1.):
+    """low~high(-1 아래, 1 위) 사이의 껍데기. zig: 깨진 쪽 톱니 크기"""
+    verts, faces, rows = [], [], 9
+    for i in range(rows + 1):
+        t = low + (high - low) * i / rows
+        for j in range(n + 1):
+            a = math.pi * j / n  # 앞쪽 절반만
+            edge = 1 if (i == 0 and low > -1) else -1 if (i == rows and high < 1) else 0
+            tt = max(-1, min(1, t + (zig * (1 if j % 2 else -1) if edge else 0)))
+            rad = math.sqrt(max(0, 1 - tt * tt)) * (1 - .14 * tt)
+            verts.append((math.cos(a) * rad * rx * scale, tt * ry * scale + y + lift, math.sin(a) * rad * rx * .62 * scale + z))
+    for i in range(rows):
+        for j in range(n):
+            q = (i * (n + 1) + j, (i + 1) * (n + 1) + j, (i + 1) * (n + 1) + j + 1, i * (n + 1) + j + 1)
+            faces.append(q)
+    return add(verts, faces, mat, .012)
+
+
+def hatch(tier, k):
+    def base(y, s, nail, scale_mat):
+        both(blade, (.98 * s, -1.30 * s + y), (.74 * s, -.02 * s + y), .20 * s, nail, -.22, .30, .2, tip_z=.42, belly=.1)
+        both(blade, (.44 * s, -1.42 * s + y), (.30 * s, -.44 * s + y), .19 * s, nail, -.14, .52, .2, tip_z=.62, belly=.1)
+        plate([(0, -1.10 * s + y), (.50 * s, -1.02 * s + y), (1.22 * s, -.72 * s + y), (1.08 * s, -1.24 * s + y), (.62 * s, -1.50 * s + y), (0, -1.78 * s + y)],
+              .62, scale_mat, .14, .09, .5)
+        gem(0, -1.42 * s + y, .74, .13 * s, .17 * s, k.jewel, .12)
+
+    def glare(y, s, z=.44):
+        for side in (1, -1):
+            pts = [(.10, -.06), (.34, .13), (.56, .18), (.50, .0), (.30, -.10)]
+            order = tuple(range(5)) if side < 0 else tuple(range(5))[::-1]
+            add([(x * side * s, yy * s + y, z - abs(x) * .12) for x, yy in pts], [order], k.eye, 0)
+
+    def scales(rows, y, rx, ry, mat):
+        """껍데기에 박힌 비늘"""
+        for t, xs in rows:
+            for x in xs:
+                rad = math.sqrt(1 - t * t) * (1 - .14 * t)
+                zz = math.sqrt(max(0, 1 - (x / rad) ** 2)) * rad * rx * .62
+                for side in ((1, -1) if x else (1,)):
+                    gem(x * rx * side, t * ry + y, zz - .02, .15, .19, mat, .10, 6)
+
+    if tier == 'bronze':
+        egg_shell(k.metal, .1, .92, 1.2, -1, 1)
+        scales(((.58, (0,)), (.24, (.34,)), (-.12, (0, .58))), .1, .92, 1.2, k.second)
+        base(0, 1.0, k.bone, k.second)
+        return
+    if tier == 'silver':
+        egg_shell(k.lava, .1, .92, 1.2, -1, 1, scale=.95)
+        egg_shell(k.metal, .1, .96, 1.24, -1, .22, .10)
+        egg_shell(k.metal, .1, .96, 1.24, .30, 1, .10, lift=.03)
+        scales(((.62, (0,)), (-.16, (0, .54))), .1, .96, 1.24, k.second)
+        base(0, 1.02, k.bone, k.second)
+        return
+
+    def hatching(shell, gap, y=.05, glow=None):
+        egg_shell(glow or k.black, y, .92, 1.2, -1, 1, scale=.95)
+        egg_shell(shell, y, .96, 1.24, -1, .06, .11)
+        egg_shell(shell, y, .96, 1.24, .20, 1, .11, lift=gap)
+        glare(y + .22 + gap * .45, 1.05, .56)
+
+    if tier == 'gold':
+        hatching(k.metal, .22)
+        both(blade, (.46, .98), (.98, 1.72), .2, k.bone, -.3, .2, .16, belly=.05)
+        gem(0, .98, .44, .15, .2, k.jewel)
+        base(-.05, 1.04, k.bone, k.second)
+        return
+    if tier == 'platinum':
+        wing(4, (.75, 1.4), [k.second, k.metal], -10, 58, .30, root=(.7, -.7, .7, .35))
+        hatching(k.metal, .24)
+        both(blade, (.46, .98), (.86, 1.76), .2, k.bone, -.3, .2, .16, belly=.05)
+        blade(1, (0, 1.1), (0, 1.9), .16, k.second, 0, .2, .14, belly=.2)
+        gem(0, 1.0, .44, .16, .22, k.jewel)
+        base(-.05, 1.04, k.bone, k.second)
+        return
+    if tier == 'diamond':
+        wing(6, (.75, 1.45), [k.crystal], -34, 66, .24, bend=0, steps=6, belly=.62, root=(.65, -.85, .6, .6))
+        for x, a, b in ((0, 0, 2.12), (.3, .44, 1.86)):
             for side in ((1, -1) if x else (1,)):
-                blade(side, (x, .88 + x * .2), (a, b), w, gold, 0, .4, .12, belly=.05)
-        gem(0, .86, .56, .17, .22, jewel, .16)
-        both(gem_side, .33, .90, .5, .07, .08, jewel)
+                blade(side, (x, .8), (a, b), .2, k.crystal, 0, -.05, .22, belly=.66, steps=6)
+        hatching(k.metal, .22)
+        gem(0, .98, .46, .22, .28, k.jewel, .2)
+        scales(((-.25, (0, .52)), (-.55, (.3,))), .05, .96, 1.24, k.jewel)
+        base(-.05, 1.04, k.crystal, k.second)
+        return
+    wing(6, (.85, 1.5), [k.lava], -32, 62, .27, z=-.95, root=(.7, -.85, .7, .45), scale=1.03)
+    wing(6, (.85, 1.47), [k.second, k.gold], -32, 62, .26, z=-.75, root=(.7, -.85, .7, .45))
+    hatching(k.second, .24, 0)
+    both(blade, (.60, .70), (1.16, 1.42), .2, k.gold, -.34, .1, .16, belly=.05)
+    scales(((-.25, (0, .52)),), 0, .96, 1.24, k.jewel)
+    crown_on(k, .98, .80, .52)
+    base(-.08, 1.04, k.gold, k.gold)
 
 
 def gem_side(side, x, y, z, rx, ry, mat):
@@ -297,8 +615,8 @@ def stage(tier):
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
     s.collection.objects.link(cam)
     s.camera = cam
-    cam.data.type, cam.data.ortho_scale = 'ORTHO', VIEW.get(tier, 4.5)
-    cam.location = (0, 0, 12)
+    cam.data.type, cam.data.ortho_scale = 'ORTHO', VIEW.get(tier, 4.5) * (.94 if THEME == 'trike' else 1)
+    cam.location = (0, {'trike': .22, 'hatch': -.08}.get(THEME, 0), 12)
 
     def area(loc, size, power, color):
         lamp = bpy.data.lights.new('area', 'AREA')
@@ -343,7 +661,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 for tier in WHICH:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     stage(tier)
-    build(tier)
+    {'trex': trex, 'trike': trike, 'claw': claw, 'hatch': hatch}[THEME](tier, Kit(tier))
     bpy.context.scene.render.filepath = str((OUT / f'{tier}.png').resolve())
     if 'blend' in sys.argv:
         bpy.ops.wm.save_as_mainfile(filepath=str((OUT / f'{tier}.blend').resolve()))

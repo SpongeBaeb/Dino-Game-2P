@@ -14,8 +14,8 @@ const srv=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[
  if(u=='/online.html'||u=='/js/leaderboard.js')b=[['2200','1300'],['1800','1200'],['1500','1120'],['1300,','1040,'],['1100','920']].reduceRight((t,[a,c])=>t.replace('['+a.replace(',','')+',','['+c.replace(',','')+','),b.toString()); // PR 21의 새 기준
  r.setHeader('content-type',mime[path.extname(f)]||'application/octet-stream');r.end(b)}).listen(8123);
 (async()=>{const b=await chromium.launch();
-const solid=['trex']; // 블렌더 그림. 도트가 아니라서 조금 크게, 부드럽게 줄입니다
-for(const th of (process.argv[3]||'meat,egg,volcano,shield,hat,meteor,fossil,trex').split(',')){const em=t=>`/design/emblems/img/${th}-${t}.png`;
+const solid=['trex','trike','claw','hatch']; // 블렌더 그림. 도트가 아니라서 조금 크게, 부드럽게 줄입니다
+for(const th of (process.argv[3]||'meat,egg,volcano,shield,hat,meteor,fossil,trex,trike,claw,hatch').split(',')){const em=t=>`/design/emblems/img/${th}-${t}.png`;
  const c=await b.newContext({viewport:{width:1280,height:720},deviceScaleFactor:2,reducedMotion:'reduce'});
  await c.addInitScript(()=>{localStorage.setItem('authToken','x');localStorage.setItem('username','Steve')});
  const p=await c.newPage();p.on('pageerror',e=>console.log(th,e.message));
