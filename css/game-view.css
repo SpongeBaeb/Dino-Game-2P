@@ -3,9 +3,16 @@
     src: url('../assets/fonts/supply-center.regular.ttf') format('truetype');
 }
 
+/* 대결 화면의 큰 역할 글자에만 씁니다. "통"과 "동"이 똑같이 보여서 이름이나 설명에는 쓰지 않습니다 */
+@font-face {
+    font-family: 'Galmuri Title';
+    src: url('../assets/guide/Galmuri11-Bold.woff2') format('woff2');
+    font-weight: 700;
+}
+
 @font-face {
     font-family: Galmuri;
-    src: url('../assets/guide/Galmuri11-Bold.woff2') format('woff2');
+    src: url('../assets/guide/Galmuri14.woff2') format('woff2');
     font-weight: 700;
 }
 
@@ -213,6 +220,7 @@ body.game-page {
     gap: 1cqw;
     padding: 1.1cqw 1.2cqw 1.3cqw;
     font-family: var(--pixel);
+    -webkit-text-stroke: .05em currentColor; /* Galmuri에서 통과 동이 구별되는 14 굵기에는 굵은 글꼴이 없어 테두리로 굵게 합니다 */
     /* 모서리를 한 도트 깎은 테두리 */
     box-shadow: 0 calc(var(--dot) * -2) 0 var(--ink), 0 calc(var(--dot) * 2) 0 var(--ink), calc(var(--dot) * -2) 0 0 var(--ink), calc(var(--dot) * 2) 0 0 var(--ink);
 }

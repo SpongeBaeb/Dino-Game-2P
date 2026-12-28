@@ -19,6 +19,7 @@ const Versus = (() => {
     const SIDE = { p1: '#1c6fd1', p2: '#c93a26' };
     const NUMBER = "400 96px 'Supply Center', 'Malgun Gothic', sans-serif";
     const FONT = "Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif";
+    const TITLE = `'Galmuri Title', ${FONT}`;
     const SEAM = [[448, -10], [410, 118], [426, 124], [386, 262], [402, 268], [352, 460]];
     const ENTER = 13, LEAVE = 154, LEAVE_TICKS = 16;
     const THROW_AT = 22, FLY_TICKS = 30; // 2라운드에 고기가 새 주인에게 날아가는 때
@@ -39,12 +40,12 @@ const Versus = (() => {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
     const caps = new Image();
     caps.src = 'assets/guide/keys.png';
-    document.fonts.load(`700 20px ${FONT}`, '가'); // 캔버스 글자는 글꼴을 스스로 불러오지 않습니다
+    for (const font of [FONT, TITLE]) document.fonts.load(`700 20px ${font}`, '가'); // 캔버스 글자는 글꼴을 스스로 불러오지 않습니다
 
     const smooth = v => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
 
     function text(ctx, value, x, y, size, color, { align = 'center', outline = 0, maxWidth } = {}) {
-        ctx.font = `700 ${size}px ${FONT}`;
+        ctx.font = `700 ${size}px ${outline ? TITLE : FONT}`;
         const width = maxWidth ? ctx.measureText(value).width : 0;
         if (width > maxWidth) ctx.font = `700 ${size * maxWidth / width}px ${FONT}`;
         ctx.textAlign = align;
@@ -55,7 +56,12 @@ const Versus = (() => {
             ctx.strokeStyle = INK;
             ctx.strokeText(value, x, y);
         }
-        ctx.fillStyle = color;
+        ctx.fillStyle = ctx.strokeStyle = color;
+        if (!outline) { // 글꼴이 가늘어서 같은 색 테두리로 굵게 합니다
+            ctx.lineJoin = 'miter';
+            ctx.lineWidth = size * .05;
+            ctx.strokeText(value, x, y);
+        }
         ctx.fillText(value, x, y);
     }
 
