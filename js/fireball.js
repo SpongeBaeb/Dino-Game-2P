@@ -1,5 +1,5 @@
 /**
- * 불덩이 도트 애니메이션
+ * 불덩이 도트 애니메이션: 혜성처럼 긴 불꽃 꼬리를 끌며 구르는 용암 바위
  *
  * 그림 파일 없이 코드로 도트를 찍습니다. 공룡과 같은 도트 크기(DOT)를 써서 한 게임의 그림처럼 보입니다.
  * 모든 프레임은 왼쪽으로 날아가는 모습이고, 오른쪽으로 날아갈 때는 flip을 씁니다.
@@ -16,11 +16,11 @@ const Fireball = (() => {
     const TAU = Math.PI * 2;
     const FIRE = ['#d8341a', '#f9771c', '#ffc02e', '#fff2b0']; // 바깥부터 안쪽 순서
     const EDGE = '#7c1a14';
+    const ROCK = { light: '#8a5648', base: '#5a3029', dark: '#3a1d1c' };
 
     // 날아가는 프레임: 칸 수, 머리 중심과 반지름, 꼬리 길이
-    const W = 40, H = 19, CX = 7, CY = 11, HEAD = 4.6, TAIL = 15;
+    const W = 40, H = 19, CX = 7, CY = 11, HEAD = 4.9, TAIL = 27;
     const FRONT = 2, FLOOR = 17; // 테두리를 포함한 맨 앞 칸과 맨 아래 줄
-    const LIFT = .16; // 꼬리가 위로 들리는 정도
     const FRAMES = 8, TICKS_PER_FRAME = 5;
     const LAUNCH_TICKS = 16, LAUNCH_SIZE = 17;
     const BURST_TICKS = 32, BURST_SIZE = 37;
@@ -58,28 +58,37 @@ const Fireball = (() => {
 
     function flyingFrame(frame) {
         const g = grid(W, H), phase = frame / FRAMES * TAU;
-        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-            const dx = x - CX, dy = y - CY;
-            let heat = 1.12 - Math.hypot(dx, dy) / HEAD * 1.1;
-            if (dx > 0 && dx < TAIL) {
-                const t = dx / TAIL;
-                const middle = -dx * LIFT + Math.sin(dx * .6 - phase) * t * 1.76;
-                const half = HEAD * Math.pow(1 - t, .75) + Math.sin(dx * 1.15 - phase * 2) * .7 * (1 - t);
-                heat = Math.max(heat, (1 - Math.abs(dy - middle) / Math.max(half, .1)) * (1.05 - t * .8));
-            }
-            g.set(x, y, shade(heat));
+        for (let y = 0; y < H; y++) for (let x = CX; x < CX + TAIL; x++) {
+            const dx = x - CX, dy = y - CY, t = dx / TAIL;
+            const middle = Math.sin(dx * .6 - phase) * t * 1.2;
+            const half = Math.min(4.6, HEAD * Math.pow(1 - t, .75) + Math.sin(dx * 1.15 - phase * 2) * .7 * (1 - t)); // 바위보다 두껍지 않게
+            g.set(x, y, shade((1 - Math.abs(dy - middle) / Math.max(half, .1)) * (1.15 - t * .8)));
         }
+        drawRock(g, phase);
         const canvas = bake(g, EDGE);
         const c = canvas.getContext('2d');
         // 꼬리 뒤로 떨어져 나가는 불똥
-        [-3, 3, -1].forEach((drift, i) => {
-            const t = (frame / FRAMES + i / 3) % 1;
+        [-3, 3, -1, 2, -4].forEach((drift, i) => {
+            const t = (frame / FRAMES + i / 5) % 1;
             const size = t < .45 && i % 2 === 0 ? 2 : 1;
             c.fillStyle = t < .5 ? FIRE[1] : FIRE[0];
-            c.fillRect(Math.round(CX + TAIL * .72 + t * 9),
-                Math.round(CY - TAIL * .72 * LIFT + drift * (.6 + t * .5) - t * LIFT * 8), size, size);
+            c.fillRect(Math.round(CX + TAIL * .72 + t * 9), Math.round(CY + drift * (.6 + t * .5)), size, size);
         });
         return canvas;
+    }
+
+    /** 구르는 바위: 금이 간 무늬만 돌고, 빛은 항상 왼쪽 위에서 옵니다. */
+    function drawRock(g, phase) {
+        const cos = Math.cos(phase), sin = Math.sin(phase);
+        for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) {
+            const d = Math.hypot(x, y);
+            if (d > HEAD) continue;
+            const u = x * cos - y * sin, v = x * sin + y * cos;
+            const crack = Math.min(Math.abs(u - .4), Math.abs(v + u * .5 - 1.2));
+            const color = crack < .55 ? (d < HEAD * .6 ? FIRE[2] : FIRE[1])
+                : x + y < -4 ? ROCK.light : x + y > 3 ? ROCK.dark : ROCK.base;
+            g.set(CX + x, CY + y, color);
+        }
     }
 
     function burstFrame(frame) {
@@ -94,6 +103,12 @@ const Fireball = (() => {
             if (t > .4 && Math.cos(a * spikes + .6) + .7 * Math.sin(a * 2 + d * .35) < (t - .4) * 2.6 - .7) continue;
             const color = shade(1.15 - d / rim - t * .55 + (d > hole + 2 ? .12 : 0));
             g.set(x, y, color || FIRE[0]);
+        }
+        for (let i = 0; i < 6; i++) { // 튀는 바위 조각
+            const a = i / 6 * TAU + .4, r = 3 + t * 13;
+            const px = mid + Math.cos(a) * r, py = mid + Math.sin(a) * r + t * t * 4;
+            const chunk = t < .7 ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]];
+            for (const [x, y] of chunk) g.set(px + x, py + y, x + y ? ROCK.dark : ROCK.light);
         }
         return bake(g, t < .95 ? EDGE : null);
     }
