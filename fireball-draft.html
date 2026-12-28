@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>불덩이 시안 비교</title>
+<meta name="claude:search" content="DinoJam 게임의 불덩이 애니메이션을 비교하는 페이지. 지금 불덩이와 새 도트 시안 세 가지(통통한 불덩이, 혜성, 구르는 용암)가 같은 장면에서 동시에 움직인다. 속도를 바꾸고, 멈추고, 판정 크기를 겹쳐 볼 수 있다. Fireball animation comparison, pixel art.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#14283f;--sky:#7cc3fb}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.55 'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all}
+main{max-width:1240px;margin:auto;padding:24px 16px 40px}
+h1,h2{font-family:'Do Hyeon','Noto Sans KR',sans-serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:36px}
+h2{font-size:26px}
+p{margin:4px 0 0}
+header{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;margin-bottom:20px}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+button{font:700 16px/1 'Noto Sans KR',sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+:focus-visible{outline:3px solid #d13a25;outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:20px}
+article{background:#fff;border-radius:12px;overflow:hidden}
+article div{padding:14px 18px 18px}
+canvas{display:block;width:100%}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><h1>불덩이 시안 비교</h1><p>네 장면이 똑같이 움직여요. 숙여서 피하고, 뛰어서 피하고, 마지막에 맞아요.</p></div>
+<div class="tools">
+<button id="slow" aria-pressed="false">느리게</button>
+<button id="start" aria-pressed="true">경기 초반 속도</button>
+<button id="late" aria-pressed="false">경기 후반 속도</button>
+<button id="pause" aria-pressed="false">멈추기</button>
+<button id="hitbox" aria-pressed="false">판정 보기</button>
+</div>
+</header>
+<section class="grid">
+<article><canvas data-style="old" role="img" aria-label="지금 불덩이가 날아가는 장면과 확대한 모습"></canvas><div><h2>지금</h2><p>얇고 긴 불줄기예요. 쏘는 순간의 효과는 없어요.</p></div></article>
+<article><canvas data-style="round" role="img" aria-label="통통한 불덩이가 날아가는 장면과 확대한 모습"></canvas><div><h2>A. 통통한 불덩이</h2><p>둥근 머리에 꼬리 불꽃이 위로 넘실거려요.</p></div></article>
+<article><canvas data-style="comet" role="img" aria-label="혜성이 날아가는 장면과 확대한 모습"></canvas><div><h2>B. 혜성</h2><p>머리는 작고 꼬리가 길어요. 불똥을 흘리며 가장 빨라 보여요.</p></div></article>
+<article><canvas data-style="magma" role="img" aria-label="구르는 용암이 날아가는 장면과 확대한 모습"></canvas><div><h2>C. 구르는 용암</h2><p>금이 간 바위가 돌면서 연기를 남기고, 맞으면 조각나요.</p></div></article>
+</section>
+</main>
+<script src="js/fireball.js"></script>
+<script>
+{
+// 숫자는 js/game-rules.js와 같습니다
+const W = 800, H = 230, ZOOM_H = 190, GROUND = 40, RUNNER = 60, ATTACKER = 708, FIRE_Y = 70, FIRE_W = 48, FIRE_H = 12;
+const load = n => { const i = new Image(); i.src = `assets/${n}.png`; return i; };
+const img = Object.fromEntries(['mort', 'doux', 'fireball', 'explosion', 'background'].map(n => [n, load(n)]));
+const ok = i => i.complete && i.naturalWidth;
+const views = [...document.querySelectorAll('canvas')].map(c => ({ c, x: c.getContext('2d'), style: c.dataset.style }));
+let rate = 1, fire = 8, hitbox = false, t = 0, last = 0;
+let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function sprite(x, i, frame, size, cx, bottom, flip, squash = 1) {
+    if (!ok(i)) return;
+    const cell = i.naturalHeight;
+    x.save();
+    x.imageSmoothingEnabled = false;
+    x.translate(cx, H - bottom);
+    x.scale(flip ? -1 : 1, squash);
+    x.drawImage(i, frame * cell, 0, cell, cell, -size / 2, -size, size, size);
+    x.restore();
+}
+const hop = (age, v) => age < 0 ? 0 : Math.max(0, v * age - .2 * age * age);
+
+function scene(x, style) {
+    const old = style === 'old', travel = ATTACKER - FIRE_W - RUNNER - 32, reach = travel / fire;
+    const gap = reach + 60, shots = [20, 20 + gap, 20 + gap * 2], end = shots[2] + reach + 80;
+    const now = t % end, hitAt = shots[2] + reach, hit = now >= hitAt;
+    x.fillStyle = '#3f9df5'; x.fillRect(0, 0, W, H);
+    if (ok(img.background)) { x.imageSmoothingEnabled = true; x.drawImage(img.background, -40, H - GROUND - 424, 880, 440); }
+    const run = Math.min(now, hitAt) * (fire - 3);
+    x.fillStyle = '#8a5a32'; x.fillRect(0, H - GROUND, W, GROUND);
+    x.fillStyle = '#58ad30'; x.fillRect(0, H - GROUND, W, 14);
+    x.fillStyle = '#8fdc4f'; x.fillRect(0, H - GROUND, W, 4);
+    for (let i = 0; i < 8; i++) {
+        const gx = ((i * 107 - run) % 856 + 856) % 856 - 28;
+        x.fillStyle = '#6e4726'; x.fillRect(Math.round(gx), H - 20 + i % 3 * 4, 8, 4);
+        x.fillStyle = '#6cc23a'; x.fillRect(Math.round(gx) + 40, H - GROUND + 6, 8, 4);
+    }
+    const frame = 4 + Math.floor(run / 30) % 6;
+    const sliding = now > shots[0] + reach - 14 && now < shots[0] + reach + 108 / fire;
+    const y = GROUND + hop(now - shots[1] - reach + 20, 10);
+    const pose = hit ? 14 + Math.floor((now - hitAt) / 6) % 3 : sliding ? 18 + Math.floor(run / 30) % 6 : y > GROUND ? 12 : frame;
+    // 새 시안에서는 숙인 공룡을 납작하게 그려 불덩이와 겹치지 않게 합니다
+    const flat = sliding && !old;
+    sprite(x, img.mort, pose, 64, RUNNER + 16, flat ? GROUND - 8 : y - 10, false, flat ? .78 : 1);
+    const shot = shots.findLast(s => now >= s), age = shot === undefined ? -1 : now - shot;
+    const ay = GROUND + hop(age, 5);
+    sprite(x, img.doux, hit ? 0 : frame, 64, ATTACKER + 16, ay - 10, age >= 0 && age < 25 || hit);
+    for (const s of shots) {
+        const a = now - s, fx = ATTACKER - FIRE_W - a * fire;
+        if (a < 0 || fx < -160 || s === shots[2] && hit) continue;
+        if (old) sprite(x, img.fireball, Math.floor(now / 3) % 14, 96, fx + 24, FIRE_Y + 6 - 48, true);
+        else Fireball.draw(x, style, now, fx, H - FIRE_Y, false);
+        if (hitbox) { x.fillStyle = 'rgba(20,40,63,.25)'; x.strokeStyle = '#14283f'; x.lineWidth = 2; x.fillRect(fx, H - FIRE_Y - FIRE_H, FIRE_W, FIRE_H); x.strokeRect(fx, H - FIRE_Y - FIRE_H, FIRE_W, FIRE_H); }
+    }
+    if (!old) Fireball.launch(x, style, age, ATTACKER - 14, H - FIRE_Y - 10, false);
+    if (hitbox) { x.strokeStyle = '#14283f'; x.lineWidth = 2; x.strokeRect(RUNNER, H - y - (sliding ? 26 : 32), 32, sliding ? 26 : 32); }
+    if (hit) {
+        const b = now - hitAt;
+        if (old) { if (b < 27) sprite(x, img.explosion, Math.floor(b / 3), 96, RUNNER + 16, GROUND - 32, false); }
+        else Fireball.burst(x, style, b, RUNNER + 32, H - FIRE_Y - 6);
+    }
+}
+
+/** 아래쪽 확대 칸: 왼쪽은 날아갈 때, 오른쪽은 맞았을 때 */
+function zoom(x, style) {
+    x.fillStyle = '#a9dcff'; x.fillRect(0, H, W, ZOOM_H);
+    x.fillStyle = '#14283f'; x.font = "700 20px 'Noto Sans KR',sans-serif";
+    x.fillText('날아갈 때', 24, H + 34); x.fillText('맞았을 때', 490, H + 34);
+    const b = t % 70;
+    x.save(); x.translate(150, H + 150); x.scale(3.4, 3.4); // 확대 기준점
+    if (style === 'old') { x.translate(0, -H); sprite(x, img.fireball, Math.floor(t / 3) % 14, 96, 36, -33, true); }
+    else Fireball.draw(x, style, t, 0, 0, false);
+    x.restore();
+    x.save(); x.beginPath(); x.rect(480, H, 320, ZOOM_H); x.clip(); x.translate(705, H + 100); x.scale(1.7, 1.7);
+    if (style === 'old') { if (b < 27) { x.translate(0, -H); sprite(x, img.explosion, Math.floor(b / 3), 96, 0, -48, false); } }
+    else Fireball.burst(x, style, b, 0, 0);
+    x.restore();
+}
+function paint() {
+    for (const { c, x, style } of views) {
+        const w = Math.round(c.clientWidth * devicePixelRatio);
+        if (c.width !== w || !c.height) { c.width = w; c.height = Math.round(w * (H + ZOOM_H) / W); }
+        x.setTransform(w / W, 0, 0, w / W, 0, 0);
+        x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip(); scene(x, style); x.restore();
+        zoom(x, style);
+    }
+}
+function loop(ms) {
+    if (!paused) t += Math.min(50, ms - last) * .06 * rate;
+    last = ms;
+    paint();
+    requestAnimationFrame(loop);
+}
+const $ = id => document.getElementById(id), press = (b, on) => b.setAttribute('aria-pressed', on);
+const speeds = { slow: [.25, 8], start: [1, 8], late: [1, 13] };
+for (const id in speeds) $(id).onclick = () => {
+    [rate, fire] = speeds[id];
+    for (const k in speeds) press($(k), k === id);
+};
+const showPause = () => { $('pause').textContent = paused ? '재생' : '멈추기'; };
+$('pause').onclick = () => { paused = !paused; showPause(); };
+$('pause').removeAttribute('aria-pressed');
+$('hitbox').onclick = () => { hitbox = !hitbox; press($('hitbox'), hitbox); };
+showPause();
+self.draftSeek = v => { paused = true; t = v; paint(); };
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
