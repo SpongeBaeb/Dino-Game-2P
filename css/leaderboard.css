@@ -1,0 +1,85 @@
+/* 4~10위 표. 배경과 시상대는 volcano-stage.css에 있습니다. */
+#board {
+    top: 172px;
+}
+
+table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 18px;
+}
+
+th,
+td {
+    height: 54px;
+    padding: 0 8px;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-bottom: 2px solid var(--line);
+}
+
+tbody tr:last-child > * {
+    border-bottom: 0;
+}
+
+thead th {
+    height: 46px;
+    border: 0;
+    background: var(--panel-dark);
+    color: var(--gold);
+    font-size: 16px;
+}
+
+tr > :nth-child(1) {
+    width: 12%;
+    padding: 0;
+    text-align: center;
+}
+
+tr > :nth-child(2) {
+    width: 42%;
+}
+
+tr > :nth-child(3) {
+    width: 29%;
+    font-size: 15px;
+}
+
+tr > :nth-child(4) {
+    width: 17%;
+    padding-right: 24px;
+    text-align: right;
+}
+
+tr.me > * {
+    background: var(--gold);
+    color: var(--ink);
+}
+
+.mini-flag {
+    width: 36px;
+    height: 21px;
+    margin: 0 10px 0 2px;
+    vertical-align: -4px;
+    image-rendering: pixelated;
+    box-shadow: 0 0 0 2px #05070f;
+}
+
+.tier::before {
+    content: '';
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    margin-right: 8px;
+    vertical-align: -3px;
+    border: 2px solid #05070f;
+    background: var(--tier);
+}
+
+tbody th {
+    font-size: 16px;
+}

@@ -89,4 +89,3 @@ const CONFIG = {
 
 - [x] local.html
 - [x] single.html  
-- [x] training.html
