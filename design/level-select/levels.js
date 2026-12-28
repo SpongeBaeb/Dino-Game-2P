@@ -357,7 +357,7 @@ const LevelPickers = (() => {
                     }
                     // 안 고른 컷은 눈만, 고르면 얼굴 전체
                     const dot = 3.8 - .5 * e + (s.picked >= 0 && on ? smooth(s.picked / 20) : 0);
-                    drawFace(ctx, heads[i], 560 + (44 + 18 * e) * dot + jitter(s, i, 1.5), mid - (37 + (i ? 0 : 6 * (1 - e)) + 10 * e) * dot, dot, true);
+                    drawFace(ctx, heads[i], 560 + (44 + 18 * e) * dot + jitter(s, i, 1.5), mid - (42 + 5 * e) * dot, dot, true);
                     if (!on) { ctx.fillStyle = 'rgba(12,20,44,.42)'; ctx.fillRect(0, 0, W, H); }
                     ctx.restore();
                 });
@@ -385,17 +385,17 @@ const LevelPickers = (() => {
 
     // ---------- 다. 머리 셋 ----------
 
-    const PX = 2.5;                       // 목과 몸통의 도트 크기
-    const NECK = [42, 62];                // 얼굴 그림에서 목이 붙는 자리
+    const PX = 12;                        // 목과 몸통의 도트 크기. 안 고른 머리의 도트와 같습니다
+    const NECK = [51, 60];                // 얼굴 그림에서 목이 붙는 자리
     const [SMALL, BIG] = [2, 2.85];
-    const [BACK, FRONT] = [36, 67];      // 목 자리에서 볏 끝, 코끝까지
+    const [BACK, FRONT] = [43, 58];      // 목 자리에서 볏 끝, 코끝까지
 
     function hydra(host, { char, onPick }) {
         const s = chooser(host, onPick), heads = cast(char, s);
         const eager = LEVELS.map((_, i) => spring(i === 1 ? 1 : 0)), tone = LEVELS[1].color.map(v => spring(v));
         const [ink, dark, light] = Faces.COLORS[char];
         const low = document.createElement('canvas');
-        low.width = W / PX;
+        low.width = Math.ceil(W / PX);
         low.height = Math.ceil(BAR / PX);
         const g = low.getContext('2d', { willReadFrequently: true });
         const skin = document.createElement('canvas'); // 테두리 없는 목 살. 머리와 이을 때 한 번 더 덮습니다
@@ -418,17 +418,23 @@ const LevelPickers = (() => {
             });
         }
 
-        /** 가장자리의 흐린 점을 없애 도트로 만듭니다 */
+        /** 흐린 점을 없애고 공룡 색 세 가지로만 칠합니다 */
+        const palette = [ink, dark, light].map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
         function crisp(c) {
             const image = c.getImageData(0, 0, low.width, low.height), d = image.data;
-            for (let i = 3; i < d.length; i += 4) d[i] = d[i] < 128 ? 0 : 255;
+            const far = (p, i) => (p[0] - d[i]) ** 2 + (p[1] - d[i + 1]) ** 2 + (p[2] - d[i + 2]) ** 2;
+            for (let i = 0; i < d.length; i += 4) {
+                if (d[i + 3] < 128) { d[i + 3] = 0; continue; }
+                [d[i], d[i + 1], d[i + 2]] = palette.reduce((a, b) => far(b, i) < far(a, i) ? b : a);
+                d[i + 3] = 255;
+            }
             c.putImageData(image, 0, 0);
         }
-        const neckWidth = at => 28 * at.dot / PX;
+        const neckWidth = at => Math.round(30 * at.dot / PX);
         function neckPath({ x, y }, i, shift = 0) {
             const p = new Path2D(), root = 400 + (i - 1) * 46;
             p.moveTo(x / PX + shift, y / PX);
-            p.bezierCurveTo(x / PX + shift, (y + 60) / PX, root / PX + shift, (y + 50) / PX, root / PX + shift, 180);
+            p.bezierCurveTo(x / PX + shift, (y + 60) / PX, root / PX + shift, (y + 50) / PX, root / PX + shift, 40);
             return p;
         }
         /** 등 쪽만 어두운 목 살 */
@@ -441,26 +447,20 @@ const LevelPickers = (() => {
             k.stroke(neckPath(at, i));
             k.globalCompositeOperation = 'source-atop';
             k.strokeStyle = dark;
-            k.stroke(neckPath(at, i, back * w * .78));
+            k.stroke(neckPath(at, i, back * w * .6));
             crisp(k);
         }
 
         function necks(at, order) {
             g.clearRect(0, 0, low.width, low.height);
-            const body = new Path2D();
-            body.ellipse(400 / PX, 176, 58, 28, 0, 0, Math.PI * 2);
-            g.strokeStyle = CREAM;
-            order.forEach(i => { g.lineWidth = neckWidth(at[i]) + 11; g.stroke(neckPath(at[i], i)); });
-            g.lineWidth = 11;
-            g.stroke(body);
-            g.strokeStyle = ink;
-            g.lineWidth = 5;
-            g.stroke(body);
+            g.fillStyle = ink;
+            g.fillRect(22, 32, 23, 2);
+            g.fillRect(21, 33, 25, 2);
             g.fillStyle = dark;
-            g.fill(body);
+            g.fillRect(22, 33, 23, 2);
             for (const i of order) {
                 g.strokeStyle = ink;
-                g.lineWidth = neckWidth(at[i]) + 5;
+                g.lineWidth = neckWidth(at[i]) + 2;
                 g.stroke(neckPath(at[i], i));
                 paintSkin(at[i], i);
                 g.drawImage(skin, 0, 0);
@@ -492,14 +492,12 @@ const LevelPickers = (() => {
                     drawFace(ctx, heads[i], x + (flip ? 1 : -1) * NECK[0] * dot, y - NECK[1] * dot, dot, flip);
                     // 머리 밑 테두리를 목 살로 덮어서 이음선을 없앱니다
                     paintSkin(at[i], i);
-                    const sag = i === 0 ? 4 : 0, half = 17 * dot; // 조는 머리는 조금 처져 있습니다
-                    const band = (image, from, to) => {
-                        const x0 = Math.round((x - half) / PX), y0 = Math.round((y + from * dot) / PX);
-                        const wide = Math.round(half * 2 / PX), tall = Math.round((y + to * dot) / PX) - y0;
-                        ctx.drawImage(image, x0, y0, wide, tall, x0 * PX, y0 * PX, wide * PX, tall * PX);
-                    };
-                    band(skin, 1 + sag, 8 + sag);
-                    band(low, 8 + sag, 14 + sag);
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.rect(0, y + (heads[i].drop * Faces.CELL - 3) * dot, W, Faces.CELL * dot + 1);
+                    ctx.clip();
+                    ctx.drawImage(skin, 0, 0, skin.width * PX, skin.height * PX);
+                    ctx.restore();
                 });
                 if (s.picked < 0) LEVELS.forEach((l, i) => {
                     const { x, dot } = at[i], on = i === s.index;
@@ -538,7 +536,7 @@ const LevelPickers = (() => {
                 last = line.value;
             },
             draw(ctx) {
-                heads.update(eager, i => ({ bubble: .35, tilt: i === 0 ? 0 : -.34 * clamp(eager[i].value) }));
+                heads.update(eager, () => ({ bubble: .35 }));
                 ctx.fillStyle = css(tone.map(v => Math.min(255, Math.max(0, v.value))));
                 ctx.fillRect(0, 0, W, H);
                 if (s.index === 2) burstLines(ctx, COLUMN(2), 220);
@@ -578,5 +576,5 @@ const LevelPickers = (() => {
         };
     }
 
-    return { faces, cuts, hydra, bait, loaded: Promise.all(Object.values(pictures).map(p => p.decode())) };
+    return { faces, cuts, hydra, bait, loaded: Promise.all([Faces.loaded, ...Object.values(pictures).map(p => p.decode())]) };
 })();
