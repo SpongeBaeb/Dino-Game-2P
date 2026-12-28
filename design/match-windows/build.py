@@ -14,6 +14,7 @@ body{{margin:0}}a{{color:inherit}}a:hover{{opacity:.85}}
 .t{{font-family:"Galmuri Title",Galmuri,sans-serif;color:#ffd23f;-webkit-text-stroke:.28em #14283f;paint-order:stroke fill;line-height:1;white-space:nowrap;margin:0;font-weight:400}}
 span,p{{-webkit-text-stroke:.05em currentColor}}
 .n{{font-family:"Supply Center",sans-serif;line-height:1;-webkit-text-stroke:0}}
+.t *,.n *{{-webkit-text-stroke:inherit}}
 .b{{font:400 26px/1 Galmuri,sans-serif;-webkit-text-stroke:.04em currentColor;height:64px;padding:0 28px;border:0;border-radius:0;margin:4px;cursor:pointer;white-space:nowrap;background:#fff6dc;color:#14283f;box-shadow:inset 0 -8px 0 #c99a5b,0 -4px 0 #0a1626,0 4px 0 #0a1626,-4px 0 0 #0a1626,4px 0 0 #0a1626;padding-bottom:8px}}
 .b.go{{background:#ffd23f;box-shadow:inset 0 -8px 0 #c98a12,0 -4px 0 #0a1626,0 4px 0 #0a1626,-4px 0 0 #0a1626,4px 0 0 #0a1626}}
 .b:hover{{filter:brightness(1.07)}}
