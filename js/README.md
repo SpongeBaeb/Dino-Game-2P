@@ -1,92 +1,13 @@
-# 게임 엔진 사용 가이드
+# js 폴더
 
-## 📁 구조
-```
-js/
-├── config.js      - 게임 설정
-└── game-engine.js - 게임 엔진
-```
+| 파일 | 하는 일 |
+| --- | --- |
+| `game-rules.js` | 모든 모드가 함께 쓰는 경기 규칙. 화면과 시계를 쓰지 않는다 |
+| `game-view.js` | 모든 모드가 함께 쓰는 경기 화면, 캐릭터 선택, 일시정지 |
+| `fireball.js` | 불덩이 도트 애니메이션(날아갈 때, 쏠 때, 맞을 때). 그림 파일 없이 코드로 그린다 |
+| `net-match.js` | 온라인 대전 화면이 서버와 경기를 맞추는 코드 |
+| `single-ai.js` | 싱글 플레이의 AI 상대와 난이도 |
 
-## 🚀 사용 방법
+`config.js`와 `physics.js`는 옛 `analysis.html`에서만 쓴다.
 
-### 1. HTML 파일에 추가
-```html
-<head>
-    <!-- 게임 엔진 로드 -->
-    <script src="js/config.js"></script>
-    <script src="js/game-engine.js"></script>
-</head>
-```
-
-### 2. CSS 수정 필요
-```css
-.obstacle {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    will-change: transform;  /* GPU 가속 */
-}
-
-#player1, #player2 {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    will-change: transform;  /* GPU 가속 */
-}
-```
-
-### 3. 렌더링 코드 교체
-
-**변경 전:**
-```javascript
-state.obs.forEach((o, index) => {
-    let div = obstaclePool[index];
-    if (!div) {
-        div = document.createElement('div');
-        els.obsLayer.appendChild(div);
-        obstaclePool.push(div);
-    }
-    div.style.left = o.x + 'px';
-    div.style.bottom = o.y + 'px';
-    // ...
-});
-```
-
-**변경 후:**
-```javascript
-state.obs.forEach((o, index) => {
-    let div = gameEngine.getPooledElement(
-        gameEngine.obstaclePool,
-        els.obsLayer,
-        'obstacle'
-    );
-    gameEngine.renderObstacle(div, o, state.round);
-});
-```
-
-### 4. CONFIG 사용
-
-**변경 전:**
-```javascript
-const CONFIG = {
-    gravity: 0.4,
-    // ...
-};
-```
-
-**변경 후:**
-```javascript
-// CONFIG는 이미 로드됨 - 삭제
-```
-
-## 📊 성능 향상
-
-- **GPU 가속**: Transform 사용으로 +20% 성능
-- **객체 풀링**: 메모리 효율 +30%
-- **프레임 최적화**: UI 업데이트 주기 조절
-
-## 🔧 적용 파일
-
-- [x] local.html
-- [x] single.html  
-- [x] training.html
+규칙 숫자를 바꾸면 AI 난이도도 다시 확인한다. 테스트: `node --test tests/*.test.js`
