@@ -151,6 +151,9 @@
     text-align: center;
 }
 
+/* 공룡 둘이 함께 서 있는 화면에서 겹치지 않는 너비 */
+.online-lobby .card.slim { width: calc(var(--u) * 440); }
+
 .online-lobby .tiles { position: relative; display: flex; gap: calc(var(--u) * 14); margin-bottom: calc(var(--u) * 6); }
 .online-lobby .tile {
     flex: 1;
@@ -167,6 +170,21 @@
 .online-lobby .tile.empty { background: #e6edf4; box-shadow: 0 calc(var(--u) * 6) 0 #b9c9d8; }
 .online-lobby .entry:focus-within .tile { box-shadow: 0 0 0 calc(var(--u) * 4) #1c6fd1, 0 calc(var(--u) * 6) 0 calc(var(--u) * 4) #124a8c; }
 .online-lobby .entry input { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; font-size: 20px; cursor: text; }
+
+.stage .online-lobby .nickname {
+    height: calc(var(--u) * 76);
+    padding: 0 calc(var(--u) * 20);
+    border: 0;
+    border-radius: calc(var(--u) * 12);
+    background: #fff3c4;
+    box-shadow: 0 calc(var(--u) * 6) 0 #d9b64a;
+    color: var(--ink);
+    font: 400 calc(var(--u) * 32) / 1 'Black Han Sans', sans-serif;
+    text-align: center;
+    outline: 0;
+}
+.online-lobby .nickname:focus { box-shadow: 0 0 0 calc(var(--u) * 4) #1c6fd1, 0 calc(var(--u) * 6) 0 calc(var(--u) * 4) #124a8c; }
+.online-lobby .nickname::placeholder { color: #8a7430; }
 
 .stage .online-lobby .note { font-family: 'Black Han Sans', sans-serif; font-size: calc(var(--u) * 19); color: #48637f; }
 .stage .online-lobby .note.wrong { color: #b3261e; }
