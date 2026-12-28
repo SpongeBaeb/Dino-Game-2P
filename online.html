@@ -254,6 +254,9 @@
                 if (error.message === 'badGuestName') return askName('쓸 수 없는 닉네임이에요');
                 if (error.message === 'banned') return showBanned();
                 showOffline('서버에 연결할 수 없습니다');
+                // 서버가 접속을 거절한 때(DB가 잠시 멈춤)는 socket.io가 스스로 다시 연결하지 않습니다
+                const refused = socket;
+                if (!refused.active) setTimeout(() => { if (refused === socket) refused.connect(); }, 3000);
             });
             socket.on('disconnect', () => {
                 again = null;

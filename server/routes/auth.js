@@ -2,19 +2,31 @@ const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { memberName } = require('../username');
+
+const isText = value => typeof value === 'string' && value !== '' && !value.includes('\0');
 
 // Register new user
 router.post('/register', async (req, res) => {
     try {
-        const { username, email, password } = req.body;
+        const { email, password } = req.body;
 
         // Validation
-        if (!username || !email || !password) {
+        if (!req.body.username || !isText(email) || !isText(password)) {
             return res.status(400).json({ error: 'All fields are required' });
         }
 
         if (password.length < 6) {
             return res.status(400).json({ error: 'Password must be at least 6 characters' });
+        }
+
+        const username = memberName(req.body.username);
+        if (!username) {
+            return res.status(400).json({ error: 'Invalid username' });
+        }
+
+        if (email.length > 255 || !/^\S+@\S+$/.test(email)) {
+            return res.status(400).json({ error: 'Invalid email' });
         }
 
         // Check if user already exists
@@ -59,7 +71,7 @@ router.post('/login', async (req, res) => {
         const { email, password } = req.body;
 
         // Validation
-        if (!email || !password) {
+        if (!isText(email) || !isText(password)) {
             return res.status(400).json({ error: 'Email and password are required' });
         }
 

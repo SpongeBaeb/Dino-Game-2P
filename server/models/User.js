@@ -12,10 +12,10 @@ const User = {
         return result.rows[0];
     },
 
-    // Find user by email
+    // Find user by email. 대소문자만 다르게 적어도 찾고, 그런 계정이 둘이면 똑같이 적은 쪽을 고릅니다
     async findByEmail(email) {
         const result = await db.query(
-            'SELECT * FROM users WHERE email = $1',
+            'SELECT * FROM users WHERE LOWER(email) = LOWER($1) ORDER BY email = $1 DESC, created_at LIMIT 1',
             [email]
         );
         return result.rows[0];

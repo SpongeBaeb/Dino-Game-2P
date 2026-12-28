@@ -20,7 +20,12 @@ const { openAdminChannel } = require('./admin/channel');
 const { nextRatings } = require('./multiplayer/mmr');
 
 const app = express();
-app.use(express.static(path.join(__dirname, '../')));
+// 화면에 쓰는 파일만 내보냅니다. 저장소의 나머지(.git, server, tools)는 보이지 않습니다
+const ROOT = path.join(__dirname, '..');
+for (const dir of ['assets', 'css', 'js']) app.use(`/${dir}`, express.static(path.join(ROOT, dir)));
+app.get(/^\/([a-z-]+\.html)?$/, (req, res, next) => {
+    res.sendFile(req.params[0] || 'index.html', { root: ROOT }, error => { if (error) next(error.status === 404 ? undefined : error); });
+});
 
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -84,6 +89,7 @@ const lobby = attachLobby(io, {
 
 // Global Error Handler
 app.use((err, req, res, next) => {
+    if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: 'Bad request' }); // 깨진 JSON처럼 보낸 쪽의 잘못
     console.error('🔥 Unhandled Error:', err);
     res.status(500).json({
         error: 'Internal Server Error',

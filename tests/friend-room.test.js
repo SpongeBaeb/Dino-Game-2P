@@ -343,3 +343,18 @@ test('튜토리얼을 마치지 않은 사람은 랭크 상대를 찾을 수 없
     other.say('join', newbie.last('hosting').code);
     assert.strictEqual(newbie.last('found').friendly, true);
 });
+
+test('한 경기의 고기는 두 사람 모두에게 같다', async t => {
+    const { connect } = await lobby(t);
+    const host = await connect('host'), guest = await connect('guest');
+    host.say('host');
+    guest.say('join', host.last('hosting').code);
+    host.say('skins', { meat: 'steak' });
+    guest.say('skins', { meat: 'fish' });
+    host.say('pick', 'mort');
+    guest.say('pick', 'doux');
+    const { skins } = host.last('start');
+    assert.deepStrictEqual(skins.p1, skins.p2);
+    assert.ok(['steak', 'fish'].includes(skins.p1.meat));
+    assert.deepStrictEqual(guest.last('start').skins, skins);
+});
