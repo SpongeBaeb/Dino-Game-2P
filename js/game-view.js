@@ -263,20 +263,21 @@ const GameView = (() => {
             const start = -ground.width - (((scroll % ground.width) + ground.width) % ground.width);
             ctx.imageSmoothingEnabled = false;
             for (let x = start; x < W + ground.width; x += ground.width) {
-                ctx.drawImage(tile, Math.round(x * dots) / dots, H - R.GROUND_Y, ground.width, R.GROUND_Y);
+                const left = Math.round(x * dots) / dots, right = Math.round((x + ground.width) * dots) / dots; // 타일 사이에 틈이 보이지 않게
+                ctx.drawImage(tile, left, H - R.GROUND_Y, right - left, R.GROUND_Y);
             }
         }
 
         /**
          * 공룡 뒤로 번지는 화산빛. 언덕이 어두워진 만큼 공룡이 도드라지게 합니다.
-         * 장애물보다 먼저 그리므로 불덩이나 벽을 가리지 않습니다.
+         * 장애물보다 먼저 그리므로 불덩이나 벽을 가리지 않고, 땅에는 번지지 않습니다.
          */
         function halo(cx, bottom, strength) {
             const y = H - bottom - 30, radius = 60;
             const light = ctx.createRadialGradient(cx, y, 8, cx, y, radius);
             for (const [at, alpha] of [[0, .52], [.4, .43], [.7, .17], [1, 0]]) light.addColorStop(at, `rgba(255,190,112,${alpha * strength})`);
             ctx.fillStyle = light;
-            ctx.fillRect(cx - radius, y - radius, radius * 2, radius * 2);
+            ctx.fillRect(cx - radius, y - radius, radius * 2, Math.min(radius * 2, H - R.GROUND_Y - y + radius));
         }
 
         /** light를 주면 공룡 대신 그 자리의 후광만 그립니다 */

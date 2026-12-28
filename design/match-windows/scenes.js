@@ -180,7 +180,7 @@ window.MatchScenes = (() => {
                 const f = calm.matches ? 0 : Math.floor(t / 8), d = 8;
                 const light = g.createRadialGradient(x, floor - 50, 10, x, floor - 50, 330);
                 light.addColorStop(0, 'rgba(255,176,74,.62)'); light.addColorStop(.45, 'rgba(255,140,50,.24)'); light.addColorStop(1, 'rgba(255,120,40,0)');
-                g.fillStyle = light; g.fillRect(x - 330, floor - 380, 660, 444);
+                g.fillStyle = light; g.fillRect(x - 330, floor - 380, 660, 372);
                 const flame = (color, widths, wobble) => widths.forEach((w, i) => {
                     const lean = i > widths.length / 2 ? [0, 1, 0, -1][(f + i + wobble) % 4] : 0;
                     box(color, x + (lean - w / 2) * d, floor - (i + 2) * d, w * d, d);
