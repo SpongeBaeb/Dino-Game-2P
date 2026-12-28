@@ -10,7 +10,7 @@
  *   Scenery.draw(ctx, match)              하늘, 화산, 언덕. 게임 좌표(800x450)로 그립니다.
  *                                         화면을 확대할 때를 위해 양옆으로 조금 넘치게 그립니다
  *   Scenery.tintGround(ctx, match, y, h)  땅을 그린 뒤 그 시간대의 빛을 입힙니다
- *   Scenery.darkness(match)               어두워진 정도 0~1. 벽과 공룡을 그만큼 또렷하게 그리는 데 씁니다
+ *   Scenery.lavaLight(match)              화산이 공룡을 비추는 세기 0~1. 공룡 뒤 후광에 씁니다
  *   Scenery.busy(match)                   폭발이 화면 위쪽을 쓰는 동안 true. 시계를 잠깐 비켜 줍니다
  *   Scenery.loaded                        그림을 다 불러오면 끝나는 Promise
  *
@@ -26,8 +26,6 @@ const Scenery = (() => {
     // 분화구 윤곽. 연기와 불기둥은 이 선 위로만 보여서 화산 뒤에서 솟는 것처럼 보입니다
     const RIM = [[330, 120], [336, 108], [344, 102], [364, 101], [386, 102], [400, 104], [414, 106], [428, 101], [448, 99], [470, 101], [476, 110]];
     const TINT = { day: [255, 255, 255], dusk: [255, 222, 190], eruption: [222, 150, 150], night: [146, 160, 214] };
-
-    const DARK = { day: 0, dusk: .8, eruption: 1, night: 1 };
 
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
     const images = {};
@@ -223,12 +221,10 @@ const Scenery = (() => {
         ctx.restore();
     }
 
-    /**
-     * 어두워진 정도(낮 0, 노을 끝 .8, 밤 1). 벽과 공룡을 이만큼 더 또렷하게 그려서
-     * 낮에 피하는 사람과 밤에 피하는 사람의 조건을 맞춥니다.
-     */
-    function darkness(match) {
-        return layers(match).reduce((v, [name, alpha]) => v + (DARK[name] - v) * alpha, 0);
+    /** 화산이 공룡을 비추는 세기 0~1. 폭발과 함께 켜져 밤 내내 용암과 함께 은은하게 일렁입니다. */
+    function lavaLight(match) {
+        const glow = ease(sinceEruption(match) / 70);
+        return calm.matches ? glow : glow * (.95 + .05 * Math.sin(match.tick / 38));
     }
 
     function busy(match) {
@@ -236,5 +232,5 @@ const Scenery = (() => {
         return since >= 0 && since < R.ROUND_OVER_TICKS + 110;
     }
 
-    return { draw, tintGround, darkness, busy, loaded };
+    return { draw, tintGround, lavaLight, busy, loaded };
 })();

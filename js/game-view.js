@@ -6,7 +6,7 @@
  *   const view = GameView.mount(element);            // 무대(캔버스와 겹침 화면)를 만든다
  *   const picker = view.pickCharacters({ ... });     // 캐릭터 선택
  *   const game = view.play({ ... });                 // 한 컴퓨터에서 하는 경기(로컬, 싱글)
- *   view.draw(match, { chars, names, keys, you });   // 한 장면만 그리기(온라인). you는 내 쪽 표시
+ *   view.draw(match, { chars, skins, names, keys, you });   // 한 장면만 그리기(온라인). you는 내 쪽 표시
  */
 const GameView = (() => {
     'use strict';
@@ -17,6 +17,7 @@ const GameView = (() => {
     const TICK_MS = 1000 / R.TICKS_PER_SECOND;
     const CHARACTERS = ['mort', 'doux', 'tard', 'vita'];
     const PICK_SHOW_MS = 750; // 마지막 사람이 고른 뒤 움직임을 보여 주는 시간
+    const DOT = 64 / 24; // 공룡 그림의 도트 한 칸
     const MEAT_THROW_AT = 36, MEAT_FLY_TICKS = 44; // 맞는 장면이 끝난 뒤 고기가 넘어가는 때
     // 맞는 순간: 잠깐 멈췄다가(HIT_STOP) SLOW_END까지 느리게 보여 주고, HIT_SHOW_TICKS에 원래 속도로 돌아옵니다
     const HIT_STOP_TICKS = 6, SLOW_END = 62, SLOW_SPEED = .16, FADE_TICKS = 24;
@@ -32,24 +33,8 @@ const GameView = (() => {
         return img;
     }
     const images = {};
-    for (const name of [...CHARACTERS, 'explosion', 'wall', 'meat']) images[name] = loadImage(name);
+    for (const name of [...CHARACTERS, 'explosion']) images[name] = loadImage(name);
     const ready = img => img.complete && img.naturalWidth > 0;
-
-    /** 그림의 모양 그대로 달빛 색으로 채운 것. 밤에 공룡 둘레를 밝히는 데 씁니다. */
-    const outlines = new Map();
-    function outline(img) {
-        if (outlines.has(img)) return outlines.get(img);
-        const canvas = el('canvas');
-        canvas.width = img.naturalWidth;
-        canvas.height = img.naturalHeight;
-        const c = canvas.getContext('2d');
-        c.drawImage(img, 0, 0);
-        c.globalCompositeOperation = 'source-in';
-        c.fillStyle = '#e4ecff';
-        c.fillRect(0, 0, canvas.width, canvas.height);
-        outlines.set(img, canvas);
-        return canvas;
-    }
 
     /** 잠깐 재생하는 움직임. 움직임 줄이기 설정에서는 재생하지 않습니다. */
     function bounce(node, frames, duration) {
@@ -170,7 +155,7 @@ const GameView = (() => {
             ctx.fill();
         }
 
-        function sprite(img, frame, size, cx, bottom, flip, angle, squash = 1, rim = 0) {
+        function sprite(img, frame, size, cx, bottom, flip, angle, squash = 1) {
             if (!ready(img)) return;
             const cell = img.naturalHeight;
             ctx.save();
@@ -179,13 +164,6 @@ const GameView = (() => {
             if (squash !== 1) ctx.scale(1, squash);
             if (flip) ctx.scale(-1, 1);
             if (angle) ctx.rotate(angle);
-            if (rim > 0) {
-                ctx.globalAlpha = rim;
-                for (const [dx, dy] of [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]]) {
-                    ctx.drawImage(outline(img), frame * cell, 0, cell, cell, dx - size / 2, dy - size / 2, size, size);
-                }
-                ctx.globalAlpha = 1;
-            }
             ctx.drawImage(img, frame * cell, 0, cell, cell, -size / 2, -size / 2, size, size);
             ctx.restore();
         }
@@ -203,9 +181,21 @@ const GameView = (() => {
             Scenery.tintGround(ctx, match, H - R.GROUND_Y, R.GROUND_Y);
         }
 
-        function drawDinos(match, info) {
+        /**
+         * 공룡 뒤로 번지는 화산빛. 언덕이 어두워진 만큼 공룡이 도드라지게 합니다.
+         * 장애물보다 먼저 그리므로 불덩이나 벽을 가리지 않습니다.
+         */
+        function halo(cx, bottom, strength) {
+            const y = H - bottom - 30, radius = 60;
+            const light = ctx.createRadialGradient(cx, y, 8, cx, y, radius);
+            for (const [at, alpha] of [[0, .52], [.4, .43], [.7, .17], [1, 0]]) light.addColorStop(at, `rgba(255,190,112,${alpha * strength})`);
+            ctx.fillStyle = light;
+            ctx.fillRect(cx - radius, y - radius, radius * 2, radius * 2);
+        }
+
+        /** light를 주면 공룡 대신 그 자리의 후광만 그립니다 */
+        function drawDinos(match, info, light = 0) {
             const mirrored = match.round === 2;
-            const rim = Scenery.darkness(match) * .75;
             const running = match.phase === 'playing';
             const runFrame = 4 + Math.floor(distance(match) / 30) % 6;
             const idleFrame = Math.floor(match.tick / 10) % 4;
@@ -239,7 +229,8 @@ const GameView = (() => {
                 frame = 18 + Math.floor(distance(match) / 30) % 6;
                 flat = true; // 그림이 판정보다 커서, 납작하게 그려야 머리 위로 지나가는 불덩이와 겹치지 않습니다
             }
-            sprite(images[info.chars[GameRules.runnerId(match)]], frame, 64, runnerX, runnerY - (flat ? 8 : 10), mirrored, angle, flat ? .78 : 1, rim);
+            if (light) halo(runnerX, runnerY - 10, light);
+            else sprite(images[info.chars[GameRules.runnerId(match)]], frame, 64, runnerX, runnerY - (flat ? 8 : 10), mirrored, angle, flat ? .78 : 1);
 
             // 공격자는 앞서 달리다가, 공격할 때만 주자를 돌아봅니다
             const a = match.attacker;
@@ -248,12 +239,13 @@ const GameView = (() => {
             const attackerY = !over ? a.y : match.phase === 'finished' ? R.GROUND_Y : settle(a.y, blow ? slowTicks(match) : match.phaseTick);
             const attackerFrame = running ? runFrame : idleFrame;
             const attackerFlip = facingRunner !== mirrored;
+            if (light) return halo(center(a), attackerY - 10, light);
             sprite(images[info.chars[GameRules.attackerId(match)]], attackerFrame, 64,
-                center(a) + shake, attackerY - 10, attackerFlip, 0, 1, rim);
+                center(a) + shake, attackerY - 10, attackerFlip, 0);
 
             drawMeat(match,
-                mouth(center(a) + shake, attackerY, attackerFrame, attackerFlip),
-                mouth(center(r), runnerY, idleFrame, mirrored));
+                { img: images[info.chars[GameRules.attackerId(match)]], x: center(a) + shake, y: attackerY, frame: attackerFrame, flip: attackerFlip, meat: skinsOf(info, GameRules.attackerId(match)).meat },
+                { img: images[info.chars[GameRules.runnerId(match)]], x: center(r), y: runnerY, frame: idleFrame, flip: mirrored, meat: skinsOf(info, GameRules.runnerId(match)).meat });
         }
 
         /** 끝난 순간의 높이에서 땅까지 내려오는 높이 */
@@ -311,7 +303,7 @@ const GameView = (() => {
         }
 
         /** 부딪힌 장애물이 터지는 모습. 불덩이는 폭발하고 벽은 벽돌 조각으로 부서집니다. */
-        function drawImpact(match) {
+        function drawImpact(match, info) {
             if (match.phase !== 'roundOver' || match.endReason !== 'hit' || match.phaseTick >= R.HIT_SHOW_TICKS) return;
             const s = slowTicks(match);
             const o = struck(match);
@@ -322,57 +314,73 @@ const GameView = (() => {
                 Fireball.burst(ctx, s * 1.2, GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2 - toward * 16, H - o.y - o.h / 2);
                 return;
             }
-            if (!ready(images.wall)) return;
-            ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            ctx.globalAlpha = Math.max(0, Math.min(1, (R.HIT_SHOW_TICKS - match.phaseTick) / 14));
-            const half = images.wall.naturalWidth / 2;
-            for (let i = 0; i < o.h / 5; i++) { // 10px 조각이 한 줄에 두 개
-                const column = i % 2, row = Math.floor(i / 2);
-                const wild = n => { const v = Math.sin((i + 1) * n) * 43758.5; return v - Math.floor(v); };
-                const px = x + column * 10 + 5 + toward * (1 + wild(12.9) * 4 - (column ? 0 : 2)) * s;
-                const py = Math.max(R.GROUND_Y + 5, o.y + row * 10 + 5 + (1 + wild(78.2) * 4) * s - .15 * s * s);
-                ctx.save();
-                ctx.translate(px, H - py);
-                ctx.rotate((wild(37.7) - .5) * .5 * s);
-                ctx.drawImage(images.wall, column * half, (row % 2) * half, half, half, -5, -5, 10, 10);
-                ctx.restore();
-            }
-            ctx.restore();
+            const alpha = Math.max(0, Math.min(1, (R.HIT_SHOW_TICKS - match.phaseTick) / 14));
+            Walls.shatter(ctx, skinsOf(info, GameRules.attackerId(match)).wall,
+                { x, base: H - o.y, w: o.w, h: o.h, flip: match.round === 2 }, s, toward, alpha);
         }
 
-        /** 공룡이 고기를 무는 자리(고기의 가운데) */
-        function mouth(cx, y, frame, flip) {
-            const pixel = 64 / 24;
-            const nod = [2, 5, 8].includes(frame) ? 1 : 0; // 이 칸에서는 머리가 한 도트 내려갑니다
-            return { x: cx + (flip ? -9.5 : 9.5) * pixel, y: y + 22 - (1.5 + nod) * pixel };
+        /** 문 고기의 가운데 자리. 도트 24칸짜리 공룡 그림에서 가로 20.5, 세로 10.5칸입니다. */
+        function mouth(dino) {
+            return {
+                x: dino.x + (dino.flip ? -8.5 : 8.5) * DOT,
+                y: dino.y - 10 + (13.5 - headDrop(dino.frame)) * DOT
+            };
+        }
+
+        /** 달리거나 숨 쉬는 그림 중 이 칸들에서는 머리가 한 도트 내려갑니다 */
+        function headDrop(frame) { return [2, 5, 8].includes(frame) ? 1 : 0; }
+
+        /**
+         * 입을 벌려 고기를 문 모습. 공룡 그림에는 입이 없어서 주둥이 위에 덧그립니다.
+         * 색은 그 공룡 그림에서 가져오므로 모든 공룡에 그대로 맞습니다. 숫자는 모두 도트 칸입니다.
+         */
+        function drawBite(dino) {
+            const { img, frame } = dino;
+            const meat = Meats.image(dino.meat);
+            if (!ready(img)) return;
+            const drop = headDrop(frame);
+            const copy = (sx, sy, sw, sh, x, y, w = sw, h = sh) =>
+                ctx.drawImage(img, frame * 24 + sx, sy + drop, sw, sh, x, y, w, h);
+            const outline = (x, y, w, h) => copy(13, 4, 1, 1, x, y, w, h);
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.translate(dino.x, H - dino.y + 10);
+            ctx.scale(dino.flip ? -DOT : DOT, DOT);
+            ctx.translate(-12, -24 + drop);
+            ctx.fillStyle = '#601a26';
+            ctx.fillRect(13, 9, 5, 3);
+            ctx.drawImage(meat, 15, 10.5 - meat.height / 2);
+            copy(12, 4, 7, 4, 12, 4); // 고기 앞을 덮는 윗주둥이
+            outline(13, 8, 6, 1);
+            copy(15, 9, 1, 1, 12, 12, 5, 1); // 아래턱
+            outline(17, 12, 1, 1);
+            outline(13, 13, 4, 1);
+            ctx.restore();
         }
 
         /**
          * 고기는 앞에서 도망가는 공격자가 물고 있습니다. 라운드가 끝나면 새 주인에게 날아가고,
          * 그래서 다음 라운드에 쫓는 쪽과 쫓기는 쪽이 바뀝니다. 규칙과 점수에는 영향이 없습니다.
          */
-        function drawMeat(match, atAttacker, atRunner) {
-            let { x, y } = atAttacker;
+        function drawMeat(match, attacker, runner) {
+            const from = mouth(attacker);
+            let { x, y } = from;
             let angle = 0;
             const owner = meatOwner(match);
             const settled = match.phase === 'finished';
             if ((match.phase === 'roundOver' || settled) && owner !== GameRules.attackerId(match)) {
-                const goal = owner ? atRunner : { x: W / 2, y: R.GROUND_Y + 9 };
+                const goal = owner ? mouth(runner) : { x: W / 2, y: R.GROUND_Y + 9 };
                 const p = settled ? 1 : Math.max(0, Math.min(1, (afterShow(match) - MEAT_THROW_AT) / MEAT_FLY_TICKS));
+                if (p === 0) return drawBite(attacker);
+                if (p === 1 && owner) return drawBite(runner);
                 x += (goal.x - x) * p;
                 y += (goal.y - y) * p + 320 * p * (1 - p);
-                angle = calm.matches ? 0 : Math.round(p * 12) * Math.PI / 6 * Math.sign(goal.x - atAttacker.x);
+                angle = calm.matches ? 0 : Math.round(p * 12) * Math.PI / 6 * Math.sign(goal.x - from.x);
+            } else {
+                return drawBite(attacker);
             }
-            const img = images.meat;
-            if (!ready(img)) return;
-            const w = img.naturalWidth * 64 / 24, h = img.naturalHeight * 64 / 24;
-            ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            ctx.translate(x, H - y);
-            ctx.rotate(angle);
-            ctx.drawImage(img, -w / 2, -h / 2, w, h);
-            ctx.restore();
+            // 날아가는 동안은 던진 사람의 고기이고, 새 주인이 물면 그 사람이 고른 고기로 바뀝니다
+            Meats.draw(ctx, attacker.meat, x, H - y, angle);
         }
 
         /** 라운드가 끝났을 때 고기를 갖는 쪽. 비기면 null(땅에 떨어짐) */
@@ -390,7 +398,9 @@ const GameView = (() => {
             return match.obstacles.find(o => GameRules.overlaps(body, o)) || null;
         }
 
-        function drawObstacles(match) {
+        function skinsOf(info, player) { return Skins.clean(info.skins && info.skins[player]); }
+
+        function drawObstacles(match, info) {
             const spent = struck(match);
             const drift = spent ? slowTicks(match) : 0;
             for (const o of match.obstacles) {
@@ -401,13 +411,9 @@ const GameView = (() => {
                     Fireball.draw(ctx, match.tick, flip ? x + o.w : x, H - o.y, flip);
                     continue;
                 }
-                ctx.fillStyle = '#5a2f1e';
-                ctx.fillRect(x, H - o.y - o.h, o.w, o.h);
-                if (!ready(images.wall)) continue;
-                ctx.imageSmoothingEnabled = false;
-                for (let y = 0; y < o.h; y += 20) ctx.drawImage(images.wall, x, H - o.y - y - 20, o.w, 20);
-                ctx.fillStyle = `rgba(255,90,60,${.18 * Scenery.darkness(match)})`; // 어두운 언덕과 섞이지 않게 붉은 기를 더합니다
-                ctx.fillRect(x, H - o.y - o.h, o.w, o.h);
+                // 솟은 뒤 지난 시간을 움직인 거리로 셈해, 온라인에서 장면이 건너뛰어도 이어집니다
+                const age = calm.matches ? 99 : (R.ATTACKER_X - o.w - o.x) / GameRules.obstacleSpeed(match, o);
+                Walls.draw(ctx, skinsOf(info, GameRules.attackerId(match)).wall, { x, base: H - o.y, w: o.w, h: o.h, age, flip: match.round === 2 });
             }
         }
 
@@ -508,15 +514,17 @@ const owner = meatOwner(match);
             ctx.scale(view.scale, view.scale);
             ctx.translate(-view.x, -view.y);
             drawScenery(match);
+            const lavaLight = Scenery.lavaLight(match);
+            if (lavaLight > 0) drawDinos(match, info, lavaLight);
             // 라운드가 끝나면 장애물은 고기가 날아가기 전에 사라집니다
             const fade = match.phase === 'roundOver' ? 1 - match.phaseTick / FADE_TICKS : match.phase === 'finished' ? 0 : 1;
             if (fade > 0) {
                 ctx.globalAlpha = fade;
-                drawObstacles(match);
+                drawObstacles(match, info);
                 ctx.globalAlpha = 1;
             }
             drawDinos(match, info);
-            drawImpact(match);
+            drawImpact(match, info);
             updateEffects(match);
             drawStamina(match);
             ctx.restore();
@@ -558,12 +566,16 @@ const owner = meatOwner(match);
 
         /**
          * 캐릭터 선택.
-         * players: [{ id: 'p1', label: 'P1', keys: { left, right, ok }, hint: '설명' }]
+         * players: [{ id: 'p1', label: 'P1', keys: { left, right, ok, wall, meat }, hint: '설명', slot: 'p1' }]
          *          keys가 없는 사람은 다른 컴퓨터에 있거나 AI입니다.
+         *          keys.wall, keys.meat는 스킨을 다음 것으로 바꾸는 키이고, slot은 고른 스킨을 저장할 자리입니다(없으면 id).
+         * onSkins(id, skins): 스킨을 바꿀 때마다 부릅니다.
          * canPick(id, char): false를 돌려주면 확정을 보류합니다. 서버 응답 뒤 setReady로 확정합니다.
-         * onDone(chars): 모두 고르면 { p1: 'mort', p2: 'doux' } 모양으로 부릅니다.
+         * 모두 고르기 전에는 자기 카드를 다시 누르거나 결정 키를 다시 눌러 취소할 수 있습니다.
+         * canCancel(id): false를 돌려주면 취소를 보류합니다. 서버 응답 뒤 setUnready로 취소합니다.
+         * onDone(chars, skins): 모두 고르면 { p1: 'mort', p2: 'doux' }, { p1: { wall, meat } } 모양으로 부릅니다.
          */
-        function pickCharacters({ title = '캐릭터를 골라 주세요', players, canPick, onDone }) {
+        function pickCharacters({ title = '캐릭터를 골라 주세요', players, canPick, canCancel, onSkins, onDone }) {
             const state = {};
             players.forEach((p, i) => { state[p.id] = { index: i, ready: false }; });
             const heading = el('h1', '', title);
@@ -593,7 +605,12 @@ const owner = meatOwner(match);
                     if (hovered === index) hovered = -1;
                     render();
                 });
-                card.addEventListener('click', () => {
+                card.addEventListener('click', e => {
+                    const mine = locals.find(q => state[q.id].ready && state[q.id].index === index);
+                    if (mine) {
+                        if (e.detail < 2) cancel(mine.id); // 두 번 빠르게 눌러 고르자마자 취소되지 않게 합니다
+                        return;
+                    }
                     const p = locals.find(q => !state[q.id].ready);
                     if (!p) return;
                     state[p.id].index = index;
@@ -603,6 +620,43 @@ const owner = meatOwner(match);
                 cards.append(card);
                 return { card, face, body, tags, active: false, shown: null };
             });
+            // 스킨은 준비를 마친 뒤에도 경기가 시작되기 전까지 바꿀 수 있습니다
+            const skins = {}, skinRow = el('div', 'skins'), nextSkin = {};
+            for (const p of locals) {
+                const slot = p.slot || p.id;
+                skins[p.id] = Skins.load(slot);
+                const group = el('div', `skin-group ${p.id}`);
+                if (locals.length > 1) group.append(el('b', '', p.label));
+                nextSkin[p.id] = {};
+                for (const kind in Skins.KINDS) {
+                    const { label, art } = Skins.KINDS[kind];
+                    const button = el('button', `skin ${kind}`);
+                    button.type = 'button';
+                    button.tabIndex = -1;
+                    const picture = el('canvas'), name = el('strong');
+                    const words = el('span', 'words'), top = el('span', 'kind', label);
+                    if (p.keys[`${kind}Label`]) top.append(el('kbd', '', p.keys[`${kind}Label`]));
+                    words.append(top, name);
+                    button.append(picture, words);
+                    const show = () => {
+                        const id = skins[p.id][kind];
+                        art.paint(picture, id);
+                        name.textContent = art.SKINS.find(s => s.id === id).name;
+                    };
+                    nextSkin[p.id][kind] = () => {
+                        skins[p.id][kind] = Skins.next(kind, skins[p.id][kind]);
+                        Skins.save(slot, skins[p.id]);
+                        show();
+                        bounce(picture, HOP, 420);
+                        if (onSkins) onSkins(p.id, { ...skins[p.id] });
+                    };
+                    button.addEventListener('click', () => { button.blur(); nextSkin[p.id][kind](); });
+                    show();
+                    group.append(button);
+                }
+                skinRow.append(group);
+                if (onSkins) onSkins(p.id, { ...skins[p.id] });
+            }
             const hints = el('div', 'hints');
             players.filter(p => p.hint).forEach(p => hints.append(el('p', '', p.hint)));
 
@@ -645,16 +699,42 @@ const owner = meatOwner(match);
                 bounce(body, LEAP, 620);
                 bounce(face, THUMP, 620);
                 burst(body, [COLORS[id], '#ffd23f', '#ffffff']);
-                if (!players.every(p => state[p.id].ready)) return;
+                if (!allReady()) return;
                 window.removeEventListener('keydown', onKey);
                 const chars = {};
                 for (const p of players) chars[p.id] = CHARACTERS[state[p.id].index];
-                if (onDone) setTimeout(() => { if (!closed) { close(); onDone(chars); } }, PICK_SHOW_MS);
+                if (onDone) setTimeout(() => { if (!closed) { close(); onDone(chars, skins); } }, PICK_SHOW_MS);
+            }
+
+            const allReady = () => players.every(p => state[p.id].ready);
+
+            function cancel(id) {
+                if (closed || !state[id].ready || allReady()) return;
+                if (canCancel && canCancel(id) === false) return;
+                setUnready(id);
+            }
+
+            function setUnready(id) {
+                state[id].ready = false;
+                render();
+                bounce(nodes[state[id].index].face, REFUSE, 260);
             }
 
             function onKey(e) {
                 for (const p of players) {
-                    if (!p.keys || state[p.id].ready) continue;
+                    if (!p.keys) continue;
+                    const kind = Object.keys(Skins.KINDS).find(k => [].concat(p.keys[k] || []).includes(e.code));
+                    if (kind) {
+                        e.preventDefault();
+                        if (!e.repeat) nextSkin[p.id][kind]();
+                        continue;
+                    }
+                    if (state[p.id].ready) {
+                        if (![].concat(p.keys.ok).includes(e.code)) continue;
+                        e.preventDefault();
+                        if (!e.repeat) cancel(p.id);
+                        continue;
+                    }
                     const move = [].concat(p.keys.left).includes(e.code) ? -1 : [].concat(p.keys.right).includes(e.code) ? 1 : 0;
                     if (move) state[p.id].index = (state[p.id].index + move + CHARACTERS.length) % CHARACTERS.length;
                     else if ([].concat(p.keys.ok).includes(e.code)) { if (!e.repeat) confirm(p.id); }
@@ -673,9 +753,9 @@ const owner = meatOwner(match);
             }
 
             window.addEventListener('keydown', onKey);
-            showOverlay('picker', heading, cards, hints);
+            showOverlay('picker', heading, cards, skinRow, hints);
             render();
-            return { setReady, close, setTitle(value) { heading.textContent = value; } };
+            return { setReady, setUnready, close, setTitle(value) { heading.textContent = value; } };
         }
 
         /**
@@ -685,9 +765,9 @@ const owner = meatOwner(match);
          * onFinish(match): 두 라운드가 끝나면 부릅니다.
          * pauseButtons: 일시정지 창에 더할 버튼들
          */
-        function play({ chars, names, keys, controls, beforeTick, onFinish, pauseButtons = [] }) {
+        function play({ chars, skins, names, keys, controls, beforeTick, onFinish, pauseButtons = [] }) {
             const match = GameRules.createMatch();
-            const info = { chars, names, keys };
+            const info = { chars, skins, names, keys };
             previous = null;
             effects = [];
             hideOverlay();
