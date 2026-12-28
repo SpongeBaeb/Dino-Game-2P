@@ -6,7 +6,7 @@
  *   const view = GameView.mount(element);            // 무대(캔버스와 겹침 화면)를 만든다
  *   const picker = view.pickCharacters({ ... });     // 캐릭터 선택
  *   const game = view.play({ ... });                 // 한 컴퓨터에서 하는 경기(로컬, 싱글)
- *   view.draw(match, { chars, skins, names, keys, you }, part);   // 한 장면만 그리기(온라인). you는 내 쪽 표시
+ *   view.draw(match, { chars, skins, names, keys, you }, part);   // 한 장면만 그리기(온라인). keys는 Settings.labels(), you는 내 쪽 표시
  */
 const GameView = (() => {
     'use strict';
@@ -79,19 +79,7 @@ const GameView = (() => {
         }
     }
 
-    // 도트 키캡. keys.png의 칸 순서이고, 여기 없는 키는 긴 키캡에 이름을 적습니다
-    const CAPS = ['W', 'S', '↑', '↓', 'A', 'D', '←', '→'];
-    const KEY_NAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: '스페이스', Enter: '엔터' };
     const listed = codes => [].concat(codes || []).filter(code => code !== 'NumpadEnter'); // 엔터와 같은 이름이라 한 번만 보여 줍니다
-
-    function keycap(code) {
-        const name = KEY_NAMES[code] || code.replace(/^Key/, '');
-        const known = CAPS.indexOf(name);
-        const cap = el('kbd', known < 0 ? 'cap wide' : 'cap', name);
-        cap.dataset.code = code;
-        if (known >= 0) cap.style.setProperty('--at', known);
-        return cap;
-    }
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -452,7 +440,7 @@ const GameView = (() => {
          * 조작할 수 없는 라운드 사이에만 흔들고, 점수와 안내 상자는 흔들지 않습니다.
          */
         function rumble(match) {
-            if (match.phase !== 'roundOver' || calm.matches || !Scenery.busy(match)) return 0;
+            if (match.phase !== 'roundOver' || calm.matches || !Settings.shake || !Scenery.busy(match)) return 0;
             const t = afterShow(match);
             const jolt = (from, length) => t < from ? 0 : Math.min(1, (t - from) / 4) * Math.pow(Math.max(0, 1 - (t - from) / length), 1.5);
             return Math.max(jolt(2, 44), .6 * jolt(52, 44));
@@ -474,7 +462,7 @@ const GameView = (() => {
             const scale = 1 + 1.4 * near;
             const blow = knockback(match);
             const dino = GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2 + (match.round === 1 ? -blow.back : blow.back);
-            const shake = Math.max(0, 1 - t / 16) * 5;
+            const shake = Settings.shake ? Math.max(0, 1 - t / 16) * 5 : 0;
             return {
                 scale,
                 x: W / 2 + (dino - W / 2) * near + Math.sin(t * 2.9) * shake,
@@ -909,10 +897,11 @@ const GameView = (() => {
             overlay.hidden = false;
         }
 
-        /** 도트 버튼 묶음. buttons: [{ label, onClick, primary }] */
+        /** 도트 버튼 묶음. buttons: [{ label, onClick, primary }]이고, 만들어 둔 버튼을 넣어도 됩니다 */
         function dotButtons(buttons) {
             const row = el('div', 'dot-buttons');
             for (const b of buttons) {
+                if (b instanceof HTMLElement) { row.append(b); continue; }
                 const button = el('button', b.primary ? 'dot-button go' : 'dot-button', b.label);
                 button.type = 'button';
                 button.addEventListener('click', b.onClick);
@@ -1068,9 +1057,7 @@ const GameView = (() => {
                 }
                 DinoRun.input(run, 'up');
             }
-            const controls = {};
-            for (const code of ['Space', 'ArrowUp', 'KeyW']) controls[code] = ['me', 'up'];
-            for (const code of ['ArrowDown', 'KeyS']) controls[code] = ['me', 'down'];
+            const controls = { Space: ['me', 'up'], ...Settings.controls({ me: ['p1', 'p2'] }) };
             const unbind = bindControls(controls, (who, action) => press(action));
             // 터치: 오른쪽은 점프, 왼쪽은 누르는 동안 숙이기. 마우스는 어디를 눌러도 점프
             const onPointer = e => {
@@ -1230,11 +1217,11 @@ const GameView = (() => {
                 const pick = el('span', 'step'), decide = el('span', 'step'), decideWord = el('b', 'decide');
                 listed(p.keys.left).forEach((code, i) => {
                     const pair = el('span', 'pair');
-                    pair.append(keycap(code), keycap(listed(p.keys.right)[i]));
+                    pair.append(Keycap.node(code), Keycap.node(listed(p.keys.right)[i]));
                     pick.append(pair);
                 });
                 pick.append(el('b', '', '고르기'));
-                decide.append(...listed(p.keys.ok).map(keycap), decideWord);
+                decide.append(...listed(p.keys.ok).map(Keycap.node), decideWord);
                 guides[p.id] = { pick, decideWord };
                 const steps = el('div', 'steps');
                 if (locals.length > 1) steps.append(el('span', 'who', p.label));
@@ -1250,7 +1237,7 @@ const GameView = (() => {
                     const words = el('span', 'words'), frame = el('span', 'picture');
                     words.append(el('span', 'kind', label), name);
                     frame.append(picture);
-                    button.append(...listed(p.keys[kind]).map(keycap), frame, words);
+                    button.append(...listed(p.keys[kind]).map(Keycap.node), frame, words);
                     const show = () => {
                         const id = skins[p.id][kind];
                         art.paint(picture, id);
@@ -1401,19 +1388,28 @@ const GameView = (() => {
 
         /**
          * 한 컴퓨터에서 하는 경기.
-         * controls: { KeyW: ['p1', 'up'], KeyS: ['p1', 'down'], ... } (KeyboardEvent.code 기준이라 한글 입력 상태에서도 됩니다)
+         * hands: 누가 어느 자리의 키를 쓰는지. { p1: ['p1'], p2: ['p2'] }이면 둘이 나눠 쓰고, { p1: ['p1', 'p2'] }면 한 사람이 다 씁니다
          * beforeTick(match): 매 틱 직전에 부릅니다. AI가 여기서 GameRules.input을 넣습니다.
          * onFinish(match): 두 라운드가 끝나면 부릅니다.
          * pauseButtons: 일시정지 창에 더할 버튼들
          */
-        function play({ chars, skins, names, keys, controls, beforeTick, onFinish, pauseButtons = [] }) {
+        function play({ chars, skins, names, hands, beforeTick, onFinish, pauseButtons = [] }) {
             const match = GameRules.createMatch();
-            const info = { chars, skins, names, keys };
+            const info = { chars, skins, names };
             previous = null;
             effects = [];
             hideOverlay();
 
-            const unbind = bindControls(controls, (player, action) => { if (!loop.paused()) GameRules.input(match, player, action); });
+            // 멈춘 동안 뗀 키도 알려야 이어 할 때 계속 누른 것으로 남지 않습니다
+            const onInput = (player, action) => { if (!loop.paused() || action === 'release') GameRules.input(match, player, action); };
+            let unbind = () => {};
+            /** 설정에서 고른 키를 경기와 화면의 안내에 적용합니다 */
+            function useKeys() {
+                unbind();
+                unbind = bindControls(Settings.controls(hands), onInput);
+                info.keys = Settings.labels(hands);
+            }
+            useKeys();
             const loop = createLoop({
                 tick() {
                     if (beforeTick) beforeTick(match);
@@ -1430,7 +1426,11 @@ const GameView = (() => {
             function pause() {
                 if (loop.paused() || match.phase === 'finished') return;
                 loop.pause();
-                showPause([{ label: '계속하기', primary: true, onClick: resume }, ...pauseButtons]);
+                const gear = SettingsWindow.button(host, () => {
+                    for (const player in hands) GameRules.input(match, player, 'release'); // 키가 바뀌면 뗀 것을 알 수 없습니다
+                    useKeys();
+                });
+                showPause([{ label: '계속하기', primary: true, onClick: resume }, ...pauseButtons, gear]);
             }
             function resume() {
                 if (!loop.paused()) return;

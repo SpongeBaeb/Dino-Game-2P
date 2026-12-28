@@ -110,7 +110,7 @@ const Music = (() => {
 
     const NOTE = ['...####.', '...#..#.', '...#..#.', '...#..#.', '.###.##.', '.###.##.', '........'];
     const NOTE_OFF = ['...####.', '...#..#.', '...#....', '...#.#.#', '.###..#.', '.###.#.#', '........'];
-    const toggle = Sound.addToggle({ name: '음악', key: 'KeyN', saved: 'musicOff', on: ['', NOTE], off: ['', NOTE_OFF], change: update });
+    const toggle = Sound.addToggle({ kind: 'music', name: '음악', key: 'KeyN', saved: 'musicOff', on: ['', NOTE], off: ['', NOTE_OFF], change: update });
 
     try {
         const last = JSON.parse(sessionStorage.getItem(PLACE));

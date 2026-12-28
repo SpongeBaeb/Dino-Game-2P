@@ -40,7 +40,7 @@
         code = same(code);
         if (NAMES[code]) return NAMES[code];
         const [, kind, name] = /^(Key|Digit|Numpad)([A-Z]|\d)$/.exec(code) || [];
-        return !name || code === 'KeyM' ? '' : kind === 'Numpad' ? `패드${name}` : name; // M은 소리를 끄는 키
+        return !name || code === 'KeyM' || code === 'KeyN' ? '' : kind === 'Numpad' ? `패드${name}` : name; // 효과음과 음악을 끄는 키
     }
 
     function load() {
