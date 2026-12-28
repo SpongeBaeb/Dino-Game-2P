@@ -6,7 +6,7 @@
  *   const view = GameView.mount(element);            // 무대(캔버스와 겹침 화면)를 만든다
  *   const picker = view.pickCharacters({ ... });     // 캐릭터 선택
  *   const game = view.play({ ... });                 // 한 컴퓨터에서 하는 경기(로컬, 싱글)
- *   view.draw(match, { chars, skins, names, keys, you });   // 한 장면만 그리기(온라인). you는 내 쪽 표시
+ *   view.draw(match, { chars, skins, names, keys, you }, part);   // 한 장면만 그리기(온라인). you는 내 쪽 표시
  */
 const GameView = (() => {
     'use strict';
@@ -113,7 +113,75 @@ const GameView = (() => {
                 g.fillRect(x, y, 1, 1);
             }
         }
-        return { tile, px, width: cols * px };
+        // 시간대의 빛은 타일에 미리 입혀 두고, 빛이 바뀔 때만 다시 입힙니다
+        const lit = el('canvas');
+        lit.width = cols;
+        lit.height = rows;
+        const l = lit.getContext('2d');
+        let light = '';
+        function tinted(color) {
+            if (color === light) return lit;
+            light = color;
+            l.globalCompositeOperation = 'copy';
+            l.drawImage(tile, 0, 0);
+            l.globalCompositeOperation = 'multiply';
+            l.fillStyle = color;
+            l.fillRect(0, 0, cols, rows);
+            return lit;
+        }
+        return { tinted, width: cols * px };
+    }
+
+    /**
+     * 캔버스의 가로 픽셀 수 한계. 4K 화면에서도 1920이면 충분히 또렷합니다.
+     * 그래도 화면이 끊기는 컴퓨터에서는 한 단계씩 낮추고, 낮춰도 빨라지지 않으면 되돌립니다.
+     */
+    function makeSharpness() {
+        const STEPS = [1920, 1440, 1080, 800], SAMPLE = 60, SLOW_MS = 21;
+        let step = 0, last = 0, times = [], before = 0, settled = false;
+        return {
+            width: () => STEPS[step],
+            /** 경기 장면을 그릴 때마다 부릅니다. actual은 지금 캔버스의 가로 픽셀 수 */
+            measure(now, actual) {
+                const took = now - last;
+                last = now;
+                if (settled || took > 250) return; // 멈췄다 돌아온 시간은 세지 않습니다
+                times.push(took);
+                if (times.length < SAMPLE) return;
+                const typical = times.sort((a, b) => a - b)[SAMPLE >> 1];
+                times = [];
+                if (before && typical > before * .9) { // 화면 크기 탓이 아닙니다(30Hz 화면, 절전 모드)
+                    step--;
+                    settled = true;
+                    return;
+                }
+                before = 0;
+                if (typical <= SLOW_MS) return;
+                while (step < STEPS.length - 1 && STEPS[step] >= actual) step++;
+                if (STEPS[step] < actual) before = typical;
+                else settled = true;
+            }
+        };
+    }
+
+    /**
+     * 틱과 틱 사이의 장면. 144Hz처럼 1초에 60번보다 자주 그리는 화면에서 움직임이 고르게 보입니다.
+     * part는 다음 틱까지 지난 비율(0~1). 그림에만 쓰고 규칙과 판정에는 쓰지 않습니다.
+     */
+    function between(match, part) {
+        if (!(part > 0) || match.phase === 'finished') return match;
+        const playing = match.phase === 'playing';
+        const float = body => body.y <= R.GROUND_Y && body.vy === 0 ? body
+            : { ...body, y: Math.max(R.GROUND_Y, body.y + (body.vy - R.GRAVITY) * part) };
+        return {
+            ...match,
+            tick: match.tick + part,
+            phaseTick: match.phaseTick + part,
+            roundTick: match.roundTick + (playing ? part : 0),
+            runner: playing ? float(match.runner) : match.runner,
+            attacker: playing ? float(match.attacker) : match.attacker,
+            obstacles: playing ? match.obstacles.map(o => ({ ...o, x: o.x - GameRules.obstacleSpeed(match, o) * part })) : match.obstacles
+        };
     }
 
     /** 라운드 시작부터 땅이 지나간 거리. 속도가 일정하게 빨라지는 것을 그대로 더한 값입니다. */
@@ -128,7 +196,8 @@ const GameView = (() => {
         const overlay = el('div', 'overlay');
         overlay.hidden = true;
         host.append(canvas, overlay);
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const sharpness = makeSharpness();
         const ground = makeGround();
 
         let effects = [];
@@ -137,7 +206,7 @@ const GameView = (() => {
         function resize() {
             const box = host.getBoundingClientRect();
             const ratio = window.devicePixelRatio || 1;
-            const w = Math.max(1, Math.round(box.width * ratio));
+            const w = Math.max(1, Math.round(Math.min(box.width * ratio, sharpness.width())));
             if (canvas.width === w) return;
             canvas.width = w;
             canvas.height = Math.round(w * H / W);
@@ -188,13 +257,14 @@ const GameView = (() => {
 
         function drawScenery(match) {
             Scenery.draw(ctx, match);
+            const tile = ground.tinted(Scenery.groundLight(match));
+            const dots = canvas.width / W;
             const scroll = distance(match) * (match.round === 1 ? 1 : -1);
             const start = -ground.width - (((scroll % ground.width) + ground.width) % ground.width);
             ctx.imageSmoothingEnabled = false;
             for (let x = start; x < W + ground.width; x += ground.width) {
-                ctx.drawImage(ground.tile, Math.round(x), H - R.GROUND_Y, ground.width, R.GROUND_Y);
+                ctx.drawImage(tile, Math.round(x * dots) / dots, H - R.GROUND_Y, ground.width, R.GROUND_Y);
             }
-            Scenery.tintGround(ctx, match, H - R.GROUND_Y, R.GROUND_Y);
         }
 
         /**
@@ -616,7 +686,9 @@ const GameView = (() => {
                 : owner ? `고기의 주인은 ${info.names[owner]}!` : '비겨서 고기가 땅에 떨어졌다!', W / 2, 265, 14, { maxWidth: 350 });
         }
 
-        function draw(match, info) {
+        function draw(match, info, part = 0) {
+            sharpness.measure(performance.now(), canvas.width);
+            match = between(match, part);
             resize();
             ctx.setTransform(canvas.width / W, 0, 0, canvas.width / W, 0, 0);
             const view = camera(match);
@@ -919,8 +991,8 @@ const GameView = (() => {
                     if (beforeTick) beforeTick(match);
                     GameRules.step(match);
                 },
-                frame() {
-                    draw(match, info);
+                frame(part) {
+                    draw(match, info, part);
                     if (match.phase !== 'finished') return;
                     stop();
                     if (onFinish) onFinish(match);
@@ -1004,7 +1076,7 @@ const GameView = (() => {
         };
     }
 
-    /** 화면 주사율과 상관없이 1초에 60번 tick을 부릅니다. */
+    /** 화면 주사율과 상관없이 1초에 60번 tick을 부릅니다. frame에는 다음 틱까지 지난 비율을 넘깁니다. */
     function createLoop({ tick, frame }) {
         let id = 0, last = 0, owed = 0, paused = false;
         function run(now) {
@@ -1018,7 +1090,7 @@ const GameView = (() => {
                 owed -= TICK_MS;
                 tick();
             }
-            frame();
+            frame(owed / TICK_MS);
         }
         function start() {
             last = performance.now();

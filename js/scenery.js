@@ -9,7 +9,7 @@
  *
  *   Scenery.draw(ctx, match)              하늘, 화산, 언덕. 게임 좌표(800x450)로 그립니다.
  *                                         화면을 확대할 때를 위해 양옆으로 조금 넘치게 그립니다
- *   Scenery.tintGround(ctx, match, y, h)  땅을 그린 뒤 그 시간대의 빛을 입힙니다
+ *   Scenery.groundLight(match)            땅에 곱해 입힐 그 시간대의 빛 색
  *   Scenery.lavaLight(match)              화산이 공룡을 비추는 세기 0~1. 공룡 뒤 후광에 씁니다
  *   Scenery.busy(match)                   폭발이 화면 위쪽을 쓰는 동안 true. 시계를 잠깐 비켜 줍니다
  *   Scenery.loaded                        그림을 다 불러오면 끝나는 Promise
@@ -26,6 +26,8 @@ const Scenery = (() => {
     // 분화구 윤곽. 연기와 불기둥은 이 선 위로만 보여서 화산 뒤에서 솟는 것처럼 보입니다
     const RIM = [[330, 120], [336, 108], [344, 102], [364, 101], [386, 102], [400, 104], [414, 106], [428, 101], [448, 99], [470, 101], [476, 110]];
     const TINT = { day: [255, 255, 255], dusk: [255, 222, 190], eruption: [222, 150, 150], night: [146, 160, 214] };
+
+    const SKY = '#3f9df5';
 
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
     const images = {};
@@ -66,24 +68,71 @@ const Scenery = (() => {
         return (.6 * ease(since / 22) + .4 * ease((since - 45) / 35)) * (1 - ease((since - 120) / 80));
     }
 
-    function picture(ctx, name, alpha) {
-        if (alpha <= 0 || !ready(images[name])) return;
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(images[name], PICTURE.x, PICTURE.y, PICTURE.w, PICTURE.h);
-        if (name !== 'lava') { // 확대하면 화면 밖이 조금 보이므로, 양옆에 뒤집은 그림을 이어 붙입니다
-            for (const edge of [PICTURE.x, PICTURE.x + PICTURE.w]) {
-                ctx.save();
-                ctx.translate(edge, 0);
-                ctx.scale(-1, 1);
-                ctx.drawImage(images[name], edge === PICTURE.x ? 0 : -PICTURE.w, PICTURE.y, PICTURE.w, PICTURE.h);
-                ctx.restore();
-            }
+    /** 그림을 화면 픽셀 크기로 미리 줄여 둡니다. 매 장면 큰 그림을 다시 줄이는 것이 렉의 가장 큰 원인이었습니다. */
+    const scaled = {};
+    function atScreenSize(name, scale) {
+        const w = Math.round(PICTURE.w * scale), h = Math.round(PICTURE.h * scale);
+        const old = scaled[name];
+        if (old && old.width === w && old.height === h) return old;
+        const canvas = scaled[name] = old || document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const c = canvas.getContext('2d');
+        c.imageSmoothingQuality = 'high';
+        c.drawImage(images[name], 0, 0, w, h);
+        return canvas;
+    }
+
+    /** 하늘을 한 장으로 합쳐 두고, 노을이 눈에 띄게 달라질 때만 다시 합칩니다. */
+    const sky = document.createElement('canvas');
+    let skyKey = '';
+    function mixedSky(match, scale) {
+        let list = layers(match).map(([name, alpha]) => [name, Math.round(alpha * 128) / 128])
+            .filter(([name, alpha]) => alpha > 0 && ready(images[name]));
+        list = list.slice(Math.max(0, list.findLastIndex(([, alpha]) => alpha === 1))); // 완전히 덮인 그림은 건너뜁니다
+        const key = `${scale} ${list}`;
+        if (key === skyKey) return sky;
+        skyKey = key;
+        const w = Math.round(PICTURE.w * scale), h = Math.round(PICTURE.h * scale);
+        if (sky.width !== w || sky.height !== h) { sky.width = w; sky.height = h; }
+        const c = sky.getContext('2d', { alpha: false });
+        c.globalAlpha = 1;
+        c.fillStyle = SKY;
+        c.fillRect(0, 0, w, h);
+        for (const [name, alpha] of list) {
+            c.globalAlpha = alpha;
+            c.drawImage(atScreenSize(name, scale), 0, 0);
         }
-        ctx.globalAlpha = 1;
+        return sky;
+    }
+
+    function backdrop(ctx, match) {
+        const scale = ctx.canvas.width / W;
+        const picture = mixedSky(match, scale);
+        const now = ctx.getTransform();
+        ctx.fillStyle = SKY;
+        if (now.a === scale && now.e === 0 && now.f === 0) { // 확대하지 않을 때는 픽셀을 그대로 옮깁니다
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(picture, Math.round(PICTURE.x * scale), Math.round(PICTURE.y * scale));
+            ctx.restore();
+            ctx.fillRect(0, PICTURE.y + PICTURE.h - 1, W, H - PICTURE.y - PICTURE.h + 1);
+            return;
+        }
+        ctx.fillRect(-W, 0, W * 3, H);
+        ctx.drawImage(picture, PICTURE.x, PICTURE.y, PICTURE.w, PICTURE.h);
+        // 확대하면 화면 밖이 조금 보이므로, 양옆에 뒤집은 그림을 이어 붙입니다
+        for (const edge of [PICTURE.x, PICTURE.x + PICTURE.w]) {
+            ctx.save();
+            ctx.translate(edge, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(picture, edge === PICTURE.x ? 0 : -PICTURE.w, PICTURE.y, PICTURE.w, PICTURE.h);
+            ctx.restore();
+        }
     }
 
     function lava(ctx, match, since) {
-        if (since <= 8) return;
+        if (since <= 8 || !ready(images.lava)) return;
         // 분화구에서 아래로 흘러내립니다
         const reach = 235 * (1 - Math.pow(1 - clamp((since - 8) / 210), 1.7));
         ctx.save();
@@ -91,7 +140,8 @@ const Scenery = (() => {
         ctx.ellipse(CRATER.x, CRATER.y - 12, reach * 1.1, reach, 0, 0, 7);
         ctx.clip();
         const cooled = 1 - .22 * ease((since - 200) / 200);
-        picture(ctx, 'lava', cooled * (calm.matches ? 1 : .94 + .06 * Math.sin(match.tick / 38)));
+        ctx.globalAlpha = cooled * (calm.matches ? 1 : .94 + .06 * Math.sin(match.tick / 38));
+        ctx.drawImage(atScreenSize('lava', ctx.canvas.width / W), PICTURE.x, PICTURE.y, PICTURE.w, PICTURE.h);
         ctx.restore();
     }
 
@@ -194,10 +244,8 @@ const Scenery = (() => {
         const strength = power(since);
         const warm = match.round === 1 ? ease((roundProgress(match) - .55) / .45) : 1; // 폭발 전에 분화구가 달아오른 정도
         ctx.save();
-        ctx.fillStyle = '#3f9df5';
-        ctx.fillRect(-W, 0, W * 3, H);
         ctx.imageSmoothingEnabled = true;
-        for (const [name, alpha] of layers(match)) picture(ctx, name, alpha);
+        backdrop(ctx, match);
         lava(ctx, match, since);
         glow(ctx, Math.max(strength, since < 0 ? warm * .3 : .35));
         if (!calm.matches) {
@@ -211,14 +259,10 @@ const Scenery = (() => {
         ctx.restore();
     }
 
-    function tintGround(ctx, match, y, h) {
+    function groundLight(match) {
         let light = [255, 255, 255];
         for (const [name, alpha] of layers(match)) light = light.map((v, i) => v + (TINT[name][i] - v) * alpha);
-        ctx.save();
-        ctx.globalCompositeOperation = 'multiply';
-        ctx.fillStyle = `rgb(${light.map(Math.round).join()})`;
-        ctx.fillRect(-W, y, W * 3, h);
-        ctx.restore();
+        return `rgb(${light.map(Math.round).join()})`;
     }
 
     /** 화산이 공룡을 비추는 세기 0~1. 폭발과 함께 켜져 밤 내내 용암과 함께 은은하게 일렁입니다. */
@@ -232,5 +276,5 @@ const Scenery = (() => {
         return since >= 0 && since < R.ROUND_OVER_TICKS + 110;
     }
 
-    return { draw, tintGround, lavaLight, busy, loaded };
+    return { draw, groundLight, lavaLight, busy, loaded };
 })();
