@@ -213,5 +213,7 @@ for name in SCENES:
     paint(name).save(OUT / f'{name}.webp', quality=84, method=6)
 paint_lava().save(OUT / 'lava.webp', quality=84, method=6)
 
+far = nd.binary_opening(volcano | hills, iterations=22)  # 야자수처럼 가는 것은 빼고 센 땅의 윗선
+print('SKYLINE =', [round(float(np.argmax(far[:, min(W - 1, int((gx + 40) * 2))])) * .5 - 14) for gx in range(0, 801, 20)])
 columns = np.arange(int(462 * S), int(652 * S), int(9 * S))
 print('RIM =', [[round(c * .5 - 40), round(float(np.argmax(volcano[:, c])) * .5 - 14)] for c in columns])
