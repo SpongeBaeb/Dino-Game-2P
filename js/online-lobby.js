@@ -185,7 +185,7 @@ const OnlineLobby = (() => {
             const row = (tag, name) => el('div', 'player', el('span', `tag ${tag.className}`, tag.text), el('span', 'name', name));
             show(host ? GREETING.host : GREETING.guest, { label: '나가기', onClick: onLeave },
                 [el('div', 'ground rolling'), puff, el('div', 'meat snatched'),
-                    actor('doux', 'chaser', host ? FRIEND : MINE, '한입만'), holder],
+                    actor('doux-smug', 'chaser', host ? FRIEND : MINE, '한입만'), holder],
                 el('div', 'card', row(MINE, mine), row(FRIEND, friend),
                     el('div', 'next', el('span', '', '캐릭터 고르러 가요'), count),
                     button('quiet wide', onSkip, '바로 고르기')));
