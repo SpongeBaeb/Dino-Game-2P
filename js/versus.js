@@ -23,7 +23,7 @@ const Versus = (() => {
     const ENTER = 13, LEAVE = 154, LEAVE_TICKS = 16;
     const THROW_AT = 22, FLY_TICKS = 30; // 2라운드에 고기가 새 주인에게 날아가는 때
     const LOOP = 90; // 키를 누르는 시범이 되풀이되는 간격
-    const KEY_ORDER = ['W', 'S', '↑', '↓']; // keys.png의 칸 순서. 마지막 칸은 빈 키
+    const KEY_ORDER = ['W', 'S', '↑', '↓', 'A', 'D', '←', '→']; // keys.png의 칸 순서. 마지막 칸은 빈 키
 
     const ACTIONS = {
         runner: [

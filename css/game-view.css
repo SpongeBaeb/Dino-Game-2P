@@ -197,40 +197,80 @@ body.game-page {
 .ready-p1 .tag.p1 { background: #fff; color: var(--p1); }
 .ready-p2 .tag.p2 { background: #fff; color: var(--p2); }
 
-.picker .hints { display: flex; gap: 4cqw; justify-content: center; }
-
 @media (prefers-reduced-motion: reduce) {
     .picker .dino, .picker-card.active .dino { animation: none; }
     .picker .face { transition: none; }
     .picker-card.active .face, .picker-card:active .face { transform: none; }
 }
 
-/* 스킨: 누를 때마다 다음 것으로 바뀝니다 */
-.picker .skins { display: flex; gap: 3cqw; }
-.picker .skin-group { display: flex; align-items: center; gap: 1cqw; }
-.picker .skin-group > b { padding: .35cqw .9cqw; border-radius: .6cqw; font-size: 1.5cqw; }
-.picker .skin-group.p1 > b { background: var(--p1); }
-.picker .skin-group.p2 > b { background: var(--p2); }
+/* 조작판: 사람마다 하나. 키캡으로 조작을 보여 주고, 스킨은 누를 때마다 다음 것으로 바뀝니다 */
+.picker { --dot: .25cqw; --pixel: Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; }
+.picker .pads { display: flex; gap: 2cqw; }
+
+.picker .pad {
+    display: grid;
+    justify-items: center;
+    gap: 1cqw;
+    padding: 1.1cqw 1.2cqw 1.3cqw;
+    font-family: var(--pixel);
+    /* 모서리를 한 도트 깎은 테두리 */
+    box-shadow: 0 calc(var(--dot) * -2) 0 var(--ink), 0 calc(var(--dot) * 2) 0 var(--ink), calc(var(--dot) * -2) 0 0 var(--ink), calc(var(--dot) * 2) 0 0 var(--ink);
+}
+
+.picker .pad.p1 { background: #164f97; }
+.picker .pad.p2 { background: #942a1b; }
+.picker .steps { display: flex; align-items: center; gap: 2.2cqw; min-height: 4cqw; }
+.picker .step, .picker .pair { display: flex; align-items: center; gap: .5cqw; }
+.picker .step { transition: opacity .15s; }
+.picker .step.off { opacity: .35; }
+.picker .pair + .pair { margin-left: .8cqw; }
+.picker .step b { margin-left: .4cqw; font-size: 1.9cqw; }
+.picker .decide { min-width: 4.6cqw; text-align: left; } /* 결정과 취소가 바뀌어도 옆이 움직이지 않게 */
+.picker .who { font-size: 2.4cqw; color: #ffd23f; }
+
+.picker .cap {
+    flex: none;
+    width: calc(var(--dot) * 15);
+    height: calc(var(--dot) * 16);
+    background: url('../assets/guide/keys.png') calc(var(--at) * 100% / 8) 0 / 900% 200%;
+    image-rendering: pixelated;
+    font-size: 0;
+}
+
+.picker .cap.wide {
+    width: calc(var(--dot) * 36);
+    background: url('../assets/guide/key-wide.png') 0 0 / 100% 200%;
+    color: var(--ink);
+    font: 700 1.6cqw/calc(var(--dot) * 12.5) var(--pixel);
+    text-align: center;
+}
+
+.picker .cap.down { background-position-y: 100%; }
+.picker .cap.wide.down { line-height: calc(var(--dot) * 18.5); }
+.picker .skins { display: flex; gap: 1.2cqw; }
 
 .stage .skin {
     display: flex;
     align-items: center;
-    gap: 1cqw;
-    width: 16.5cqw;
-    padding: .7cqw 1cqw;
-    background: #fff;
-    color: var(--ink);
+    gap: .7cqw;
+    padding: .6cqw 1cqw .6cqw .8cqw;
+    border-radius: 0;
+    background: rgba(10, 20, 50, .35);
+    box-shadow: none;
+    color: #fff;
+    font-family: var(--pixel);
     text-align: left;
 }
 
-.picker .skin canvas { flex: none; width: auto; height: auto; image-rendering: pixelated; }
+.stage .skin:hover:not(:disabled) { background: rgba(10, 20, 50, .55); }
 /* 도트 하나가 .3cqw. 벽은 10x15, 고기는 11x7 도트입니다 */
-.stage .skin.wall canvas { width: 3cqw; height: 4.5cqw; margin: 0 .5cqw; }
-.stage .skin.meat canvas { width: 5.5cqw; height: 3.5cqw; margin: .5cqw 0; }
-.picker .words { display: grid; gap: .2cqw; white-space: nowrap; }
-.picker .kind { display: flex; align-items: center; gap: .5cqw; font-size: 1.35cqw; }
-.picker .skin strong { font-size: 1.75cqw; }
-.picker .skin kbd { min-width: 1.8cqw; padding: 0 .4cqw; border-radius: .35cqw; background: #dbe5ee; font: 700 1.2cqw/1.5 var(--body); text-align: center; }
+.picker .picture { display: grid; place-items: center; width: 4cqw; height: 4.5cqw; }
+.picker .skin canvas { width: auto; height: auto; image-rendering: pixelated; }
+.stage .skin.wall canvas { width: 3cqw; height: 4.5cqw; }
+.stage .skin.meat canvas { width: 3.96cqw; height: 2.52cqw; }
+.picker .words { display: grid; gap: .3cqw; min-width: 7.6cqw; white-space: nowrap; }
+.picker .kind { font-size: 1.35cqw; color: #fff6dc; }
+.picker .skin strong { font-size: 1.7cqw; }
 
 /* 온라인 로비 */
 .stage .lobby { display: flex; align-items: stretch; gap: 2cqw; }

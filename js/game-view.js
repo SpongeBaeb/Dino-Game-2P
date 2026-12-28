@@ -70,6 +70,20 @@ const GameView = (() => {
         }
     }
 
+    // 도트 키캡. keys.png의 칸 순서이고, 여기 없는 키는 긴 키캡에 이름을 적습니다
+    const CAPS = ['W', 'S', '↑', '↓', 'A', 'D', '←', '→'];
+    const KEY_NAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: '스페이스', Enter: '엔터' };
+    const listed = codes => [].concat(codes || []).filter(code => code !== 'NumpadEnter'); // 엔터와 같은 이름이라 한 번만 보여 줍니다
+
+    function keycap(code) {
+        const name = KEY_NAMES[code] || code.replace(/^Key/, '');
+        const known = CAPS.indexOf(name);
+        const cap = el('kbd', known < 0 ? 'cap wide' : 'cap', name);
+        cap.dataset.code = code;
+        if (known >= 0) cap.style.setProperty('--at', known);
+        return cap;
+    }
+
     function el(tag, className, text) {
         const node = document.createElement(tag);
         if (className) node.className = className;
@@ -571,8 +585,8 @@ const owner = meatOwner(match);
 
         /**
          * 캐릭터 선택.
-         * players: [{ id: 'p1', label: 'P1', keys: { left, right, ok, wall, meat }, hint: '설명', slot: 'p1' }]
-         *          keys가 없는 사람은 다른 컴퓨터에 있거나 AI입니다.
+         * players: [{ id: 'p1', label: 'P1', keys: { left, right, ok, wall, meat }, note: '덧붙일 말', slot: 'p1' }]
+         *          keys가 없는 사람은 다른 컴퓨터에 있거나 AI입니다. 조작 안내의 키캡은 keys를 보고 저절로 만듭니다.
          *          keys.wall, keys.meat는 스킨을 다음 것으로 바꾸는 키이고, slot은 고른 스킨을 저장할 자리입니다(없으면 id).
          * onSkins(id, skins): 스킨을 바꿀 때마다 부릅니다.
          * canPick(id, char): false를 돌려주면 확정을 보류합니다. 서버 응답 뒤 setReady로 확정합니다.
@@ -626,12 +640,24 @@ const owner = meatOwner(match);
                 return { card, face, body, tags, active: false, shown: null };
             });
             // 스킨은 준비를 마친 뒤에도 경기가 시작되기 전까지 바꿀 수 있습니다
-            const skins = {}, skinRow = el('div', 'skins'), nextSkin = {};
+            const skins = {}, pads = el('div', 'pads'), nextSkin = {}, guides = {};
             for (const p of locals) {
                 const slot = p.slot || p.id;
                 skins[p.id] = Skins.load(slot);
-                const group = el('div', `skin-group ${p.id}`);
-                if (locals.length > 1) group.append(el('b', '', p.label));
+                const pad = el('div', `pad ${p.id}`), group = el('div', 'skins');
+                const pick = el('span', 'step'), decide = el('span', 'step'), decideWord = el('b', 'decide');
+                listed(p.keys.left).forEach((code, i) => {
+                    const pair = el('span', 'pair');
+                    pair.append(keycap(code), keycap(listed(p.keys.right)[i]));
+                    pick.append(pair);
+                });
+                pick.append(el('b', '', '고르기'));
+                decide.append(...listed(p.keys.ok).map(keycap), decideWord);
+                guides[p.id] = { pick, decideWord };
+                const steps = el('div', 'steps');
+                if (locals.length > 1) steps.append(el('span', 'who', p.label));
+                steps.append(pick, decide);
+                pad.append(steps, group);
                 nextSkin[p.id] = {};
                 for (const kind in Skins.KINDS) {
                     const { label, art } = Skins.KINDS[kind];
@@ -639,10 +665,10 @@ const owner = meatOwner(match);
                     button.type = 'button';
                     button.tabIndex = -1;
                     const picture = el('canvas'), name = el('strong');
-                    const words = el('span', 'words'), top = el('span', 'kind', label);
-                    if (p.keys[`${kind}Label`]) top.append(el('kbd', '', p.keys[`${kind}Label`]));
-                    words.append(top, name);
-                    button.append(picture, words);
+                    const words = el('span', 'words'), frame = el('span', 'picture');
+                    words.append(el('span', 'kind', label), name);
+                    frame.append(picture);
+                    button.append(...listed(p.keys[kind]).map(keycap), frame, words);
                     const show = () => {
                         const id = skins[p.id][kind];
                         art.paint(picture, id);
@@ -659,15 +685,19 @@ const owner = meatOwner(match);
                     show();
                     group.append(button);
                 }
-                skinRow.append(group);
+                pads.append(pad);
                 if (onSkins) onSkins(p.id, { ...skins[p.id] });
             }
-            const hints = el('div', 'hints');
-            players.filter(p => p.hint).forEach(p => hints.append(el('p', '', p.hint)));
+            const notes = players.filter(p => p.note).map(p => el('p', 'note', p.note));
 
             const takenBy = (index, except) => players.find(p => p.id !== except && state[p.id].ready && state[p.id].index === index);
 
             function render() {
+                for (const p of locals) {
+                    const { pick, decideWord } = guides[p.id];
+                    pick.classList.toggle('off', state[p.id].ready);
+                    decideWord.textContent = !state[p.id].ready ? '결정' : allReady() ? '준비!' : '취소';
+                }
                 nodes.forEach((node, index) => {
                     const { card, body, tags } = node;
                     const taken = takenBy(index);
@@ -725,6 +755,13 @@ const owner = meatOwner(match);
                 bounce(nodes[state[id].index].face, REFUSE, 260);
             }
 
+            /** 누른 키의 키캡이 화면에서도 눌립니다 */
+            function press(e) {
+                const code = e.code === 'NumpadEnter' ? 'Enter' : e.code;
+                for (const cap of pads.querySelectorAll('.cap')) if (cap.dataset.code === code) cap.classList.toggle('down', e.type === 'keydown');
+            }
+            function releaseAll() { pads.querySelectorAll('.down').forEach(cap => cap.classList.remove('down')); }
+
             function onKey(e) {
                 for (const p of players) {
                     if (!p.keys) continue;
@@ -754,11 +791,17 @@ const owner = meatOwner(match);
                 if (closed) return;
                 closed = true;
                 window.removeEventListener('keydown', onKey);
+                window.removeEventListener('keydown', press);
+                window.removeEventListener('keyup', press);
+                window.removeEventListener('blur', releaseAll);
                 hideOverlay();
             }
 
             window.addEventListener('keydown', onKey);
-            showOverlay('picker', heading, cards, skinRow, hints);
+            window.addEventListener('keydown', press);
+            window.addEventListener('keyup', press);
+            window.addEventListener('blur', releaseAll);
+            showOverlay('picker', heading, cards, pads, ...notes);
             render();
             return { setReady, setUnready, close, setTitle(value) { heading.textContent = value; } };
         }

@@ -112,11 +112,11 @@
             searching = false;
             leaveRoom();
             const other = you === 'p1' ? 'p2' : 'p1';
-            const keys = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], ok: ['Space', 'Enter', 'NumpadEnter'], wall: ['KeyW', 'ArrowUp'], wallLabel: 'W', meat: ['KeyS', 'ArrowDown'], meatLabel: 'S' };
+            const keys = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], ok: ['Space', 'Enter', 'NumpadEnter'], wall: ['KeyW', 'ArrowUp'], meat: ['KeyS', 'ArrowDown'] };
             let left = pickSeconds;
             const title = () => `캐릭터를 골라 주세요 (${left})`;
             const players = [
-                { id: you, label: '나', slot: 'p1', keys, hint: `상대는 ${names[other]} 님입니다. ←, →로 고르고 스페이스로 결정하세요. 한 번 더 누르면 취소됩니다.` },
+                { id: you, label: '나', slot: 'p1', keys, note: `상대는 ${names[other]} 님입니다.` },
                 { id: other, label: '상대' }
             ];
             room = { you, names };
