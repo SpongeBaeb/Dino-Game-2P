@@ -112,6 +112,43 @@ def raw():
     return d.im
 
 
+def banner(kind):
+    """천장에 매단 천 현수막 (78x52). 직화는 밑단이 그을렸고, 육회는 고드름이 맺혔습니다."""
+    dark, base, light, trim = {'fire': ('#a83a0e', '#cf4a14', '#e2622a', '#ffc24a'), 'raw': ('#0d6072', '#12798f', '#2391a6', '#ffc0c6')}[kind]
+    d = Dots(78, 52)
+    hem = {}
+    for x in range(5, 73):
+        fold = math.sin(x * .33 + (0 if kind == 'fire' else 1.4))
+        cloth = light if fold > .72 else dark if fold < -.78 else base
+        if kind == 'fire':
+            hem[x] = 42 + round(1.6 * math.sin(x * .9) + 1.6 * math.sin(x * .37 + 1))
+        else:
+            hem[x] = 41
+        for y in range(5, hem[x]):
+            c = cloth
+            if y in (8, 9) and 7 <= x <= 70:
+                c = trim
+            if kind == 'fire' and y >= hem[x] - 4:
+                c = ['#ff9a2e', '#7a2408', '#3a1510', '#241012'][y - hem[x] + 4]
+            if kind == 'raw' and y >= 39:
+                c = '#dff5ff'
+            d.dot(x, y, c)
+    if kind == 'raw':  # 고드름
+        for x, n in ((7, 4), (13, 7), (19, 3), (26, 5), (33, 8), (40, 4), (46, 6), (53, 3), (59, 7), (66, 5)):
+            for k in range(n):
+                half = max(0, round((1 - k / n) * 1.6))
+                for i in range(-half, half + 1):
+                    d.dot(x + i, 41 + k, '#ffffff' if i == -half else '#a9dcf2')
+    # 나무 봉과 끈을 묶은 자리
+    d.box(1, 2, 76, 4, '#8a5232')
+    d.box(1, 2, 76, 1, '#b97a4a')
+    for x in (12, 63):
+        d.box(x, 0, 3, 7, '#f0cf94')
+        d.box(x + 2, 0, 1, 7, '#b98847')
+    d.outline()
+    return d.im
+
+
 ICONS = {
     'fire': ({'o': INK, 'r': '#ff6a1a', 'y': '#ffc93a', 'w': '#fff4b8'}, [
         '....oo.....', '...oroo....', '...orrroo..', '..orrrrro..', '.oorryrrroo', '.orryyyrrro', '.orrywyyrro', '.oorywwyroo', '..ooooooo..']),
@@ -124,6 +161,8 @@ sheet = Image.new('RGBA', (W * 4, H))
 for f in range(4):
     sheet.paste(fire(f), (W * f, 0))
 sheet.save(f'{OUT}/fire.png')
+for kind in ('fire', 'raw'):
+    banner(kind).save(f'{OUT}/banner_{kind}.png')
 raw().save(f'{OUT}/raw.png')
 for name, (colors, rows) in ICONS.items():
     d = Dots(11, 9)
