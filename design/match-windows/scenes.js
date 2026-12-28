@@ -1,14 +1,14 @@
 /**
  * 결과 창과 일시정지 창 시안의 움직이는 그림. 1280x720 캔버스에 그립니다.
  *   const scene = MatchScenes.start(canvas, 이름, { win, urls });   scene.replay(), scene.stop()
- *   이름: push(밀어내기), tug(줄다리기), rest(대결 판 휴식), feast(모닥불), burnt(타 버린 고기), nap(낮잠), race(기록 달리기)
- *   win: 'p1' | 'p2' | 'draw'
+ *   이름: push(밀어내기), tug(줄다리기), rest(대결 판 휴식), feast(모닥불), burnt(타 버린 고기), nap(낮잠), race(기록 달리기), faces(배고픈 표정 후보)
+ *   win: 'p1' | 'p2' | 'draw'. hungry: 진 공룡의 표정. 0 침 꼴깍, 1 울먹울먹, 2 풀 죽음
  */
 window.MatchScenes = (() => {
     'use strict';
     const W = 1280, H = 720, INK = '#14283f', CREAM = '#fff6dc', BLUE = '#1c6fd1', RED = '#c93a26';
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    const NORMAL = 0, SMUG = 1, SHOCK = 2, ANGRY = 3, HUNGRY = 4;
+    const NORMAL = 0, SMUG = 1, SHOCK = 2, ANGRY = 3, HUNGRY = 4; // HUNGRY만 hungry.png에서 가져옵니다
     const SEAM = [[448, -10], [410, 118], [426, 124], [386, 262], [402, 268], [352, 460]].map(([x, y]) => [x * 1.6, y * 1.6]);
     const CAST = { p1: 'mort', p2: 'doux' };
     const COLUMN = { mort: 0, doux: 1 };
@@ -27,11 +27,11 @@ window.MatchScenes = (() => {
     const meat = cook({ o: '#2b181c', w: '#fff4dc', r: '#c45434', h: '#f09660', d: '#923628' });
     const coal = cook({ o: '#0e0b10', w: '#8d8494', r: '#2c2630', h: '#5a505f', d: '#1d1820' });
 
-    function start(canvas, name, { win = 'p1', urls }) {
+    function start(canvas, name, { win = 'p1', hungry = 0, urls }) {
         const g = canvas.getContext('2d');
         canvas.width = W; canvas.height = H;
         const load = url => { const i = new Image(); i.src = url; return i; };
-        const faces = load(urls.faces);
+        const faces = load(urls.faces), hungers = load(urls.hungry);
         const back = { feast: urls.night, burnt: urls.night, nap: urls.day }[name];
         const scenery = back && load(back);
         const box = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
@@ -48,7 +48,8 @@ window.MatchScenes = (() => {
             g.translate(x, floor - hop);
             g.scale(left ? -dot : dot, dot);
             g.translate(-12, -21);
-            g.drawImage(faces, sx, sy, 24, 24, 0, 0, 24, 24);
+            if (face === HUNGRY) g.drawImage(hungers, sx, hungry * 24, 24, 24, 0, 0, 24, 24);
+            else g.drawImage(faces, sx, sy, 24, 24, 0, 0, 24, 24);
             g.translate(0, drop);
             const dots = (color, a, b, w = 1, h = 1) => { g.fillStyle = color; g.fillRect(a, b, w, h); };
             if (sleep >= 0) { // 감은 눈
@@ -144,7 +145,7 @@ window.MatchScenes = (() => {
                     { left: !p1, face: SMUG, t, bite: { width: 11, chew: t > 90 && Math.floor(t / 14) % 2 } });
                 const sx = x1 + (smallX - x1) * shove + dir * 500 * arrive;
                 dino(loser, sx, 604, 8 - 1 * shove, { left: p1, face: t < 60 ? SHOCK : HUNGRY, t });
-                if (t > 70) drip(sx - dir * 48, 604 - 8 * 7, 604, 7, t);
+                if (t > 70 && hungry === 0) drip(sx - dir * (loser === 'p1' ? 5.5 : 4.5) * 7, 604 - 8 * 7, 604, 7, t);
             },
             tug(t) { // 같은 고기를 양쪽에서 물고 끕니다
                 split(75, 604);
@@ -163,6 +164,16 @@ window.MatchScenes = (() => {
                 split(75, 604);
                 dino('p1', 440 - 600 * away, 604, 8, { t: t * .6, sleep: t });
                 dino('p2', 840 + 600 * away, 604, 8, { left: true, t: t * .6 + 20, sleep: t + 60 });
+            },
+            faces(t) { // 배고픈 표정 후보 셋을 네 공룡으로
+                box(RED, 0, 0, W, H);
+                if (!hungers.naturalWidth) return;
+                const frame = calm.matches ? 0 : Math.floor(t / 11) % 4;
+                g.imageSmoothingEnabled = false;
+                for (let row = 0; row < 3; row++) {
+                    if (row === 1) box('#b23222', 0, 240, W, 240);
+                    for (let c = 0; c < 4; c++) g.drawImage(hungers, c * 96 + frame * 24, row * 24, 24, 24, 330 + c * 236, row * 240 + 16, 216, 216);
+                }
             },
             // ---------- 모닥불 ----------
             fire(t, x, floor, high = 1) {
@@ -188,7 +199,7 @@ window.MatchScenes = (() => {
                 const eaten = Math.min(8, Math.max(0, Math.floor((t - 80) / 42)));
                 const eating = t > 60 && eaten < 8, full = eaten >= 8;
                 dino(loser, loseX, floor, dot, { face: HUNGRY, t });
-                drip(loseX + 78, floor - 85, floor, dot, t);
+                if (hungry === 0) drip(loseX + (loser === 'p1' ? 55 : 45), floor - 80, floor, dot, t);
                 if (full) {
                     dino(win, winX, floor, dot, { left: true, t: t * .7, sleep: t });
                     bone(1000, floor, 7);
@@ -255,7 +266,7 @@ window.MatchScenes = (() => {
         }
 
         let zero = performance.now(), id = 0, scores = { p1: 427, p2: 268 };
-        const LAST = { push: 200, tug: 60, rest: 60, feast: 900, burnt: 200, nap: 60, race: 400 }[name];
+        const LAST = { push: 200, tug: 60, rest: 60, feast: 900, burnt: 200, nap: 60, race: 400, faces: 0 }[name];
         function paint(now) {
             id = requestAnimationFrame(paint);
             const t = calm.matches ? LAST : (now - zero) / 1000 * 60;
@@ -265,7 +276,7 @@ window.MatchScenes = (() => {
         id = requestAnimationFrame(paint);
         return {
             replay() { zero = performance.now(); },
-            set(next) { win = next.win || win; scores = next.scores || scores; },
+            set(next) { win = next.win || win; hungry = next.hungry ?? hungry; scores = next.scores || scores; },
             stop() { cancelAnimationFrame(id); }
         };
     }

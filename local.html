@@ -13,6 +13,7 @@
     <script src="js/meats.js"></script>
     <script src="js/skins.js"></script>
     <script src="js/versus.js"></script>
+    <script src="js/campfire.js"></script>
     <script src="js/game-view.js"></script>
 </head>
 
@@ -44,9 +45,9 @@
                 pauseButtons: [toMenu],
                 onFinish(match) {
                     const winner = GameRules.winner(match);
-                    view.showPanel({
-                        title: winner === 'draw' ? '비겼습니다!' : `${names[winner]} 승리!`,
-                        lines: [`P1 ${match.scores.p1}점, P2 ${match.scores.p2}점`],
+                    view.showResult({
+                        winner, chars, skins, names, scores: match.scores,
+                        title: winner === 'draw' ? '비겼다!' : `${names[winner]} 승리!`,
                         buttons: [
                             { label: '다시 하기', primary: true, onClick: () => startMatch(chars, skins) },
                             { label: '캐릭터 바꾸기', onClick: chooseCharacters },

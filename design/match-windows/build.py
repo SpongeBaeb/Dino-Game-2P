@@ -1,4 +1,4 @@
-"""시안 아홉 장(.dc.html)을 만듭니다. 사용법: python3 build.py 주소표.json 나올폴더
+"""시안(.dc.html) 열한 장을 만듭니다. 사용법: python3 build.py 주소표.json 나올폴더
 주소표는 { "faces": "/_blob/...", ... } 꼴로, 올린 그림과 글꼴의 주소입니다."""
 import json, sys, pathlib
 
@@ -55,7 +55,7 @@ this.scene = {scene};
 }}
 componentDidUpdate() {{ if (this.scene) this.scene.set(this.result()); }}
 componentWillUnmount() {{ if (this.scene) this.scene.stop(); clearInterval(this.timer); }}
-result() {{ const win = {win}; return {{ win, scores: win === 'draw' ? {{ p1: 354, p2: 354 }} : win === 'p1' ? {{ p1: 427, p2: 268 }} : {{ p1: 268, p2: 427 }} }}; }}
+result() {{ const win = {win}; return {{ win, hungry: Math.max(0, ['침 꼴깍', '울먹울먹', '풀 죽음'].indexOf(this.props.hungry)), scores: win === 'draw' ? {{ p1: 354, p2: 354 }} : win === 'p1' ? {{ p1: 427, p2: 268 }} : {{ p1: 268, p2: 427 }} }}; }}
 renderVals() {{
 const mode = this.props.mode ?? '로컬', {{ win, scores }} = this.result(), run = this.state.run;
 const names = mode === '싱글' ? {{ p1: '나', p2: 'AI (보통)' }} : mode === '온라인' ? {{ p1: '나', p2: '상대' }} : {{ p1: 'P1', p2: 'P2' }};
@@ -127,6 +127,11 @@ FROZEN = ('<sc-if value="{{ open }}" hint-placeholder-val="{{ true }}"><div styl
 GO = (", open: this.state.count === 0, counting: this.state.count > 0, count: this.state.count,"
       "go: () => { clearInterval(this.timer); this.setState({ count: 3 }); this.timer = setInterval(() => { if (this.state.count <= 1) clearInterval(this.timer); this.setState({ count: Math.max(0, this.state.count - 1) }); }, 800); }")
 
+PAUSED = ('<sc-if value="{{ open }}" hint-placeholder-val="{{ true }}"><div style="position: absolute; left: 400px; top: 144px; width: 480px; height: 248px; box-sizing: border-box; background: #14283f; box-shadow: 0 -8px 0 #fff6dc, 0 8px 0 #fff6dc, -8px 0 0 #fff6dc, 8px 0 0 #fff6dc; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px">'
+          + '<h1 class="t" style="font-size: 76px">일시정지</h1><div style="display: flex; gap: 20px">' + PAUSE.replace('again', 'go') + '</div></div></sc-if>')
+PAUSED_GO = ", open: !this.state.count, go: () => { this.setState({ count: 1 }); clearTimeout(this.timer); this.timer = setTimeout(() => this.setState({ count: 0 }), 1200); }"
+FACES = ''.join(f'<h2 style="position: absolute; left: 64px; top: {i * 240 + 100}px; margin: 0; font-size: 34px; line-height: 1; font-weight: 400; -webkit-text-stroke: .05em currentColor">{i + 1}. {name}</h2>' for i, name in enumerate(['침 꼴깍', '울먹울먹', '풀 죽음']))
+
 KEYS_RUN = key(0, '점프', '두 번: 2단') + key(1, '슬라이드', '꾹 누르기')
 KEYS_ATT = key(2, '불덩이', '톡 누르기') + key(3, '벽', '꾹: 큰 벽')
 HEAD = lambda text, size: twice(title(text, size))
@@ -137,11 +142,13 @@ boards = {
     'A-draw': ('A 비겼을 때', 'tug', 'draw', '두 공룡이 고기 하나를 양쪽에서 물고 당긴다',
         '<div style="position: absolute; left: 0; right: 0; top: 64px; display: flex; justify-content: center">' + HEAD('비겼다!', 112) + '</div>'
         + big('left: 64px; align-items: flex-start', '{{ p1 }}', '', 76, '{{ s1 }}', '{{ time1 }}', 20) + big('right: 64px; align-items: flex-end', '{{ p2 }}', '', 76, '{{ s2 }}', '{{ time2 }}', 20) + bar(BUTTONS, MMR)),
+    'Pause': ('일시정지', None, None, '멈춘 경기 장면이 그대로 보인다', PAUSED),
+    'Hungry': ('배고픈 표정', 'faces', None, '네 공룡의 배고픈 표정 후보 세 가지', FACES),
     'A-pause': ('A 일시정지', 'rest', None, '두 공룡이 마주 보고 졸고 있다',
         side('left: 56px', 'P1', '164', '쫓는 중', KEYS_RUN) + side('right: 56px', 'P2', '0', '도망 중', KEYS_ATT)
         + '<div style="position: absolute; left: 0; right: 0; top: 268px; display: flex; justify-content: center">' + HEAD('잠깐 멈춤', 84) + '</div>' + bar(PAUSE)),
-    'B-win': ('B 결과', 'feast', 'win', '모닥불 옆에서 이긴 공룡이 고기를 먹고 진 공룡은 불 건너에서 침을 흘린다', left(HEAD('{{ headline }}', 84), ROWS + MMR, BUTTONS)),
-    'B-draw': ('B 비겼을 때', 'burnt', 'draw', '다투는 사이 까맣게 탄 고기를 보고 두 공룡이 놀란다',
+    'B-win': ('결과', 'feast', 'win', '모닥불 옆에서 이긴 공룡이 고기를 먹고 진 공룡은 불 건너에서 침을 흘린다', left(HEAD('{{ headline }}', 84), ROWS + MMR, BUTTONS)),
+    'B-draw': ('비겼을 때', 'burnt', 'draw', '다투는 사이 까맣게 탄 고기를 보고 두 공룡이 놀란다',
         left(HEAD('비겼다!', 84), '<p style="margin: 0; font-size: 26px; line-height: 1; padding: 12px 16px; background: #14283f">싸우는 사이 고기가 다 타 버렸다!</p>' + ROWS + MMR, BUTTONS)),
     'B-pause': ('B 일시정지', 'nap', None, '낮의 들판에서 두 공룡이 고기를 사이에 두고 졸고 있다',
         left(HEAD('잠깐 멈춤', 84), '<div style="display: flex; flex-direction: column; gap: 14px; margin: 4px">' + row('#1c6fd1', 'P1', '164', '쫓는 중') + row('#c93a26', 'P2', '0', '도망 중') + '</div>', PAUSE)),
@@ -149,12 +156,14 @@ boards = {
     'C-draw': ('C 비겼을 때', 'race', 'draw', '두 공룡이 같은 자리에서 멈춘다', RACE),
     'C-pause': ('C 일시정지', None, None, '멈춘 경기 장면이 그대로 보인다', FROZEN),
 }
-scene_urls = {k: urls[k] for k in ('faces', 'mort', 'doux', 'day', 'night')}
+boards = {k: boards[k] for k in ['B-win', 'B-draw', 'Pause', 'Hungry', 'A-win', 'A-draw', 'A-pause', 'B-pause', 'C-win', 'C-draw', 'C-pause']}
+scene_urls = {k: urls[k] for k in ('faces', 'hungry', 'mort', 'doux', 'day', 'night')}
 index = {}
 for n, (file, (name, scene, kind, alt, body)) in enumerate(boards.items()):
     props = {'$preview': {'width': 1280, 'height': 720}}
     if kind: props['mode'] = {'editor': 'enum', 'options': ['로컬', '싱글', '온라인'], 'default': '로컬'}
     if kind == 'win': props['win'] = {'editor': 'enum', 'options': ['p1', 'p2'], 'default': 'p1'}
+    if scene in ('push', 'feast'): props['hungry'] = {'editor': 'enum', 'options': ['침 꼴깍', '울먹울먹', '풀 죽음'], 'default': '침 꼴깍'}
     if not scene:
         body = f'<img src="{urls["frozen"]}" alt="" style="position: absolute; left: 0; top: 0; width: 1280px; height: 720px">' + body
     path = ('Main' if n == 0 else file) + '.dc.html'
@@ -163,9 +172,12 @@ for n, (file, (name, scene, kind, alt, body)) in enumerate(boards.items()):
         scene=f'MatchScenes.start(this.canvas, {scene!r}, {{ ...this.result(), urls: {json.dumps(scene_urls)} }})' if scene else 'null',
         mount=(TICK if scene == 'race' else '') + ('this.scene.set(this.result());' if scene else ''),
         win="'draw'" if kind == 'draw' else "this.props.win ?? 'p1'", reset='',
-        more=RACE_MORE if scene == 'race' else GO if not scene else ''))
-    index[path] = {'x': n % 3 * 1360, 'y': n // 3 * 1140, 'w': 1280, 'h': 720, 'title': name, 'is_interactive': True}
+        more=RACE_MORE if scene == 'race' else PAUSED_GO if file == 'Pause' else GO if not scene else ''))
+    now = n < 4
+    k = n if now else [0, 1, 2, 5, 6, 7, 8][n - 4] # 첫 쪽은 고른 시안, 둘째 쪽은 고르지 않은 시안
+    index[path] = {'x': (k % 2 if now else k % 3) * 1360, 'y': (k // 2 * 860) if now else k // 3 * 1140, 'w': 1280, 'h': 720, 'title': name, 'page': 'now' if now else 'first', 'is_interactive': True}
 rows = ['A. 판 밀어내기', 'B. 모닥불 저녁', 'C. 기록 달리기']
 (out / 'canvas.json').write_text(json.dumps({
-    'v': 3, 'createdOnFiles': {'v': 1, 'at': '2026-12-28T04:30:00Z'}, 'title': '결과 창과 일시정지 창 시안', 'launch': {'view': 'canvas'}, 'pages': [],
-    'boards': index, 'order': list(index), 'notes': {f'row{i}': {'x': 0, 'y': i * 1140 - 260, 'text': t, 'kind': 'title1', 'maxW': 4000} for i, t in enumerate(rows)}, 'designSystems': []}, ensure_ascii=False, indent=1))
+    'v': 3, 'createdOnFiles': {'v': 1, 'at': '2026-12-28T04:30:00Z'}, 'title': '결과 창과 일시정지 창 시안', 'launch': {'view': 'canvas', 'page': 'now'},
+    'pages': [{'id': 'now', 'name': '고른 시안'}, {'id': 'first', 'name': '다른 시안'}], 'boards': index, 'order': list(index),
+    'notes': {f'row{i}': {'x': 0, 'y': i * 1140 - 260, 'text': t, 'kind': 'title1', 'maxW': 4000, 'page': 'first'} for i, t in enumerate(rows)}, 'designSystems': []}, ensure_ascii=False, indent=1))

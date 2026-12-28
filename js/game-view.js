@@ -718,16 +718,75 @@ const GameView = (() => {
 
         // ---------- 겹침 화면 ----------
 
+        let sceneId = 0; // 결과 창 뒤에서 움직이는 장면
+
         function hideOverlay() {
+            cancelAnimationFrame(sceneId);
             overlay.hidden = true;
             overlay.className = 'overlay';
             overlay.replaceChildren();
         }
 
         function showOverlay(className, ...nodes) {
+            cancelAnimationFrame(sceneId);
             overlay.className = `overlay ${className}`.trim();
             overlay.replaceChildren(...nodes);
             overlay.hidden = false;
+        }
+
+        /** 도트 버튼 묶음. buttons: [{ label, onClick, primary }] */
+        function dotButtons(buttons) {
+            const row = el('div', 'dot-buttons');
+            for (const b of buttons) {
+                const button = el('button', b.primary ? 'dot-button go' : 'dot-button', b.label);
+                button.type = 'button';
+                button.addEventListener('click', b.onClick);
+                row.append(button);
+            }
+            return row;
+        }
+
+        /** 일시정지 창. 배경을 어둡게 하지 않고 두 공룡이 없는 가운데 위쪽에만 뜹니다. */
+        function showPause(buttons) {
+            const panel = el('div', 'pause-panel');
+            panel.append(el('h1', 'dot-title', '일시정지'), dotButtons(buttons));
+            showOverlay('pause', panel);
+            panel.querySelector('.go').focus();
+        }
+
+        /**
+         * 결과 창. 밤의 모닥불 장면 위에 점수와 버튼을 놓습니다.
+         * winner: 'p1' | 'p2' | 'draw', notes: 제목 아래에 붙일 말들
+         */
+        function showResult({ winner, title, notes = [], chars, skins, names, scores, buttons }) {
+            const card = el('div', 'result-card');
+            const lines = winner === 'draw' ? ['싸우는 사이 고기가 다 타 버렸다!', ...notes] : notes;
+            const board = el('div', 'result-scores');
+            for (const id of ['p1', 'p2']) {
+                const row = el('div', `result-score ${id}`);
+                row.append(el('span', 'name', names[id]), el('span', 'time', `${(scores[id] / R.SURVIVE_POINTS_PER_SECOND).toFixed(1)}초 버팀`), el('span', 'score', String(scores[id])));
+                board.append(row);
+            }
+            const row = dotButtons(buttons);
+            row.classList.toggle('pairs', buttons.length > 3);
+            card.append(el('h1', 'dot-title', title), ...lines.map(line => el('p', 'result-note', line)), board, row);
+            showOverlay('result', card);
+            row.querySelector('.go').focus();
+
+            const night = Object.assign(GameRules.createMatch(), { round: 2, phase: 'finished', roundTick: R.ROUND_TICKS });
+            const meat = skinsOf({ skins }, GameRules.attackerId(night)).meat; // 마지막까지 다툰 고기
+            const from = performance.now();
+            const paint = now => {
+                sceneId = requestAnimationFrame(paint);
+                sharpness.measure(now, canvas.width);
+                resize();
+                night.tick = Math.max(0, now - from) / TICK_MS;
+                ctx.setTransform(canvas.width / W, 0, 0, canvas.width / W, 0, 0);
+                drawScenery(night);
+                ctx.setTransform(canvas.width / 1280, 0, 0, canvas.width / 1280, 0, 0);
+                Campfire.draw(ctx, night.tick, { winner, chars, meat });
+            };
+            sceneId = requestAnimationFrame(paint);
         }
 
         /** 안내 창. buttons: [{ label, onClick, primary }] */
@@ -1001,11 +1060,7 @@ const GameView = (() => {
             function pause() {
                 if (loop.paused() || match.phase === 'finished') return;
                 loop.pause();
-                showPanel({
-                    title: '잠깐 멈춤',
-                    lines: ['Esc를 누르거나 계속하기를 누르면 이어서 합니다.'],
-                    buttons: [{ label: '계속하기', primary: true, onClick: resume }, ...pauseButtons]
-                });
+                showPause([{ label: '계속하기', primary: true, onClick: resume }, ...pauseButtons]);
             }
             function resume() {
                 if (!loop.paused()) return;
@@ -1042,7 +1097,7 @@ const GameView = (() => {
             Scenery.loaded.then(() => { if (!overlay.hidden) paint(); }); // 그사이 경기가 시작됐으면 건드리지 않습니다
         }
 
-        return { draw, drawBackdrop, pickCharacters, play, showPanel, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; } };
+        return { draw, drawBackdrop, pickCharacters, play, showPanel, showResult, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; } };
     }
 
     /** 키보드를 up / down / release 입력으로 바꿉니다. 돌려준 함수를 부르면 연결을 끊습니다. */
