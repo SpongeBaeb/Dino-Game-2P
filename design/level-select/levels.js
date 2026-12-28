@@ -1,321 +1,358 @@
 /**
- * 난이도 고르기 시안 두 가지. 좌표는 게임 좌표(800x450)입니다.
+ * 난이도 고르기 시안. 상대의 배고픔으로 고릅니다. 좌표는 게임 좌표(800x450)입니다.
  *
- *   const picker = LevelPickers.hunger(host, { char, onPick(level) });
+ *   const picker = LevelPickers.faces(host, { char, me, onPick(level) });
  *   picker.tick(); picker.draw(ctx); picker.key(code); picker.destroy();
  */
 const LevelPickers = (() => {
     'use strict';
 
-    const W = 800, FLOOR = 410, D = 64 / 24;
+    const W = 800, H = 450, BAR = 406; // BAR 아래는 조작 안내
     const INK = '#14283f', YELLOW = '#ffd23f', CREAM = '#fff6dc';
     const FONT = "Galmuri, 'Malgun Gothic', sans-serif";
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
     const LEVELS = [
-        { id: 'easy', name: '쉬움', line: '배불러서 꾸벅꾸벅' },
-        { id: 'normal', name: '보통', line: '배에서 꼬르륵' },
-        { id: 'hard', name: '어려움', line: '사흘 굶어 눈이 핑핑' }
+        { id: 'easy', name: '쉬움', shout: '배불러~', color: [74, 88, 196], open: 0 },
+        { id: 'normal', name: '보통', shout: '배고파!', color: [240, 146, 43], open: .3 },
+        { id: 'hard', name: '어려움', shout: '다 내놔!!', color: [181, 21, 43], open: 1 }
     ];
-    const keys = new Image(), meatImage = new Image(), names = new Image();
-    keys.src = 'img/keys.png';
-    meatImage.src = 'img/meat.png';
-    names.src = 'img/names.png';
+    const MOVE = { KeyA: -1, ArrowLeft: -1, KeyW: -1, ArrowUp: -1, KeyD: 1, ArrowRight: 1, KeyS: 1, ArrowDown: 1 };
+    const LABEL = { KeyA: 'A', ArrowLeft: 'A', KeyW: 'W', ArrowUp: 'W', KeyD: 'D', ArrowRight: 'D', KeyS: 'S', ArrowDown: 'S' };
+    const LEAVE = 52; // 고른 뒤 경기로 넘어가기까지
+
+    const pictures = {};
+    for (const [name, src] of Object.entries({ keys: 'img/keys.png', names: 'img/names.png', meat: 'img/meat.png',
+        mort: 'assets/mort.png', doux: 'assets/doux.png', tard: 'assets/tard.png', vita: 'assets/vita.png' })) {
+        pictures[name] = new Image();
+        pictures[name].src = src;
+    }
 
     const clamp = v => Math.min(1, Math.max(0, v));
     const smooth = v => { v = clamp(v); return v * v * (3 - 2 * v); };
-    /** 눌렸다가 튀어 오르며 멈추는 움직임. 0에서 시작해 1로 끝납니다 */
-    const spring = t => calm.matches || t > 40 ? 1 : 1 - Math.exp(-t / 7) * Math.cos(t / 3.4);
+    const css = ([r, g, b]) => `rgb(${r | 0},${g | 0},${b | 0})`;
 
-    function text(ctx, value, x, y, size, color, { outline, align = 'center' } = {}) {
+    /** 목표를 향해 살짝 넘쳤다 돌아오는 값 */
+    function spring(value) {
+        let speed = 0;
+        return {
+            get value() { return value; },
+            to(goal) {
+                if (calm.matches) { value = goal; return; }
+                speed = speed * .68 + (goal - value) * .13;
+                value += speed;
+            }
+        };
+    }
+
+    // ---------- 그리기 도구 ----------
+
+    function text(ctx, value, x, y, size, color, { outline = 0, align = 'center' } = {}) {
         ctx.font = `700 ${size}px ${FONT}`;
         ctx.textAlign = align;
         ctx.textBaseline = 'middle';
         if (outline) {
             ctx.lineJoin = 'round';
-            ctx.lineWidth = size / 3.2;
-            ctx.strokeStyle = outline;
+            ctx.lineWidth = outline;
+            ctx.strokeStyle = INK;
             ctx.strokeText(value, x, y);
         }
         ctx.fillStyle = color;
         ctx.fillText(value, x, y);
     }
 
-    /** 난이도 이름. 세로 가운데가 y */
-    function levelName(ctx, level, x, y) {
+    /** 난이도 이름 그림을 원하는 색으로 물들입니다 */
+    const tinted = {};
+    function levelName(ctx, i, x, y, dot, color) {
+        if (!tinted[color]) {
+            const c = tinted[color] = document.createElement('canvas');
+            c.width = c.height = 48;
+            const g = c.getContext('2d');
+            g.drawImage(pictures.names, 0, 0);
+            g.globalCompositeOperation = 'source-in';
+            g.fillStyle = color;
+            g.fillRect(0, 0, 48, 48);
+        }
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(names, 0, LEVELS.indexOf(level) * 16, 48, 16, x - 48, y - 16, 96, 32);
-    }
-
-    /** 나무 판자. 시작 설명의 표지판과 같은 색입니다 */
-    function plank(ctx, x, y, w, h, on) {
-        const r = (dx, dy, dw, dh, color) => { ctx.fillStyle = color; ctx.fillRect(x + dx, y + dy, dw, dh); };
-        r(D, 0, w - D * 2, h, '#3a2116');
-        r(0, D, w, h - D * 2, '#3a2116');
-        r(D, D, w - D * 2, h - D * 2, on ? YELLOW : '#cb9154');
-        r(D, D, w - D * 2, D, on ? '#fff0a8' : '#e9b674');
-        r(D, h - D * 3, w - D * 2, D * 2, on ? '#dea026' : '#a66d3a');
+        ctx.drawImage(tinted[color], 0, i * 16, 48, 16, x - 24 * dot, y - 8 * dot, 48 * dot, 16 * dot);
     }
 
     function keycap(ctx, label, x, y, down) {
-        const wide = label.length > 1, h = 34, w = wide ? 76 : 32;
-        if (!keys.naturalWidth) return;
+        const w = label.length > 1 ? 76 : 32, sy = down ? 16 : 0, img = pictures.keys;
         ctx.imageSmoothingEnabled = false;
-        const sy = down ? 16 : 0;
-        ctx.drawImage(keys, 60, sy, 7, 16, x, y, 15, h);
-        ctx.drawImage(keys, 67, sy, 1, 16, x + 15, y, w - 30, h);
-        ctx.drawImage(keys, 68, sy, 7, 16, x + w - 15, y, 15, h);
-        text(ctx, label, x + w / 2, y + (down ? 18 : 13), wide ? 14 : 16, INK);
-        return w;
+        ctx.drawImage(img, 60, sy, 7, 16, x, y, 15, 34);
+        ctx.drawImage(img, 67, sy, 1, 16, x + 15, y, w - 30, 34);
+        ctx.drawImage(img, 68, sy, 7, 16, x + w - 15, y, 15, 34);
+        text(ctx, label, x + w / 2, y + (down ? 18 : 13), w > 32 ? 14 : 16, INK);
+        return w + 4;
     }
 
-    /** [['A', '설명'], ...]을 땅 위에 가운데로 늘어놓습니다. 글자만 있으면 키 없이 씁니다 */
     function hints(ctx, items, pressed) {
+        ctx.fillStyle = INK;
+        ctx.fillRect(0, BAR, W, H - BAR);
         ctx.font = `700 16px ${FONT}`;
-        const parts = items.map(([labels, word]) => ({ labels, word, w: labels.reduce((s, l) => s + (l.length > 1 ? 76 : 32) + 4, 0) + 6 + ctx.measureText(word).width }));
-        let x = (W - parts.reduce((s, p) => s + p.w, 0) - 32 * (parts.length - 1)) / 2;
-        for (const p of parts) {
-            for (const l of p.labels) x += keycap(ctx, l, x, 413, pressed[l] > 0) + 4;
-            text(ctx, p.word, x + 6, 431, 16, '#fff', { outline: INK, align: 'left' });
-            x += 6 + ctx.measureText(p.word).width + 32;
+        const width = ([labels, word]) => labels.reduce((s, l) => s + (l.length > 1 ? 80 : 36), 6) + ctx.measureText(word).width;
+        let x = (W - items.reduce((s, i) => s + width(i), 0) - 32 * (items.length - 1)) / 2;
+        for (const item of items) {
+            const next = x + width(item) + 32;
+            for (const l of item[0]) x += keycap(ctx, l, x, BAR + 5, pressed[l] > 0);
+            text(ctx, item[1], x + 6, BAR + 22, 16, CREAM, { align: 'left' });
+            x = next;
         }
     }
 
-    function meat(ctx, x, y, dot, angle = 0) {
-        if (!meatImage.naturalWidth) return;
+    /** 아래로 갈수록 굵어지는 도트 무늬. 대결 화면과 같습니다 */
+    function halftone(ctx) {
+        ctx.fillStyle = 'rgba(10,20,50,.2)';
+        for (let y = 0; y < 12; y++) for (let x = 0; x < 51; x++) {
+            const s = 3 + y * .8;
+            ctx.fillRect(x * 16 + (y % 2) * 8, 216 + y * 16, s, s);
+        }
+    }
+
+    function burstLines(ctx, x, y) {
+        ctx.fillStyle = 'rgba(40,0,16,.28)';
+        for (let i = 0; i < 18; i++) {
+            const a = i * Math.PI / 9, b = a + .13;
+            ctx.beginPath();
+            ctx.moveTo(x + Math.cos(a) * 90, y + Math.sin(a) * 90);
+            ctx.lineTo(x + Math.cos(a) * 900, y + Math.sin(a) * 900);
+            ctx.lineTo(x + Math.cos(b) * 900, y + Math.sin(b) * 900);
+            ctx.fill();
+        }
+    }
+
+    function drawFace(ctx, face, x, y, dot, flip) {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.translate(x, y);
-        ctx.rotate(angle);
-        ctx.drawImage(meatImage, -5.5 * dot, -3.5 * dot, 11 * dot, 7 * dot);
+        if (flip) ctx.scale(-1, 1);
+        ctx.drawImage(face.canvas, 0, 0, Faces.W * dot, Faces.H * dot);
         ctx.restore();
     }
 
-    // ---------- 세 가지 배고픔 ----------
-
-    const rect = (ctx, color, x, y, w = 1, h = 1) => { ctx.fillStyle = color; ctx.fillRect(x, y, w + .05, h + .05); }; // 도트 사이에 실금이 안 생기게 조금 넘칩니다
-
-    /** 잠잘 때 코에서 커졌다 작아지는 방울 */
-    function bubble(ctx, x, y, r) {
-        for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
-            const d = Math.hypot(i, j);
-            if (d > r + .4) continue;
-            rect(ctx, d > r - .7 ? '#5aa9dc' : '#d9f1ff', x + r + i, y + j);
-        }
-        if (r > 1) rect(ctx, '#ffffff', x + r - 1, y - 1);
-    }
-
-    function drool(ctx, x, t, speed) {
-        const n = Math.floor(t / speed) % 9;
-        rect(ctx, '#8fd3ff', x, 13, 1, Math.min(3, 1 + n));
-        if (n > 3) rect(ctx, '#8fd3ff', x, 12 + n);
-    }
-
-    /** t: 계속 흐르는 시간, on: 고른 뒤 지난 시간(안 골랐으면 -1) */
-    const MOODS = {
-        easy(t, on) {
-            const breath = calm.matches ? 0 : Math.sin(t / 22);
-            const awake = on >= 0 && on < 46;   // 고르면 방울이 터지며 잠깐 깼다가 다시 좁니다
-            return {
-                face: { eyes: awake ? 'half' : 'shut', mouth: on >= 14 && on < 34 ? 'gape' : 'shut', belly: 4 },
-                sx: 1 - breath * .015, sy: 1 + breath * .025,
-                extra(ctx, eye) {
-                    const nose = eye + 10;
-                    if (!awake) { bubble(ctx, nose, 8, 1 + Math.round((breath + 1) * 1.3)); return; }
-                    if (on < 8) for (const [x, y] of [[1, -3], [4, -1], [4, 3], [1, 4]]) rect(ctx, '#8fd3ff', nose + x, 8 + y);
-                }
-            };
-        },
-        normal(t, on) {
-            const hungry = on >= 0;
-            const hop = hungry && !calm.matches ? Math.abs(Math.sin(on / 9)) * 9 : 0;
-            return {
-                face: { eyes: t % 170 < 7 ? 'shut' : 'open', mouth: hungry ? 'gape' : 'shut', belly: 0 }, hop,
-                extra(ctx, eye) { if (hungry) drool(ctx, eye + 7, t, 6); }
-            };
-        },
-        hard(t, on) {
-            const wild = on >= 0;
-            const shake = calm.matches ? 0 : wild ? [-1, 0, 1, 0][Math.floor(t / 3) % 4] * .5 : [-1, 1][Math.floor(t / 5) % 2] * .25;
-            const turn = calm.matches ? 0 : Math.floor(t / (wild ? 4 : 9)) % 4;
-            const bite = wild && Math.floor(t / 7) % 2 === 0;
-            return {
-                face: { eyes: `crazy${turn}`, mouth: bite ? 'shut' : 'gape', belly: -1 }, shake,
-                extra(ctx, eye) { if (!bite) drool(ctx, eye + 7, t, 3); }
-            };
-        }
-    };
-
-    const Z = ['zzz', '..z', '.z.', 'z..', 'zzz'];
-    function snore(ctx, x, y, t) {
-        for (let n = 0; n < 2; n++) {
-            const p = calm.matches ? .35 + n * .3 : (t / 130 + n / 2) % 1, s = 3 + n;
-            if (p > .88) continue;
-            Z.forEach((row, j) => [...row].forEach((c, i) => {
-                if (c === 'z') { rect(ctx, INK, x + p * 26 + i * s - 1, y - p * 42 + j * s - 1, s + 2, s + 2); }
-            }));
-            Z.forEach((row, j) => [...row].forEach((c, i) => {
-                if (c === 'z') rect(ctx, '#fff', x + p * 26 + i * s, y - p * 42 + j * s, s, s);
-            }));
-        }
-    }
-
-    function drawMood(ctx, level, char, t, on, place) {
-        const mood = MOODS[level](t, on);
-        const grow = place.grow || 1;
-        Puppet.draw(ctx, char, { ...mood.face, ...place.face }, {
-            x: place.x + (mood.shake || 0) * place.dot, floor: FLOOR - (mood.hop || 0), dot: place.dot * grow, flip: place.flip,
-            sx: (mood.sx || 1) * (place.sx || 1), sy: (mood.sy || 1) * (place.sy || 1), extra: place.quiet ? null : mood.extra
-        });
-        if (level === 'easy' && !(on >= 0 && on < 46) && !place.quiet) snore(ctx, place.x + place.dot * 8, FLOOR - place.dot * 19 * grow, t);
-        if (level === 'normal' && (on >= 0 || t % 150 < 80) && !place.quiet) {
-            const jiggle = calm.matches ? 0 : (Math.floor(t / 6) % 2) * 2;
-            text(ctx, '꼬르륵', place.x + (place.flip ? -1 : 1) * place.dot * 14, FLOOR - place.dot * 5 + jiggle, 18, '#fff', { outline: INK });
+    /** 위아래 이빨이 닫히며 화면을 삼킵니다 */
+    function bite(ctx, p) {
+        if (p <= 0) return;
+        const reach = smooth(p) * (H / 2 + 60);
+        ctx.fillStyle = INK;
+        for (const top of [true, false]) {
+            const edge = top ? reach - 60 : H - reach + 60;
+            ctx.beginPath();
+            ctx.moveTo(-50, top ? -10 : H + 10);
+            for (let i = 0; i <= 9; i++) {
+                const x = i * 100 - (top ? 50 : 100);
+                ctx.lineTo(x, edge);
+                ctx.lineTo(x + 50, edge + (top ? 60 : -60));
+            }
+            ctx.lineTo(W + 150, top ? -10 : H + 10);
+            ctx.fill();
         }
     }
 
     /** 캔버스 위에 겹치는 진짜 버튼. 마우스, 터치, 화면 읽기 프로그램이 씁니다 */
-    function hotspot(host, label, [x, y, w, h], handlers) {
+    function hotspot(host, label, handlers) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'spot';
         b.setAttribute('aria-label', label);
-        Object.assign(b.style, { left: `${x / 8}%`, top: `${y / 4.5}%`, width: `${w / 8}%`, height: `${h / 4.5}%` });
         for (const [type, fn] of Object.entries(handlers)) b.addEventListener(type, fn);
         host.append(b);
         return b;
     }
+    function place(b, x, y, w, h) {
+        Object.assign(b.style, { left: `${x / 8}%`, top: `${y / 4.5}%`, width: `${w / 8}%`, height: `${h / 4.5}%` });
+    }
 
-    // ---------- 가. 배고픈 정도로 고르기 ----------
-
-    function hunger(host, { char, onPick }) {
-        const COLUMN = [140, 400, 660];
-        let t = 0, index = 1, since = 0, picked = -1;
-        const pressed = {};
-        const choose = i => { if (picked < 0 && i !== index) { index = i; since = 0; } };
-        const confirm = () => { if (picked < 0) picked = 0; };
-        const spots = LEVELS.map((l, i) => hotspot(host, `${l.name}, ${l.line}`, [i * 266 + 6, 90, 256, 320], {
-            pointerenter: () => choose(i), focus: () => choose(i), click: () => { choose(i); confirm(); }
+    /** 두 시안이 함께 쓰는 고르기 동작 */
+    function chooser(host, onPick, onChange) {
+        const state = { t: 0, index: 1, since: 60, picked: -1, pressed: {} };
+        state.choose = i => {
+            if (state.picked >= 0 || i === state.index) return;
+            state.index = i;
+            state.since = 0;
+            if (onChange) onChange();
+        };
+        state.confirm = () => { if (state.picked < 0) state.picked = 0; };
+        state.spots = LEVELS.map((l, i) => hotspot(host, `${l.name}, ${l.shout}`, {
+            pointermove: () => state.choose(i), focus: () => state.choose(i), click: () => { state.choose(i); state.confirm(); }
         }));
-
-        return {
-            tick() {
-                t++; since++;
-                for (const k in pressed) pressed[k]--;
-                if (picked >= 0 && ++picked === 60) onPick(LEVELS[index]);
-            },
-            key(code) {
-                const move = { KeyA: -1, ArrowLeft: -1, KeyD: 1, ArrowRight: 1 }[code];
-                if (move) { choose(Math.min(2, Math.max(0, index + move))); pressed[move < 0 ? 'A' : 'D'] = 8; return true; }
-                if (code !== 'Space' && code !== 'Enter') return false;
-                pressed['스페이스'] = 8;
-                confirm();
-                return true;
-            },
-            draw(ctx) {
-                const column = (i, on) => {
-                    const l = LEVELS[i], s = on ? spring(since) : 0;
-                    const leave = picked >= 0 && on ? smooth(picked / 14) : 0;
-                    drawMood(ctx, l.id, char, t + i * 37, on ? since : -1, { x: COLUMN[i], dot: 6.5, flip: i === 2, grow: 1 + .16 * s + .12 * leave });
-                    if (!on) return;
-                    label(i, true, s);
-                };
-                const label = (i, on, s) => {
-                    const l = LEVELS[i], w = 208, h = 74, y = 104 - 8 * s;
-                    plank(ctx, COLUMN[i] - w / 2, y, w, h, on);
-                    levelName(ctx, l, COLUMN[i], y + 26);
-                    text(ctx, l.line, COLUMN[i], y + 54, 16, on ? INK : '#4a2a18');
-                };
-                for (let i = 0; i < 3; i++) if (i !== index) column(i, false);
-                // 고르지 않은 쪽만 그늘로 덮어서, 고른 쪽에 햇빛이 드는 것처럼 보이게 합니다
-                const left = COLUMN[index] - 128;
-                ctx.fillStyle = 'rgba(12,26,48,.55)';
-                ctx.beginPath();
-                ctx.rect(0, 0, W, 450);
-                ctx.rect(left, 86, 256, 324);
-                ctx.fill('evenodd');
-                for (let i = 0; i < 3; i++) if (i !== index) label(i, false, 0);
-                column(index, true);
-                text(ctx, '상대가 얼마나 배고플까요?', W / 2, 46, 32, '#fff', { outline: INK });
-                hints(ctx, [[['A', 'D'], '고르기'], [['스페이스'], '결정']], pressed);
-            },
-            destroy() { spots.forEach(b => b.remove()); }
+        state.tick = () => {
+            state.t++;
+            state.since++;
+            for (const k in state.pressed) state.pressed[k]--;
+            if (state.picked >= 0 && ++state.picked === LEAVE) onPick(LEVELS[state.index]);
         };
+        state.key = code => {
+            if (MOVE[code]) {
+                state.choose(Math.min(2, Math.max(0, state.index + MOVE[code])));
+                state.pressed[LABEL[code]] = 8;
+                return true;
+            }
+            if (code !== 'Space' && code !== 'Enter') return false;
+            state.pressed['스페이스'] = 8;
+            state.confirm();
+            return true;
+        };
+        state.destroy = () => state.spots.forEach(b => b.remove());
+        return state;
     }
 
-    // ---------- 나. 고기를 먹여서 고르기 ----------
+    /** 기분에 맞는 입 벌림. 고르면 물어뜯는 시늉을 합니다 */
+    function mouthOf(i, s, on) {
+        const l = LEVELS[i];
+        if (s.picked >= 0 && on) {
+            if (i === 0) return .85 * Math.sin(clamp(s.picked / 34) * Math.PI); // 하품
+            return Math.floor(s.picked / 6) % 2 ? .05 : 1;
+        }
+        if (calm.matches) return l.open;
+        if (i === 1) return on ? .28 + .12 * Math.sin(s.t / 14) : .1;
+        if (i === 2) return on ? (s.since % 64 < 40 ? 1 : Math.floor(s.since % 64 / 6) % 2 ? .05 : .9) : .55;
+        return 0;
+    }
 
-    function feed(host, { char, onPick }) {
-        const SEAT = [118, 236], TABLE = 292, DINO = 560, DOT = 9;
-        const FLY = 26, CHEW = 24;
-        const order = ['hard', 'normal', 'easy'];   // 먹인 개수 순서
-        let t = 0, fed = 1, shown = 1, action = null, since = 0, picked = -1, ready = false;
-        const pressed = {};
-        const level = () => LEVELS.find(l => l.id === order[shown]);
-        const want = n => { if (picked < 0 && !ready) fed = Math.min(2, Math.max(0, n)); };
-        const confirm = () => { ready = true; }; // 먹는 중이면 다 먹은 뒤에 시작합니다
-        const spots = [
-            ...SEAT.map((x, i) => hotspot(host, `고기 ${i + 1}`, [x - 54, TABLE - 62, 108, 62], { click: () => want(fed > i ? i : i + 1) })),
-            hotspot(host, '이대로 붙기', [72, 346, 210, 52], { click: confirm })
-        ];
-        const mouth = () => ({ x: DINO + 5 * DOT, y: FLOOR - 11 * DOT });
+    // ---------- 가. 세 얼굴 ----------
+
+    const SEAM = [[48, -10], [10, 118], [26, 124], [-14, 262], [2, 268], [-44, 410]]; // 대결 화면의 이음선
+    const WIDE = 440, NARROW = 180, DOT = 3.5;
+
+    function faces(host, { char, onPick }) {
+        const s = chooser(host, onPick);
+        const heads = LEVELS.map(() => Faces.create(char));
+        const widths = LEVELS.map((_, i) => spring(i === 1 ? WIDE : NARROW));
+        const eager = LEVELS.map(() => spring(0));
+        let frame = -1;
+
+        function edges() {
+            const w = widths.map(v => Math.max(0, v.value)), sum = w[0] + w[1] + w[2];
+            return [0, w[0] / sum * W, (w[0] + w[1]) / sum * W, W];
+        }
+        function panel(ctx, left, right) {
+            ctx.beginPath();
+            if (left <= 2) { ctx.moveTo(-60, -10); ctx.lineTo(-60, 410); } else SEAM.forEach(([x, y]) => ctx.lineTo(left + x, y));
+            if (right >= W - 2) { ctx.lineTo(W + 60, 410); ctx.lineTo(W + 60, -10); } else [...SEAM].reverse().forEach(([x, y]) => ctx.lineTo(right + x, y));
+            ctx.closePath();
+        }
 
         return {
+            key: s.key,
+            destroy: s.destroy,
             tick() {
-                t++; since++;
-                for (const k in pressed) pressed[k]--;
-                if (action) {
-                    action.t++;
-                    if (action.t === (action.into ? FLY : 8)) { shown += action.into ? 1 : -1; since = 0; }
-                    if (action.t >= FLY + (action.into ? CHEW : 4)) action = null;
-                } else if (fed !== shown) action = { into: fed > shown, seat: fed > shown ? shown : shown - 1, t: 0 };
-                else if (ready && picked < 0) picked = 0;
-                if (picked >= 0 && ++picked === 60) onPick(level());
-            },
-            key(code) {
-                const move = { KeyA: -1, ArrowLeft: -1, KeyD: 1, ArrowRight: 1 }[code];
-                if (move) { want(fed + move); pressed[move < 0 ? 'A' : 'D'] = 8; return true; }
-                if (code !== 'Space' && code !== 'Enter') return false;
-                pressed['스페이스'] = 8;
-                confirm();
-                return true;
-            },
-            draw(ctx) {
-                ctx.fillStyle = 'rgba(12,26,48,.22)';
-                ctx.fillRect(0, 0, W, 450);
-                // 고기를 올려 둔 식탁
-                plank(ctx, 48, TABLE, 258, 24, false);
-                for (const x of [70, 268]) { rect(ctx, '#3a2116', x, TABLE + 24, 16, FLOOR - TABLE - 24); rect(ctx, '#7a4c2a', x + D, TABLE + 24, 16 - D * 2, FLOOR - TABLE - 24); }
-                SEAT.forEach((x, i) => {
-                    plank(ctx, x - 44, TABLE - 9, 88, 9, false);
-                    const flying = action && action.seat === i && action.t < FLY;
-                    if (i >= shown && !flying) meat(ctx, x, TABLE - 30, 6);
+                s.tick();
+                widths.forEach((w, i) => {
+                    if (s.picked >= 0) w.to(i === s.index ? WIDE : 0); else w.to(i === s.index ? WIDE : NARROW);
                 });
-                // 공룡
-                const chewing = action && action.into && action.t >= FLY;
-                const opening = action && (action.into ? action.t > 6 && action.t < FLY : action.t < 14);
-                const face = opening ? { mouth: 'gape' } : chewing ? { mouth: Math.floor(action.t / 5) % 2 ? 'gape' : 'shut' } : {};
-                const s = spring(since), go = picked >= 0 ? smooth(picked / 14) : 0;
-                if (action && shown !== 0) face.eyes = 'open';
-                drawMood(ctx, level().id, char, t, picked >= 0 ? picked + (shown === 2 ? 0 : 1) : -1,
-                    { x: DINO, dot: DOT, flip: true, face, quiet: Boolean(action), sx: 1 + .12 * (1 - s), sy: 1 - .12 * (1 - s), grow: 1 + .1 * go });
-                if (action && action.t < FLY) {
-                    const p = smooth(action.t / FLY), k = action.into ? p : 1 - p;
-                    const from = { x: SEAT[action.seat], y: TABLE - 30 }, to = { x: DINO - 6 * DOT, y: mouth().y };
-                    meat(ctx, from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k - 300 * k * (1 - k), 6 - 1.5 * k, calm.matches ? 0 : k * Math.PI * 2);
-                }
-                const w = 330, y = 88 - 6 * (1 - s);
-                plank(ctx, DINO - w / 2, y, w, 82, true);
-                levelName(ctx, level(), DINO, y + 28);
-                text(ctx, level().line, DINO, y + 60, 18, INK);
-                text(ctx, '고기를 먹이면 순해져요', W / 2, 46, 32, '#fff', { outline: INK });
-                text(ctx, `먹인 고기 ${fed} / 2`, 177, 198, 20, '#fff', { outline: INK });
-                plank(ctx, 72, 346, 210, 52, true);
-                text(ctx, '이대로 붙기!', 177, 368, 22, INK);
-                hints(ctx, [[['D'], '먹이기'], [['A'], '도로 뺏기'], [['스페이스'], '결정']], pressed);
+                eager.forEach((e, i) => e.to(i === s.index ? 1 : 0));
             },
-            destroy() { spots.forEach(b => b.remove()); }
+            draw(ctx) {
+                const at = edges();
+                if (frame !== Math.floor(s.t / 3)) { // 얼굴은 도트 그림답게 1초에 20장만 바꿉니다
+                    frame = Math.floor(s.t / 3);
+                    heads.forEach((h, i) => {
+                        const on = i === s.index;
+                        h.render(LEVELS[i].id, { t: calm.matches ? 40 : s.t + i * 50, open: mouthOf(i, s, on), eager: clamp(eager[i].value), burst: on ? (s.picked >= 0 ? 20 : s.since) : -1 });
+                    });
+                }
+                LEVELS.forEach((l, i) => {
+                    const on = i === s.index, left = at[i], right = at[i + 1], mid = (left + right) / 2, e = eager[i].value;
+                    if (right - left < 2) return;
+                    if (s.picked < 0) place(s.spots[i], left, 0, right - left, BAR);
+                    ctx.save();
+                    panel(ctx, left, right);
+                    ctx.clip();
+                    ctx.fillStyle = css(l.color);
+                    ctx.fillRect(-60, -10, W + 120, H);
+                    if (i === 2) burstLines(ctx, mid, 240);
+                    halftone(ctx);
+                    // 안 고른 칸은 눈가만 크게, 고르면 얼굴 전체가 보입니다
+                    const focus = 44 + (i === 0 ? 34 : 24) * e, flip = i === 2;
+                    const shake = i === 2 && on && !calm.matches ? [-1, 1][Math.floor(s.t / 3) % 2] * 1.5 : 0;
+                    const lunge = s.picked >= 0 && on ? 1 + .25 * smooth(s.picked / 20) : 1;
+                    const dot = DOT * lunge;
+                    drawFace(ctx, heads[i], mid + (flip ? 1 : -1) * focus * dot + shake, 48 - 18 * (dot - DOT), dot, flip);
+                    if (!on) { ctx.fillStyle = 'rgba(12,20,44,.42)'; ctx.fillRect(-60, -10, W + 120, H); }
+                    ctx.restore();
+                });
+                // 이음선
+                ctx.strokeStyle = CREAM;
+                ctx.lineWidth = 8;
+                ctx.lineJoin = 'miter';
+                for (const x of [at[1], at[2]]) {
+                    if (x < 2 || x > W - 2) continue;
+                    ctx.beginPath();
+                    SEAM.forEach(([dx, y]) => ctx.lineTo(x + dx, y));
+                    ctx.stroke();
+                }
+                LEVELS.forEach((l, i) => {
+                    // 이음선이 비스듬해서 글자 높이의 칸 너비로 가운데를 잡습니다
+                    const mid = (at[i] + (i > 0 && at[i] > 2 ? 34 : 0) + at[i + 1] + (at[i + 1] < W - 2 ? 34 : 0)) / 2;
+                    if (at[i + 1] - at[i] < 120) return;
+                    if (i !== s.index) { levelName(ctx, i, mid, 44, 2.5, '#ffffff'); return; }
+                    const hop = calm.matches ? 0 : Math.max(0, 10 - s.since);
+                    levelName(ctx, i, mid, 23, 2, '#ffffff');
+                    text(ctx, l.shout, mid, 72 - hop / 2, 40, YELLOW, { outline: 11 });
+                });
+                hints(ctx, [[['A', 'D'], '고르기'], [['스페이스'], '결정']], s.pressed);
+                bite(ctx, (s.picked - 32) / 16);
+            }
         };
     }
 
-    return { hunger, feed, loaded: Promise.all([keys.decode(), meatImage.decode(), names.decode(), Puppet.loaded]) };
+    // ---------- 나. 커다란 입 ----------
+
+    function maw(host, { char, me, onPick }) {
+        const s = chooser(host, onPick);
+        const head = Faces.create(char);
+        const open = spring(LEVELS[1].open), tone = LEVELS[1].color.map(v => spring(v));
+        const NOSE = 404, SIZE = 5, ROW = i => 112 + i * 62;
+        s.spots.forEach((b, i) => place(b, 20, ROW(i) - 28, 262, 56));
+
+        return {
+            key: s.key,
+            destroy: s.destroy,
+            tick() {
+                s.tick();
+                open.to(mouthOf(s.index, s, true));
+                tone.forEach((v, i) => v.to(LEVELS[s.index].color[i]));
+            },
+            draw(ctx) {
+                const { index, t } = s, l = LEVELS[index];
+                const still = calm.matches;
+                ctx.fillStyle = css(tone.map(v => Math.min(255, Math.max(0, v.value))));
+                ctx.fillRect(0, 0, W, H);
+                if (index === 2) burstLines(ctx, 560, 230);
+                halftone(ctx);
+                head.render(l.id, { t: still ? 40 : t, open: clamp(open.value), eager: 1, burst: s.picked >= 0 ? 20 : -1, bubble: .55 });
+                const go = s.picked >= 0 && index > 0 ? smooth(s.picked / 26) : 0;
+                const shake = index === 2 && !still ? [-1, 1][Math.floor(t / 3) % 2] * 2 : 0;
+                // 고기를 물고 도망가는 내 공룡
+                const run = s.picked >= 0 ? s.picked * 5 : 0;
+                const fast = [14, 7, 4][index], frameNo = 4 + Math.floor(t / fast) % 6;
+                const px = 346 - run + (index === 2 && !still ? shake : 0);
+                ctx.save();
+                ctx.imageSmoothingEnabled = false;
+                ctx.translate(px, BAR);
+                ctx.scale(-1, 1);
+                ctx.drawImage(pictures[me], (index === 0 && s.picked < 0 ? Math.floor(t / 12) % 4 : frameNo) * 24, 0, 24, 24, -36, -63, 72, 72);
+                ctx.restore();
+                ctx.drawImage(pictures.meat, px - 62, BAR - 47, 38, 24);
+                drawFace(ctx, head, NOSE + 104 * SIZE + shake - go * 330, -20, SIZE, true);
+                if (s.picked < 0) text(ctx, '상대의 배고픔은?', 151, 44, 26, '#fff', { outline: 8 });
+                LEVELS.forEach((v, i) => {
+                    if (s.picked >= 0) return; // 고르면 얼굴이 달려들 자리를 비웁니다
+                    const on = i === index, y = ROW(i);
+                    const w = on ? 256 : 128;
+                    ctx.fillStyle = INK;
+                    ctx.fillRect(20, y - 25, w, 50);
+                    ctx.fillStyle = on ? YELLOW : 'rgba(255,255,255,.16)';
+                    ctx.fillRect(24, y - 21, w - 8, 42);
+                    levelName(ctx, i, 84, y, 2, on ? INK : '#ffffff');
+                    if (on) text(ctx, v.shout, 200, y + 1, 26, INK);
+                });
+                hints(ctx, [[['W', 'S'], '고르기'], [['스페이스'], '결정']], s.pressed);
+                bite(ctx, (s.picked - 32) / 16);
+            }
+        };
+    }
+
+    return { faces, maw, loaded: Promise.all(Object.values(pictures).map(p => p.decode())) };
 })();
