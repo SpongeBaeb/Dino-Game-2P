@@ -46,7 +46,7 @@
             },
             onCancel: () => socket.emit('cancel'),
             onMenu: toMenu.onClick,
-            onLeave: () => { socket.emit('leave'); leaveRoom(); showLobby(); }
+            onLeave: exitRoom
         });
 
         view.drawBackdrop();
@@ -62,6 +62,13 @@
         }
 
         // ---------- 캐릭터 선택과 경기 ----------
+
+        /** 경기 시작 전에 방을 나갑니다 */
+        function exitRoom() {
+            socket.emit('leave');
+            leaveRoom();
+            showLobby();
+        }
 
         function leaveRoom() {
             if (!room) return;
@@ -107,6 +114,7 @@
             room.picker = view.pickCharacters({
                 title: title(),
                 players,
+                back: { label: '나가기', onClick: exitRoom },
                 onSkins(id, skins) { socket.emit('skins', skins); },
                 canPick(id, char) { socket.emit('pick', char); return false; }, // 확정과 취소는 서버가 합니다
                 canCancel() { socket.emit('unpick'); return false; }
@@ -126,6 +134,7 @@
         }
 
         function startMatch({ chars, skins }) {
+            if (!room) return; // 시작하는 순간에 나갔습니다
             if (!room.picker) openPicker(0); // 가려진 탭은 타이머가 느려서 아직 안 열렸을 수 있습니다
             clearInterval(room.timer);
             // 카운트다운이 흐르는 동안 마지막 선택 동작을 보여 준 뒤 닫습니다
@@ -150,6 +159,10 @@
         }
 
         function showResult({ winner, reason, scores, mmr, saved, friendly, rated, ratedPerDay, again: canAgain }) {
+            if (!room) { // 시작하는 순간에 나갔습니다
+                me.mmr = mmr.after;
+                return showLobby();
+            }
             const { you, names, chars, skins } = room;
             leaveRoom();
             me.mmr = mmr.after;
