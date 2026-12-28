@@ -178,14 +178,14 @@ const OnlineLobby = (() => {
          * 오른쪽 빈 곳에서만 움직이고, 버튼을 누르면 바로 넘어갑니다. 남은 초를 바꾸는 함수를 돌려줍니다.
          */
         function greet({ host, mine, friend, seconds, onSkip }) {
-            const holder = actor('mort', 'holder', host ? MINE : FRIEND, '안 돼!');
+            const holder = actor('mort', 'holder', host ? MINE : FRIEND, '내꺼야!');
             holder.append(el('div', 'grabbing'), el('b', 'gasp', '!'));
             const puff = el('div', 'puff', ...Array.from({ length: 6 }, () => el('i')));
             const count = el('span', 'count', String(seconds));
             const row = (tag, name) => el('div', 'player', el('span', `tag ${tag.className}`, tag.text), el('span', 'name', name));
             show(host ? GREETING.host : GREETING.guest, { label: '나가기', onClick: onLeave },
                 [el('div', 'ground rolling'), puff, el('div', 'meat snatched'),
-                    actor('doux', 'chaser', host ? FRIEND : MINE, '한 입만!'), holder],
+                    actor('doux', 'chaser', host ? FRIEND : MINE, '한입만'), holder],
                 el('div', 'card', row(MINE, mine), row(FRIEND, friend),
                     el('div', 'next', el('span', '', '캐릭터 고르러 가요'), count),
                     button('quiet wide', onSkip, '바로 고르기')));
