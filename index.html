@@ -20,22 +20,17 @@
             <div class="dino red" id="red"></div>
             <div class="dino blue bite" id="blue"></div>
             <img class="meat" id="meat" src="assets/menu/meat.png" alt="">
-            <div class="steve" id="steve" hidden></div>
+            <canvas class="chunk" id="chunk" width="7" height="6"></canvas>
         </div>
 
-        <h1>DinoJam</h1>
+        <h1 id="title">DinoJam</h1>
         <nav class="modes">
             <a class="main" href="local.html">Local Play 2P</a>
             <a href="online.html">Multiplayer</a>
             <a href="single.html">Single Player</a>
             <a href="leaderboard.html">Leaderboard</a>
         </nav>
-        <div class="credit">
-            <button type="button" id="credit">
-                <canvas class="egg" id="egg" width="9" height="11" aria-hidden="true"></canvas>
-                <span class="plank">Developed by <b>Steve</b></span>
-            </button>
-        </div>
+        <div class="credit"><p>Developed by <b>Steve</b></p></div>
 
         <div class="account" id="guest">
             <a href="login.html">Login</a>
@@ -55,7 +50,7 @@
     <script src="js/music-tracks.js"></script>
     <script src="js/music.js"></script>
     <script src="js/menu-chase.js"></script>
-    <script src="js/steve-egg.js"></script>
+    <script src="js/title-bite.js"></script>
     <script src="js/menu.js"></script>
 </body>
 

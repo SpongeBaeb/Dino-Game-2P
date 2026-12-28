@@ -10,9 +10,15 @@ class MeatChase {
   static FALL = 0.3;
   static RISE = 1.1;
 
-  constructor({ red, blue, meat, dust, ground, hills }) {
+  constructor({ red, blue, meat, dust, ground, hills, chunk }) {
     this.redEl = red; this.blueEl = blue; this.meatEl = meat; this.dustEl = dust;
-    this.groundEl = ground; this.hillsEl = hills;
+    this.groundEl = ground; this.hillsEl = hills; this.chunkEl = chunk;
+    const g = chunk.getContext('2d');
+    ['.ooooo.', 'ooyyyoo', 'oyyyyyo', 'oyyyyoo', 'ooyyoo.', '.oooo..'].forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === '.') return;
+      g.fillStyle = c === 'o' ? '#14283f' : '#ffd23f';
+      g.fillRect(x, y, 1, 1);
+    }));
   }
 
   start() {
@@ -42,10 +48,11 @@ class MeatChase {
   // chase goes right while blue has it and left while red has it.
   reset() {
     this.FLOOR = 665; this.time = 0; this.scroll = 0; this.speed = 480; this.dust = [];
-    const dino = (home, phase, body) => ({ body, home, x: home, y: 580, vx: 0, a: 0.2, dir: 1, sx: 1, sy: 1, phase, puff: 0, skid: 0, down: 0 });
+    const dino = (home, phase, body) => ({ body, home, x: home, y: 580, vx: 0, a: 0.2, dir: 1, sx: 1, sy: 1, phase, puff: 0, skid: 0, down: 0, leap: null, chew: 0 });
     this.red = dino(640, 0, MeatChase.RED); this.blue = dino(970, 1.3, MeatChase.BLUE);
     this.meat = { x: 0, y: 0, a: 0, vx: 0, vy: 0, spin: 0, dir: 1, loose: false, t: 0 };
     this.give(this.blue);
+    if (this.wish) { const { on } = this.wish; this.wish = null; on.land(); }
   }
   give(d) {
     this.holder = d; this.chaser = d === this.red ? this.blue : this.red;
@@ -67,6 +74,8 @@ class MeatChase {
 
   run(d, dt) {
     const chasing = d === this.chaser, grabbing = chasing && this.meat.loose, surging = chasing && (this.surge || grabbing);
+    d.chew -= dt;
+    if (d.leap) { this.fly(d, dt); return; }
     if (d.down > 0) this.lie(d, dt);
     else if (d.skid > 0) {
       // Heels dug in, still facing the old way, leaning back against the slide.
@@ -130,8 +139,57 @@ class MeatChase {
     this.dust.push({ x, y: this.FLOOR - 8, vx: vx - this.speed * 0.5, vy: -up - Math.random() * 120, t: 0, life: 0.3 + Math.random() * 0.25, size: Math.random() < 0.6 ? 20 : 10 });
   }
 
+  // Easter egg (js/title-bite.js): red jumps up to a point outside the chase, bites it and comes back down.
+  // on.jump, on.bite(dir) and on.land tell the caller when each happens.
+  leap(target, on) {
+    if (this.motion.matches) { on.bite(-1); on.land(); return; }
+    this.wish = { target, on };
+  }
+  // Waits until red is on its feet and no meat is in the air. With the meat in its mouth it spits it out first,
+  // so blue gets it and the chase goes on.
+  takeOff() {
+    const d = this.red, { target, on } = this.wish;
+    if (d.down > 0 || d.skid > 0 || this.meat.loose) return;
+    if (this.holder === d) this.drop();
+    this.surge = false;
+    const dir = target.x < d.x ? -1 : 1, top = { x: target.x - dir * 80, y: target.y + 20 };
+    d.leap = { t: 0, on, dir, top, from: { x: d.x, y: this.FLOOR - 83 }, up: 0.34 + Math.abs(target.y - d.y) / 3600, bit: false };
+    d.dir = dir; d.vx = 0; d.phase = Math.PI + 0.01;
+  }
+  fly(d, dt) {
+    const CROUCH = 0.16, HANG = 0.14, l = d.leap, was = l.t;
+    l.t += dt;
+    const rise = (l.t - CROUCH) / l.up, fall = (l.t - CROUCH - l.up - HANG) / (l.up * 0.85);
+    if (rise < 0) {
+      const p = l.t / CROUCH;
+      d.sx = 1 + 0.16 * p; d.sy = 1 - 0.22 * p; d.a = 0;
+      d.y = this.FLOOR - 75 * d.sy;
+    } else if (rise < 1) {
+      if (was < CROUCH) { l.on.jump(); for (let i = 0; i < 9; i++) this.kick(d.x + (Math.random() - 0.5) * 100, (Math.random() - 0.5) * 420, 60); }
+      d.x = l.from.x + (l.top.x - l.from.x) * rise;
+      d.y = l.from.y + (l.top.y - l.from.y) * (1 - (1 - rise) * (1 - rise));
+      d.a = -l.dir * 0.5 * (1 - rise * rise);
+      d.sx = 0.9 + 0.1 * rise; d.sy = 2 - d.sx;
+    } else if (fall < 0) {
+      if (!l.bit) { l.bit = true; d.chew = Infinity; l.on.bite(l.dir); }
+      d.x = l.top.x; d.y = l.top.y; d.a = l.dir * 0.12; d.sx = 1.08; d.sy = 0.92;
+    } else if (fall < 1) {
+      d.dir = this.way;
+      d.x = l.top.x + (d.home - l.top.x) * fall;
+      d.y = l.top.y + (l.from.y - l.top.y) * fall * fall;
+      d.a = d.dir * 0.2 * fall; d.sx = 0.95; d.sy = 1.05;
+    } else {
+      d.leap = null; d.x = d.home; d.y = l.from.y; d.vx = 0; d.a = 0; d.chew = 0.7;
+      this.t = Math.max(this.t, 1);
+      for (let i = 0; i < 9; i++) this.kick(d.x + (Math.random() - 0.5) * 120, (Math.random() - 0.5) * 420, 60);
+      this.wish = null;
+      l.on.land();
+    }
+  }
+
   step(dt) {
     const m = this.meat;
+    if (this.wish && !this.red.leap) this.takeOff();
     this.time += dt;
     // The view stops where the runner fell, so the chaser visibly closes in.
     this.speed += ((m.loose ? 0 : this.way * 480) - this.speed) * Math.min(1, 6 * dt);
@@ -152,7 +210,7 @@ class MeatChase {
         m.x += (x - m.x) * k; m.y += (y - m.y) * k; m.a += (this.chaser.a + m.turns - m.a) * k;
       }
       if (m.t <= 0) this.grab();
-    } else {
+    } else if (!this.red.leap) {
       this.t -= dt;
       if (this.t <= 0) {
         if (this.surge) { this.surge = false; this.misses--; this.t = 0.8 + Math.random() * 0.5; }
@@ -164,13 +222,17 @@ class MeatChase {
   }
   // The runner trips over its own feet. The meat pops out, over its back, and bounces in the chaser's path.
   trip() {
+    const d = this.holder;
+    this.drop();
+    d.phase = Math.PI + 0.01; // legs stay apart, in the frame the outline was taken from
+    d.down = 0.001; d.vx = this.way * 480; d.skid = 0;
+    d.from = { a: d.a, lift: Math.max(0, this.FLOOR - this.reach(d.body.open, d) - d.y) };
+  }
+  drop() {
     const m = this.meat, d = this.holder, T = 1;
     [m.x, m.y] = this.mouth(d); m.a = d.a; m.dir = d.dir;
     m.loose = true; m.t = T; m.vx = -this.way * 175; m.vy = -420;
     m.turns = -this.way * Math.PI * 2; m.spin = m.turns / T;
-    d.phase = Math.PI + 0.01; // legs stay apart, in the frame the outline was taken from
-    d.down = 0.001; d.vx = this.way * 480; d.skid = 0;
-    d.from = { a: d.a, lift: Math.max(0, this.FLOOR - this.reach(d.body.open, d) - d.y) };
   }
   // The chaser has it: it skids, turns round and runs off the other way.
   grab() {
@@ -183,7 +245,7 @@ class MeatChase {
   draw() {
     const m = this.meat;
     [[this.redEl, this.red], [this.blueEl, this.blue]].forEach(([el, d]) => {
-      const bite = d === this.holder && !m.loose, gape = !bite && (d.down > 0 ? d.down < MeatChase.FALL : m.loose || this.surge);
+      const bite = d === this.holder && !m.loose, gape = !bite && (d.leap || d.chew > 0 ? true : d.down > 0 ? d.down < MeatChase.FALL : m.loose || this.surge);
       const flat = d.down >= MeatChase.FALL && d.down < MeatChase.RISE;
       el.classList.toggle('flat', flat);
       el.classList.toggle('bite', bite);
@@ -194,6 +256,9 @@ class MeatChase {
     // While held, the meat is part of the biting sprite.
     this.meatEl.style.visibility = m.loose ? 'visible' : 'hidden';
     this.meatEl.style.transform = `translate(${m.x - 55}px, ${m.y - 35}px) rotate(${m.a}rad) scaleX(${m.dir})`;
+    const [cx, cy] = this.mouth(this.red);
+    this.chunkEl.style.visibility = this.red.chew > 0 ? 'visible' : 'hidden';
+    this.chunkEl.style.transform = `translate(${cx - 35}px, ${cy - 30}px) rotate(${this.red.a}rad)`;
     // The hills pass far slower than the ground, which puts them in the distance.
     const loop = (x, size) => -(((x % size) + size) % size);
     this.groundEl.style.transform = `translateX(${loop(this.scroll, 1280)}px)`;
