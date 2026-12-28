@@ -1350,7 +1350,7 @@ const GameView = (() => {
         /**
          * 결과 창. 밤의 모닥불 장면 왼쪽에 이긴 쪽 색의 판을 세우고 점수와 메뉴를 놓습니다.
          * 방금 끝난 경기에서 넘어왔으면 불똥이 불을 붙이는 장면을 먼저 보여 줍니다. 클릭, 엔터, 스페이스, Esc로 건너뜁니다.
-         * winner: 'p1' | 'p2' | 'draw', notes: 점수 아래에 붙일 말들
+         * winner: 'p1' | 'p2' | 'draw', notes: 점수 아래에 붙일 말들. 등급 그림을 붙일 말은 { text, emblem: 그림 주소 }
          * 창이 열린 채로 말과 버튼을 바꾸는 update({ notes, buttons })를 돌려줍니다
          * you: 이 컴퓨터의 사람이 한 명이면 그쪽('p1' | 'p2'). 졌을 때 이긴 음악이 나오지 않게 합니다
          */
@@ -1392,10 +1392,20 @@ const GameView = (() => {
                 item.addEventListener('pointerenter', () => item.focus());
                 return item;
             };
+            const noteLine = note => {
+                const line = el('p', 'result-note', note.text || note);
+                if (note.emblem) {
+                    const emblem = el('img', 'emblem');
+                    emblem.src = note.emblem;
+                    emblem.alt = '';
+                    line.prepend(emblem);
+                }
+                return line;
+            };
             function update({ notes, buttons }) {
                 const focused = [...menu.children].indexOf(document.activeElement); // 고르던 줄을 그대로 가리킵니다
                 card.querySelectorAll('.result-note').forEach(note => note.remove());
-                menu.before(...notes.map(note => el('p', 'result-note', note)));
+                menu.before(...notes.map(noteLine));
                 menu.replaceChildren(...buttons.map(itemFor));
                 if (focused >= 0) menu.children[Math.min(focused, buttons.length - 1)].focus();
             }

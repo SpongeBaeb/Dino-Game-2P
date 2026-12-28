@@ -131,6 +131,9 @@
     font-size: calc(var(--u) * 20);
     white-space: nowrap;
 }
+.stage .online-lobby .pill:has(.emblem) { align-items: center; height: calc(var(--u) * 72); padding: 0 calc(var(--u) * 24) 0 calc(var(--u) * 14); font-size: calc(var(--u) * 24); }
+.online-lobby .pill .emblem { width: calc(var(--u) * 66); height: calc(var(--u) * 66); }
+.online-lobby .pill .emblem + .name { margin-right: auto; }
 .stage .online-lobby .pill.notice { background: #ffd23f; color: var(--ink); justify-content: center; }
 
 /* 코드와 안내가 들어가는 판 */

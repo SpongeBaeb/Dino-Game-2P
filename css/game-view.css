@@ -383,6 +383,8 @@ body.game-page {
 .result-line.p1 .time, .result-line.p2 .time { margin-left: auto; }
 
 .stage .result-note { color: #fff6dc; font-size: calc(var(--u) * 20); line-height: 1.35; }
+.result-note:has(.emblem) { display: flex; align-items: center; gap: calc(var(--u) * 14); }
+.result-note .emblem { width: calc(var(--u) * 90); height: calc(var(--u) * 90); margin: calc(var(--u) * -3) 0; }
 .result-note + .result-note { margin-top: calc(var(--u) * -12); }
 
 .result-menu { display: grid; justify-items: start; margin-top: calc(var(--u) * 4); }

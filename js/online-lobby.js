@@ -3,7 +3,7 @@
  *
  *   const lobby = OnlineLobby.create(view, { onHost, onJoin(code), onFind, onLogin, onGuest(name), onPractice, onCancel, onMenu, onLeave });
  *   lobby.entry({ name, message }); // 로그인하지 않은 사람의 첫 화면
- *   lobby.home({ name, rating, guest, locked, status }); // locked: 튜토리얼을 마치지 않아 랭크가 잠긴 사람
+ *   lobby.home({ name, rating, emblem, guest, locked, status }); // emblem: 등급 그림의 주소. 손님은 없습니다. locked: 튜토리얼을 마치지 않아 랭크가 잠긴 사람
  *
  * 화면만 그립니다. 서버와 주고받는 일은 online.html이 합니다.
  */
@@ -19,6 +19,14 @@ const OnlineLobby = (() => {
         if (className) node.className = className;
         node.append(...children.filter(child => child !== null && child !== undefined));
         return node;
+    }
+
+    function picture(src) {
+        if (!src) return null;
+        const image = el('img', 'emblem');
+        image.src = src;
+        image.alt = '';
+        return image;
     }
 
     /** 버튼 자체는 움직이지 않고 안의 .face만 움직여서, 튀어 올라도 마우스가 벗어나지 않습니다. */
@@ -108,16 +116,16 @@ const OnlineLobby = (() => {
             if (!view.touched()) input.focus(); // 휴대폰에서는 화면 키보드가 버튼을 가리므로, 누를 때만 엽니다
         }
 
-        function home({ name, rating, guest, locked, status = '' }) {
+        function home({ name, rating, emblem, guest, locked, status = '' }) {
             const info = status
                 ? el('p', 'pill notice', status)
-                : el('p', 'pill', el('span', 'name', name), el('span', '', rating));
+                : el('p', 'pill', picture(emblem), el('span', 'name', name), el('span', '', rating));
             info.setAttribute('role', 'status');
             show('온라인 대결', { menu: true, onClick: onMenu },
                 [meat('middle'), dino('doux', 'left').node, dino('mort', 'right flip').node],
                 el('div', 'column',
                     menuButton('primary', '방 만들기', '코드를 보내 친구를 불러요', onHost),
-                    menuButton('', '코드로 들어가기', '친구가 보낸 코드를 넣어요', () => join({ name, rating, guest, locked })),
+                    menuButton('', '코드로 들어가기', '친구가 보낸 코드를 넣어요', () => join({ name, rating, emblem, guest, locked })),
                     guest
                         ? menuButton('', '랭크 게임', '로그인하면 할 수 있어요', onLogin)
                         : locked ? menuButton('', '랭크 게임', '먼저 랭크 연습을 끝내야 해요', onPractice)
