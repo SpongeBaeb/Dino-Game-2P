@@ -10,7 +10,7 @@
  *   Scenery.draw(ctx, match)              하늘, 화산, 언덕. 게임 좌표(800x450)로 그립니다.
  *                                         화면을 확대할 때를 위해 양옆으로 조금 넘치게 그립니다
  *   Scenery.tintGround(ctx, match, y, h)  땅을 그린 뒤 그 시간대의 빛을 입힙니다
- *   Scenery.darkness(match)               어두워진 정도 0~1. 벽과 공룡을 그만큼 또렷하게 그리는 데 씁니다
+ *   Scenery.darkness(match)               어두워진 정도 0~1. 공룡 둘레를 그만큼 밝히는 데 씁니다
  *   Scenery.busy(match)                   폭발이 화면 위쪽을 쓰는 동안 true. 시계를 잠깐 비켜 줍니다
  *   Scenery.loaded                        그림을 다 불러오면 끝나는 Promise
  *
@@ -224,7 +224,7 @@ const Scenery = (() => {
     }
 
     /**
-     * 어두워진 정도(낮 0, 노을 끝 .8, 밤 1). 벽과 공룡을 이만큼 더 또렷하게 그려서
+     * 어두워진 정도(낮 0, 노을 끝 .8, 밤 1). 공룡 둘레를 이만큼 밝혀서
      * 낮에 피하는 사람과 밤에 피하는 사람의 조건을 맞춥니다.
      */
     function darkness(match) {
