@@ -10,6 +10,9 @@
     <script src="/socket.io/socket.io.js"></script>
     <script src="js/game-rules.js"></script>
     <script src="js/fireball.js"></script>
+    <script src="js/walls.js"></script>
+    <script src="js/meats.js"></script>
+    <script src="js/skins.js"></script>
     <script src="js/game-view.js"></script>
     <script src="js/net-match.js"></script>
 </head>
@@ -107,30 +110,31 @@
             searching = false;
             leaveRoom();
             const other = you === 'p1' ? 'p2' : 'p1';
-            const keys = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], ok: ['Space', 'Enter', 'NumpadEnter'] };
+            const keys = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], ok: ['Space', 'Enter', 'NumpadEnter'], wall: ['KeyW', 'ArrowUp'], wallLabel: 'W', meat: ['KeyS', 'ArrowDown'], meatLabel: 'S' };
             let left = pickSeconds;
             const title = () => `캐릭터를 골라 주세요 (${left})`;
             const players = [
-                { id: you, label: '나', keys, hint: `상대는 ${names[other]} 님입니다. ←, →로 고르고 스페이스로 결정하세요. 한 번 더 누르면 취소됩니다.` },
+                { id: you, label: '나', slot: 'p1', keys, hint: `상대는 ${names[other]} 님입니다. ←, →로 고르고 스페이스로 결정하세요. 한 번 더 누르면 취소됩니다.` },
                 { id: other, label: '상대' }
             ];
             room = { you, names };
             room.picker = view.pickCharacters({
                 title: title(),
                 players,
+                onSkins(id, skins) { socket.emit('skins', skins); },
                 canPick(id, char) { socket.emit('pick', char); return false; }, // 확정과 취소는 서버가 합니다
                 canCancel() { socket.emit('unpick'); return false; }
             });
             room.timer = setInterval(() => { left = Math.max(0, left - 1); room.picker.setTitle(title()); }, 1000);
         }
 
-        function startMatch({ chars }) {
+        function startMatch({ chars, skins }) {
             clearInterval(room.timer);
             // 카운트다운이 흐르는 동안 마지막 선택 동작을 보여 준 뒤 닫습니다
             setTimeout(room.picker.close, GameView.PICK_SHOW_MS);
             view.resetEffects();
             const { you, names } = room;
-            const info = { chars, names, you, keys: { [you]: { up: 'W, ↑', down: 'S, ↓' } } };
+            const info = { chars, skins, names, you, keys: { [you]: { up: 'W, ↑', down: 'S, ↓' } } };
             const net = NetMatch.create({ player: you, send: input => socket.emit('input', input) });
             room.net = net;
             room.unbind = GameView.bindControls({

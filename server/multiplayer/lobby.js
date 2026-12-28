@@ -1,7 +1,7 @@
 /**
  * 온라인 대전의 흐름: 상대 찾기 → 캐릭터 선택 → 경기 → 결과
  *
- * 받는 이벤트: find, cancel, pick(char), unpick, input({ action, tick, seq }), leave
+ * 받는 이벤트: find, cancel, pick(char), unpick, skins({ wall, meat }), input({ action, tick, seq }), leave
  * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, idle, found, pick, unpick, pickRejected, start, snapshot, over, opponentLeft, replaced
  */
 const { performance } = require('perf_hooks');
@@ -12,6 +12,16 @@ const CHARACTERS = ['mort', 'doux', 'tard', 'vita'];
 const TICK_MS = 1000 / GameRules.RULES.TICKS_PER_SECOND;
 const PICK_SECONDS = 20;
 const RTT_EVERY_MS = 1000;
+
+/** 스킨은 모습일 뿐이라 이름의 모양만 확인합니다. 모르는 이름은 화면이 기본 스킨으로 그립니다. */
+function cleanSkins(skins) {
+    const out = {};
+    for (const kind of ['wall', 'meat']) {
+        const id = skins && skins[kind];
+        if (typeof id === 'string' && /^[a-z0-9-]{1,20}$/.test(id)) out[kind] = id;
+    }
+    return out;
+}
 
 /**
  * authenticate(token): { userId, username, mmr }를 돌려주거나 Error를 던집니다.
@@ -54,6 +64,10 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
             if (!socket.data.room) socket.emit('idle');
         });
         socket.on('pick', char => { if (socket.data.room) pick(socket.data.room, socket.data.player, char); });
+        socket.on('skins', skins => {
+            const room = socket.data.room;
+            if (room && !room.session) room.skins[socket.data.player] = cleanSkins(skins);
+        });
         socket.on('unpick', () => { if (socket.data.room) unpick(socket.data.room, socket.data.player); });
         socket.on('input', data => {
             const room = socket.data.room;
@@ -108,7 +122,7 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
     }
 
     function openRoom(p1, p2) {
-        const room = { sockets: { p1, p2 }, chars: {}, session: null, timer: null };
+        const room = { sockets: { p1, p2 }, chars: {}, skins: {}, session: null, timer: null };
         rooms.add(room);
         for (const player of ['p1', 'p2']) {
             const socket = room.sockets[player];
@@ -155,7 +169,7 @@ function attachLobby(io, { authenticate, saveResult, pickSeconds = PICK_SECONDS 
             onSnapshot: snapshot => broadcast(room, 'snapshot', snapshot),
             onFinish: match => finishMatch(room, match)
         });
-        broadcast(room, 'start', { chars: room.chars });
+        broadcast(room, 'start', { chars: room.chars, skins: room.skins });
         sendLag(room);
         room.session.sendSnapshot();
     }

@@ -6,7 +6,7 @@
  *   const view = GameView.mount(element);            // 무대(캔버스와 겹침 화면)를 만든다
  *   const picker = view.pickCharacters({ ... });     // 캐릭터 선택
  *   const game = view.play({ ... });                 // 한 컴퓨터에서 하는 경기(로컬, 싱글)
- *   view.draw(match, { chars, names, keys, you });   // 한 장면만 그리기(온라인). you는 내 쪽 표시
+ *   view.draw(match, { chars, skins, names, keys, you });   // 한 장면만 그리기(온라인). you는 내 쪽 표시
  */
 const GameView = (() => {
     'use strict';
@@ -35,7 +35,7 @@ const GameView = (() => {
         return img;
     }
     const images = {};
-    for (const name of [...CHARACTERS, 'background', 'explosion', 'wall', 'meat']) images[name] = loadImage(name);
+    for (const name of [...CHARACTERS, 'background', 'explosion']) images[name] = loadImage(name);
     const ready = img => img.complete && img.naturalWidth > 0;
 
     /** 잠깐 재생하는 움직임. 움직임 줄이기 설정에서는 재생하지 않습니다. */
@@ -254,9 +254,11 @@ const GameView = (() => {
             sprite(images[info.chars[GameRules.attackerId(match)]], attackerFrame, 64,
                 center(a) + shake, attackerY - 10, attackerFlip, 0, act.squash);
 
+            // 빼앗은 고기는 라운드가 끝날 때까지 빼앗긴 쪽의 고기 그대로입니다
+            const meat = skinsOf(info, GameRules.attackerId(match)).meat;
             drawMeat(match,
-                { img: images[info.chars[GameRules.attackerId(match)]], x: center(a) + shake, y: attackerY, frame: attackerFrame, flip: attackerFlip, squash: act.squash },
-                { img: images[info.chars[GameRules.runnerId(match)]], x: runnerX, y: runnerY, frame, flip: runnerFlip });
+                { img: images[info.chars[GameRules.attackerId(match)]], x: center(a) + shake, y: attackerY, frame: attackerFrame, flip: attackerFlip, squash: act.squash, meat },
+                { img: images[info.chars[GameRules.runnerId(match)]], x: runnerX, y: runnerY, frame, flip: runnerFlip, meat });
             if (scene) drawFeelings(match, scene, after, center(a), attackerY, runnerX, runnerY);
         }
 
@@ -314,7 +316,7 @@ const GameView = (() => {
         }
 
         /** 부딪힌 장애물이 터지는 모습. 불덩이는 폭발하고 벽은 벽돌 조각으로 부서집니다. */
-        function drawImpact(match) {
+        function drawImpact(match, info) {
             if (match.phase !== 'roundOver' || match.endReason !== 'hit' || match.phaseTick >= R.HIT_SHOW_TICKS) return;
             const s = slowTicks(match);
             const o = struck(match);
@@ -325,23 +327,9 @@ const GameView = (() => {
                 Fireball.burst(ctx, s * 1.2, GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2 - toward * 16, H - o.y - o.h / 2);
                 return;
             }
-            if (!ready(images.wall)) return;
-            ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            ctx.globalAlpha = Math.max(0, Math.min(1, (R.HIT_SHOW_TICKS - match.phaseTick) / 14));
-            const half = images.wall.naturalWidth / 2;
-            for (let i = 0; i < o.h / 5; i++) { // 10px 조각이 한 줄에 두 개
-                const column = i % 2, row = Math.floor(i / 2);
-                const wild = n => { const v = Math.sin((i + 1) * n) * 43758.5; return v - Math.floor(v); };
-                const px = x + column * 10 + 5 + toward * (1 + wild(12.9) * 4 - (column ? 0 : 2)) * s;
-                const py = Math.max(R.GROUND_Y + 5, o.y + row * 10 + 5 + (1 + wild(78.2) * 4) * s - .15 * s * s);
-                ctx.save();
-                ctx.translate(px, H - py);
-                ctx.rotate((wild(37.7) - .5) * .5 * s);
-                ctx.drawImage(images.wall, column * half, (row % 2) * half, half, half, -5, -5, 10, 10);
-                ctx.restore();
-            }
-            ctx.restore();
+            const alpha = Math.max(0, Math.min(1, (R.HIT_SHOW_TICKS - match.phaseTick) / 14));
+            Walls.shatter(ctx, skinsOf(info, GameRules.attackerId(match)).wall,
+                { x, base: H - o.y, w: o.w, h: o.h, flip: match.round === 2 }, s, toward, alpha);
         }
 
         // ---------- 고기가 넘어가는 장면 ----------
@@ -446,8 +434,8 @@ const GameView = (() => {
          */
         function drawBite(dino) {
             const { img, frame } = dino;
-            const meat = images.meat;
-            if (!ready(img) || !ready(meat)) return;
+            const meat = Meats.image(dino.meat);
+            if (!ready(img)) return;
             const drop = headDrop(frame);
             const copy = (sx, sy, sw, sh, x, y, w = sw, h = sh) =>
                 ctx.drawImage(img, frame * 24 + sx, sy + drop, sw, sh, x, y, w, h);
@@ -459,7 +447,7 @@ const GameView = (() => {
             ctx.translate(-12, -24 + drop);
             ctx.fillStyle = '#601a26';
             ctx.fillRect(13, 9, 5, 3);
-            ctx.drawImage(meat, 15, 10.5 - meat.naturalHeight / 2, meat.naturalWidth, meat.naturalHeight);
+            ctx.drawImage(meat, 15, 10.5 - meat.height / 2);
             copy(12, 4, 7, 4, 12, 4); // 고기 앞을 덮는 윗주둥이
             outline(13, 8, 6, 1);
             copy(15, 9, 1, 1, 12, 12, 5, 1); // 아래턱
@@ -484,15 +472,7 @@ const GameView = (() => {
             const y = fall.y;
             const turns = match.endReason === 'hit' ? 24 : 12; // 30도씩
             const angle = calm.matches ? 0 : Math.round(fall.p * turns) * Math.PI / 6 * (match.round === 2 ? 1 : -1);
-            const img = images.meat;
-            if (!ready(img)) return;
-            const w = img.naturalWidth * DOT, h = img.naturalHeight * DOT;
-            ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            ctx.translate(x, H - y);
-            ctx.rotate(angle);
-            ctx.drawImage(img, -w / 2, -h / 2, w, h);
-            ctx.restore();
+            Meats.draw(ctx, attacker.meat, x, H - y, angle);
         }
 
         /** 라운드가 끝났을 때 고기를 갖는 쪽. 비기면 null(땅에 떨어짐) */
@@ -510,7 +490,9 @@ const GameView = (() => {
             return match.obstacles.find(o => GameRules.overlaps(body, o)) || null;
         }
 
-        function drawObstacles(match) {
+        function skinsOf(info, player) { return Skins.clean(info.skins && info.skins[player]); }
+
+        function drawObstacles(match, info) {
             const spent = struck(match);
             const drift = spent ? slowTicks(match) : 0;
             for (const o of match.obstacles) {
@@ -521,11 +503,9 @@ const GameView = (() => {
                     Fireball.draw(ctx, match.tick, flip ? x + o.w : x, H - o.y, flip);
                     continue;
                 }
-                ctx.fillStyle = '#5a2f1e';
-                ctx.fillRect(x, H - o.y - o.h, o.w, o.h);
-                if (!ready(images.wall)) continue;
-                ctx.imageSmoothingEnabled = false;
-                for (let y = 0; y < o.h; y += 20) ctx.drawImage(images.wall, x, H - o.y - y - 20, o.w, 20);
+                // 솟은 뒤 지난 시간을 움직인 거리로 셈해, 온라인에서 장면이 건너뛰어도 이어집니다
+                const age = calm.matches ? 99 : (R.ATTACKER_X - o.w - o.x) / GameRules.obstacleSpeed(match, o);
+                Walls.draw(ctx, skinsOf(info, GameRules.attackerId(match)).wall, { x, base: H - o.y, w: o.w, h: o.h, age, flip: match.round === 2 });
             }
         }
 
@@ -628,11 +608,11 @@ const GameView = (() => {
             const fade = match.phase === 'roundOver' ? 1 - match.phaseTick / FADE_TICKS : match.phase === 'finished' ? 0 : 1;
             if (fade > 0) {
                 ctx.globalAlpha = fade;
-                drawObstacles(match);
+                drawObstacles(match, info);
                 ctx.globalAlpha = 1;
             }
             drawDinos(match, info);
-            drawImpact(match);
+            drawImpact(match, info);
             updateEffects(match);
             drawStamina(match);
             ctx.restore();
@@ -674,14 +654,16 @@ const GameView = (() => {
 
         /**
          * 캐릭터 선택.
-         * players: [{ id: 'p1', label: 'P1', keys: { left, right, ok }, hint: '설명' }]
+         * players: [{ id: 'p1', label: 'P1', keys: { left, right, ok, wall, meat }, hint: '설명', slot: 'p1' }]
          *          keys가 없는 사람은 다른 컴퓨터에 있거나 AI입니다.
+         *          keys.wall, keys.meat는 스킨을 다음 것으로 바꾸는 키이고, slot은 고른 스킨을 저장할 자리입니다(없으면 id).
+         * onSkins(id, skins): 스킨을 바꿀 때마다 부릅니다.
          * canPick(id, char): false를 돌려주면 확정을 보류합니다. 서버 응답 뒤 setReady로 확정합니다.
          * 모두 고르기 전에는 자기 카드를 다시 누르거나 결정 키를 다시 눌러 취소할 수 있습니다.
          * canCancel(id): false를 돌려주면 취소를 보류합니다. 서버 응답 뒤 setUnready로 취소합니다.
-         * onDone(chars): 모두 고르면 { p1: 'mort', p2: 'doux' } 모양으로 부릅니다.
+         * onDone(chars, skins): 모두 고르면 { p1: 'mort', p2: 'doux' }, { p1: { wall, meat } } 모양으로 부릅니다.
          */
-        function pickCharacters({ title = '캐릭터를 골라 주세요', players, canPick, canCancel, onDone }) {
+        function pickCharacters({ title = '캐릭터를 골라 주세요', players, canPick, canCancel, onSkins, onDone }) {
             const state = {};
             players.forEach((p, i) => { state[p.id] = { index: i, ready: false }; });
             const heading = el('h1', '', title);
@@ -726,6 +708,43 @@ const GameView = (() => {
                 cards.append(card);
                 return { card, face, body, tags, active: false, shown: null };
             });
+            // 스킨은 준비를 마친 뒤에도 경기가 시작되기 전까지 바꿀 수 있습니다
+            const skins = {}, skinRow = el('div', 'skins'), nextSkin = {};
+            for (const p of locals) {
+                const slot = p.slot || p.id;
+                skins[p.id] = Skins.load(slot);
+                const group = el('div', `skin-group ${p.id}`);
+                if (locals.length > 1) group.append(el('b', '', p.label));
+                nextSkin[p.id] = {};
+                for (const kind in Skins.KINDS) {
+                    const { label, art } = Skins.KINDS[kind];
+                    const button = el('button', `skin ${kind}`);
+                    button.type = 'button';
+                    button.tabIndex = -1;
+                    const picture = el('canvas'), name = el('strong');
+                    const words = el('span', 'words'), top = el('span', 'kind', label);
+                    if (p.keys[`${kind}Label`]) top.append(el('kbd', '', p.keys[`${kind}Label`]));
+                    words.append(top, name);
+                    button.append(picture, words);
+                    const show = () => {
+                        const id = skins[p.id][kind];
+                        art.paint(picture, id);
+                        name.textContent = art.SKINS.find(s => s.id === id).name;
+                    };
+                    nextSkin[p.id][kind] = () => {
+                        skins[p.id][kind] = Skins.next(kind, skins[p.id][kind]);
+                        Skins.save(slot, skins[p.id]);
+                        show();
+                        bounce(picture, HOP, 420);
+                        if (onSkins) onSkins(p.id, { ...skins[p.id] });
+                    };
+                    button.addEventListener('click', () => { button.blur(); nextSkin[p.id][kind](); });
+                    show();
+                    group.append(button);
+                }
+                skinRow.append(group);
+                if (onSkins) onSkins(p.id, { ...skins[p.id] });
+            }
             const hints = el('div', 'hints');
             players.filter(p => p.hint).forEach(p => hints.append(el('p', '', p.hint)));
 
@@ -772,7 +791,7 @@ const GameView = (() => {
                 window.removeEventListener('keydown', onKey);
                 const chars = {};
                 for (const p of players) chars[p.id] = CHARACTERS[state[p.id].index];
-                if (onDone) setTimeout(() => { if (!closed) { close(); onDone(chars); } }, PICK_SHOW_MS);
+                if (onDone) setTimeout(() => { if (!closed) { close(); onDone(chars, skins); } }, PICK_SHOW_MS);
             }
 
             const allReady = () => players.every(p => state[p.id].ready);
@@ -792,6 +811,12 @@ const GameView = (() => {
             function onKey(e) {
                 for (const p of players) {
                     if (!p.keys) continue;
+                    const kind = Object.keys(Skins.KINDS).find(k => [].concat(p.keys[k] || []).includes(e.code));
+                    if (kind) {
+                        e.preventDefault();
+                        if (!e.repeat) nextSkin[p.id][kind]();
+                        continue;
+                    }
                     if (state[p.id].ready) {
                         if (![].concat(p.keys.ok).includes(e.code)) continue;
                         e.preventDefault();
@@ -816,7 +841,7 @@ const GameView = (() => {
             }
 
             window.addEventListener('keydown', onKey);
-            showOverlay('picker', heading, cards, hints);
+            showOverlay('picker', heading, cards, skinRow, hints);
             render();
             return { setReady, setUnready, close, setTitle(value) { heading.textContent = value; } };
         }
@@ -828,9 +853,9 @@ const GameView = (() => {
          * onFinish(match): 두 라운드가 끝나면 부릅니다.
          * pauseButtons: 일시정지 창에 더할 버튼들
          */
-        function play({ chars, names, keys, controls, beforeTick, onFinish, pauseButtons = [] }) {
+        function play({ chars, skins, names, keys, controls, beforeTick, onFinish, pauseButtons = [] }) {
             const match = GameRules.createMatch();
-            const info = { chars, names, keys };
+            const info = { chars, skins, names, keys };
             previous = null;
             effects = [];
             hideOverlay();
