@@ -23,6 +23,7 @@ const initDatabase = async () => {
             await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ban_reason VARCHAR(255);`);
             await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT FALSE;`); // 리더보드에서 숨김
             await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS look JSONB NOT NULL DEFAULT '{}';`); // 꾸미기 (looks.js)
+            await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS tutorial_done BOOLEAN NOT NULL DEFAULT FALSE;`); // 랭크 튜토리얼을 마쳤는지
         } catch (e) { console.log('Column check skipped'); }
 
 

@@ -1,16 +1,13 @@
 /* 온라인 로비. 1280x720으로 그린 시안의 px 값을 그대로 쓰려고 --u(시안의 1px)를 곱합니다. */
-@font-face {
-    font-family: 'Black Han Sans';
-    src: url('../assets/fonts/black-han-sans.woff2') format('woff2');
-}
-
 .stage .overlay.online-lobby {
     --u: calc(100cqw / 1280);
     display: block;
     padding: 0;
     text-align: left;
     color: var(--ink);
-    font-family: 'Supply Center', 'Black Han Sans', sans-serif;
+    --pixel: Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    font: 700 1em/1 var(--pixel);
+    -webkit-text-stroke: .04em currentColor; /* Galmuri는 가늘어서 같은 색 테두리로 굵게 합니다 */
     background: #3f9df5 url('../assets/menu/meadow.webp') right top / calc(var(--u) * 1500) auto no-repeat;
 }
 
@@ -30,12 +27,13 @@
     position: absolute;
     left: calc(var(--u) * 72);
     top: calc(var(--u) * 58);
-    font: 400 calc(var(--u) * 64) / 1 'Black Han Sans', sans-serif;
+    /* 'Galmuri Title'에서는 결, 를 같은 글자의 받침이 뭉개져서, 제목도 Galmuri를 굵게 해 씁니다 */
+    font: 700 calc(var(--u) * 64) / 1 var(--pixel);
     letter-spacing: calc(var(--u) * 1);
     white-space: nowrap;
     color: #ffd23f;
-    -webkit-text-stroke: calc(var(--u) * 10) var(--ink);
-    paint-order: stroke fill;
+    -webkit-text-stroke: .07em #ffd23f;
+    text-shadow: calc(var(--u) * 5) 0 0 var(--ink), calc(var(--u) * -5) 0 0 var(--ink), 0 calc(var(--u) * 5) 0 var(--ink), 0 calc(var(--u) * -5) 0 var(--ink), calc(var(--u) * 4) calc(var(--u) * 4) 0 var(--ink), calc(var(--u) * -4) calc(var(--u) * 4) 0 var(--ink), calc(var(--u) * 4) calc(var(--u) * -4) 0 var(--ink), calc(var(--u) * -4) calc(var(--u) * -4) 0 var(--ink);
 }
 
 .stage .online-lobby p { font-size: calc(var(--u) * 22); line-height: calc(var(--u) * 28); }
@@ -94,6 +92,8 @@
 }
 .online-lobby .corner .face { height: calc(var(--u) * 52); font-size: calc(var(--u) * 20); }
 
+.stage .online-lobby .corner.practice { right: calc(var(--u) * 246); }
+
 /* 첫 화면의 버튼들 */
 .online-lobby .column {
     position: absolute;
@@ -113,7 +113,7 @@
     padding: 0 calc(var(--u) * 28);
 }
 .online-lobby .menu.primary .face { height: calc(var(--u) * 104); }
-.online-lobby .menu strong { font-weight: 400; font-size: calc(var(--u) * 27); }
+.online-lobby .menu strong { font-size: calc(var(--u) * 27); -webkit-text-stroke-width: .07em; }
 .online-lobby .menu.primary strong { font-size: calc(var(--u) * 34); }
 .online-lobby .menu small { font-size: calc(var(--u) * 18); color: #48637f; }
 .online-lobby .menu.primary small { color: #fff; }
@@ -161,8 +161,8 @@
     place-items: center;
     border-radius: calc(var(--u) * 12);
     background: #fff3c4;
-    font-size: calc(var(--u) * 66);
-    line-height: 1;
+    font: 700 calc(var(--u) * 66)/1 'Supply Center', var(--pixel);
+    -webkit-text-stroke: 0;
     box-shadow: 0 calc(var(--u) * 6) 0 #d9b64a;
     user-select: text;
 }
@@ -178,14 +178,14 @@
     background: #fff3c4;
     box-shadow: 0 calc(var(--u) * 6) 0 #d9b64a;
     color: var(--ink);
-    font: 400 calc(var(--u) * 32) / 1 'Black Han Sans', sans-serif;
+    font: 700 calc(var(--u) * 32) / 1 var(--pixel);
     text-align: center;
     outline: 0;
 }
 .online-lobby .nickname:focus { box-shadow: 0 0 0 calc(var(--u) * 4) #1c6fd1, 0 calc(var(--u) * 6) 0 calc(var(--u) * 4) #124a8c; }
 .online-lobby .nickname::placeholder { color: #8a7430; }
 
-.stage .online-lobby .note { font-family: 'Black Han Sans', sans-serif; font-size: calc(var(--u) * 19); color: #48637f; }
+.stage .online-lobby .note { font-size: calc(var(--u) * 19); color: #48637f; }
 .stage .online-lobby .note.wrong { color: #b3261e; }
 
 .online-lobby .waiting { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 14); }
@@ -212,8 +212,8 @@
     place-items: center;
     border-radius: calc(var(--u) * 14);
     background: #ffd23f;
-    font-size: calc(var(--u) * 58);
-    line-height: 1;
+    font: 700 calc(var(--u) * 58)/1 'Supply Center', var(--pixel);
+    -webkit-text-stroke: 0;
     box-shadow: 0 calc(var(--u) * 6) 0 #c99a12;
 }
 
@@ -321,7 +321,7 @@
     position: absolute;
     left: calc(var(--u) * 205);
     top: calc(var(--u) * -14);
-    font: 400 calc(var(--u) * 64) / 1 'Black Han Sans', sans-serif;
+    font: 700 calc(var(--u) * 64) / 1 'Galmuri Title', var(--pixel);
     color: #ffd23f;
     -webkit-text-stroke: calc(var(--u) * 10) var(--ink);
     paint-order: stroke fill;

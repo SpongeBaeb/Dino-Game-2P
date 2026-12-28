@@ -3,12 +3,21 @@
  * 그림 한 도트는 10px입니다. 공룡의 상태는 js/account.js가 .dino-spot의 클래스로 바꿉니다.
  */
 @font-face {
-    font-family: 'Black Han Sans';
-    src: url('../assets/fonts/black-han-sans.woff2') format('woff2');
+    font-family: 'Galmuri Title';
+    src: url('../assets/guide/Galmuri11-Bold.woff2') format('woff2');
+    font-weight: 700;
+}
+
+@font-face {
+    font-family: Galmuri;
+    src: url('../assets/guide/Galmuri14.woff2') format('woff2');
+    font-weight: 700;
 }
 
 .account-page {
-    font-family: 'Black Han Sans', sans-serif;
+    font-family: Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    font-weight: 700;
+    -webkit-text-stroke: .04em currentColor; /* Galmuri는 가늘어서 같은 색 테두리로 굵게 합니다 */
 }
 
 .account-page .hills {
@@ -18,12 +27,12 @@
 .account-page h1 {
     left: 72px;
     top: 52px;
-    font-size: 64px;
+    /* 'Galmuri Title'에서는 결, 를 같은 글자의 받침이 뭉개져서, 제목도 Galmuri를 굵게 해 씁니다 */
+    font: 700 64px/1 Galmuri, sans-serif;
     letter-spacing: 0;
     white-space: nowrap;
-    text-shadow: none;
-    -webkit-text-stroke: 10px #12304f;
-    paint-order: stroke fill;
+    -webkit-text-stroke: .07em #ffd23f;
+    text-shadow: 5px 0 0 #12304f, -5px 0 0 #12304f, 0 5px 0 #12304f, 0 -5px 0 #12304f, 4px 4px 0 #12304f, -4px 4px 0 #12304f, 4px -4px 0 #12304f, -4px -4px 0 #12304f;
 }
 
 .account-page .back {
@@ -268,8 +277,7 @@
 .dino-spot .bang {
     left: 206px;
     top: -30px;
-    font-size: 64px;
-    line-height: 1;
+    font: 700 64px/1 'Galmuri Title', Galmuri, sans-serif;
     color: #ffd23f;
     -webkit-text-stroke: 10px #12304f;
     paint-order: stroke fill;

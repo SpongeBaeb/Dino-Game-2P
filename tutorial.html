@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DinoJam - 랭크 연습</title>
+    <link rel="stylesheet" href="css/game-view.css">
+    <link rel="stylesheet" href="css/sound.css">
+    <link rel="stylesheet" href="css/settings.css">
+    <script src="js/pixels.js"></script>
+    <script src="js/game-rules.js"></script>
+    <script src="js/settings.js"></script>
+    <script src="js/keycap.js"></script>
+    <script src="js/settings-window.js"></script>
+    <script src="js/fireball.js"></script>
+    <script src="js/walls.js"></script>
+    <script src="js/meats.js"></script>
+    <script src="js/skins.js"></script>
+    <script src="js/scenery.js"></script>
+    <script src="js/versus.js"></script>
+    <script src="js/campfire.js"></script>
+    <script src="js/puff.js"></script>
+    <script src="js/sound-effects.js"></script>
+    <script src="js/sound.js"></script>
+    <script src="js/music-tracks.js"></script>
+    <script src="js/music.js"></script>
+    <script src="js/match-sound.js"></script>
+    <script src="js/game-view.js"></script>
+    <script src="js/single-ai.js"></script>
+    <script src="js/tutorial.js"></script>
+    <script src="js/tutorial-record.js"></script>
+</head>
+
+<body class="game-page">
+    <main id="stage"></main>
+    <script>
+        const view = GameView.mount(document.getElementById('stage'));
+        const go = (label, href, more) => ({ label, onClick: () => { location.href = href; }, ...more });
+        const toMenu = go('메인 메뉴', 'index.html');
+        const chars = { p1: 'mort', p2: 'doux' };
+        const skins = Skins.shareMeat({ p1: Skins.load('p1'), p2: Skins.random() }, 'p1');
+        const common = { chars, skins, hands: { p1: ['p1', 'p2'] }, touchPlayer: 'p1' };
+
+        function lessons() {
+            view.play({
+                ...common, names: {}, course: Tutorial.create(),
+                pauseButtons: [{ label: '처음부터', onClick: () => location.reload() }, toMenu],
+                onFinish: practice
+            });
+        }
+
+        /** 배운 것으로 하는 연습 경기. 이기든 지든 두 라운드를 마치면 랭크가 열립니다 */
+        function practice() {
+            const ai = SingleAI.create('easy');
+            const names = { p1: '나', p2: '연습 상대' };
+            view.play({
+                ...common, names, pauseButtons: [toMenu],
+                beforeTick(match) {
+                    for (const action of ai.think(match)) GameRules.input(match, 'p2', action);
+                },
+                onFinish(match) { finish(match, names); }
+            });
+        }
+
+        function finish(match, names) {
+            const again = { label: '연습 경기 다시', onClick: practice };
+            const result = view.showResult({
+                winner: GameRules.winner(match), you: 'p1', chars, skins, names, scores: match.scores,
+                title: '연습 끝!', notes: ['저장하고 있습니다.'], buttons: [{ ...again, primary: true }, toMenu]
+            });
+            async function save() {
+                const saved = await TutorialRecord.finish();
+                result.update({
+                    saved: {
+                        notes: ['랭크가 열렸습니다!', '이기면 MMR이 오르고 지면 내려갑니다.'],
+                        buttons: [go('랭크 하러 가기', 'online.html', { primary: true }), again, toMenu]
+                    },
+                    guest: {
+                        notes: ['랭크는 로그인하면 할 수 있습니다.'],
+                        buttons: [go('로그인', 'login.html', { primary: true }), go('회원가입', 'register.html'), toMenu]
+                    },
+                    failed: {
+                        notes: ['연습을 마친 것을 저장하지 못했습니다.'],
+                        buttons: [{ label: '다시 저장', primary: true, onClick: save }, toMenu]
+                    }
+                }[saved]);
+            }
+            save();
+        }
+
+        lessons();
+    </script>
+</body>
+
+</html>

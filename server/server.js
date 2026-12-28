@@ -66,7 +66,7 @@ const lobby = attachLobby(io, {
         const user = await User.findById(userId);
         if (!user) throw new Error('unauthorized');
         if (user.is_banned) throw new Error('banned');
-        return { userId: user.id, username: user.username, mmr: user.mmr };
+        return { userId: user.id, username: user.username, mmr: user.mmr, needsTutorial: !await User.finishedTutorial(user.id) };
     },
 
     playedToday: (p1, p2) => Match.countToday(p1.userId, p2.userId),

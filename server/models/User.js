@@ -38,6 +38,23 @@ const User = {
         );
         return result.rows[0];
     },
+
+    // 랭크를 할 수 있는지. 튜토리얼이 생기기 전에 이미 랭크를 해 본 사람은 마친 것으로 칩니다
+    async finishedTutorial(userId) {
+        const result = await db.query(
+            `SELECT tutorial_done OR EXISTS (SELECT 1 FROM match_history WHERE u.id IN (player1_id, player2_id)) AS done
+            FROM users u WHERE u.id = $1`,
+            [userId]
+        );
+        return Boolean(result.rows[0]?.done);
+    },
+
+    // 없는 계정이면 false
+    async finishTutorial(userId) {
+        const result = await db.query('UPDATE users SET tutorial_done = TRUE WHERE id = $1', [userId]);
+        return result.rowCount > 0;
+    },
+
     // Verify password
     async verifyPassword(password, passwordHash) {
         return await bcrypt.compare(password, passwordHash);

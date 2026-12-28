@@ -626,3 +626,8 @@ body.game-page:has(.stage.touch .touch-controls) {
     border-radius: calc(var(--u) * 10);
     font-size: calc(var(--u) * 22);
 }
+
+/* 튜토리얼: 위쪽 가운데에 수업 안내판이 있으므로 단추는 양 끝으로 보내고, 누르는 법도 안내판이 알려 줍니다 */
+.touch-controls.lesson .touch-guide { display: none; }
+.stage .touch-controls.lesson .pause-btn { right: calc(var(--u) * 24); }
+.stage.touch:has(.touch-controls.lesson) .sound-buttons { right: auto; left: calc(var(--u) * 24); }

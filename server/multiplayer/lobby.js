@@ -3,7 +3,7 @@
  * 친구 방은 4글자 코드로 만나며, 결과를 저장하지 않아 MMR이 바뀌지 않습니다. 끝나면 둘 다 원할 때 한 판 더 합니다.
  * 모르는 상대와의 경기도 같은 상대와는 하루 RATED_PER_DAY판까지만 저장합니다. 그 뒤에는 친구 방처럼 저장하지 않습니다.
  *
- * 가입하지 않은 손님은 친구 방만 쓸 수 있습니다.
+ * 가입하지 않은 손님과 랭크 튜토리얼을 마치지 않은 사람은 친구 방만 쓸 수 있습니다.
  *
  * 받는 이벤트: find, host, join(code), again, cancel, pick(char), unpick, skins({ wall, meat }), input({ action, tick, seq }), leave
  * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, unpick, pickRejected, start, snapshot, over, mustWait({ seconds }), againAsked, againGone, opponentLeft, replaced, banned
@@ -41,7 +41,7 @@ function cleanSkins(skins) {
 }
 
 /**
- * authenticate(auth): 접속할 때 보낸 { token } 또는 { guest: 닉네임, key }로 { userId, username, mmr, guest }를 돌려주거나 Error를 던집니다.
+ * authenticate(auth): 접속할 때 보낸 { token } 또는 { guest: 닉네임, key }로 { userId, username, mmr, guest, needsTutorial }를 돌려주거나 Error를 던집니다.
  * playedToday(p1, p2): 두 사람이 오늘 저장한 경기 수를 돌려줍니다.
  * saveResult({ p1, p2, winner, seconds }): 결과를 저장하고 { p1: { mmr, games }, p2: { mmr, games } }를 돌려줍니다. 새 MMR과, 이 경기까지 저장한 경기 수입니다.
  */
@@ -73,11 +73,12 @@ function attachLobby(io, {
             older.emit('replaced');
             older.disconnect(true);
         }
-        socket.emit('me', { username: user.username, mmr: user.mmr, guest: Boolean(user.guest) });
+        socket.emit('me', { username: user.username, mmr: user.mmr, guest: Boolean(user.guest), needsTutorial: Boolean(user.needsTutorial) });
         measureRtt(socket);
         const measuring = setInterval(() => measureRtt(socket), RTT_EVERY_MS);
 
         socket.on('find', () => {
+            if (user.needsTutorial) return; // 튜토리얼을 마치면 화면이 새로 접속하므로 그때 다시 확인합니다
             if (user.guest) return; // 임시 계정을 계속 만들어 MMR을 올리지 못하게 합니다
             if (socket.data.room || queue.some(q => q.socket === socket)) return;
             const seconds = secondsToWait(user.userId);

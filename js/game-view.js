@@ -1107,6 +1107,7 @@ const GameView = (() => {
             const quake = Scenery.screenShake(match); // 점수판과 글자는 아래에서 따로 그려 흔들리지 않습니다
             ctx.translate(quake.x, quake.y);
             drawScenery(match);
+            if (info.course) drawFreeze(info.course.look());
             drawDust(match);
             for (const light of Scenery.backlight(match)) drawDinos(match, info, light);
             // 라운드가 끝나면 장애물은 고기가 날아가기 전에 사라집니다
@@ -1121,9 +1122,98 @@ const GameView = (() => {
             updateEffects(match, info);
             drawStamina(match);
             ctx.restore();
+            if (info.course) return drawLesson(match, info, info.course.look());
             drawHud(match, info);
             if (match.phase === 'countdown') drawCountdown(match, info);
             if (match.phase === 'roundOver' && afterShow(match) >= 0) drawRoundOver(match, info);
+        }
+
+        // ---------- 튜토리얼 ----------
+
+        /** 시간이 멈춘 동안 배경만 어둡게 해 공룡과 장애물이 도드라지게 합니다 */
+        function drawFreeze({ frozen }) {
+            if (!frozen) return;
+            ctx.fillStyle = 'rgba(20,40,63,.5)';
+            ctx.fillRect(-W, -H, W * 3, H * 3);
+        }
+
+        /** 점수판 대신 놓는 수업 안내판, 머리 위의 눌러야 할 키, 칭찬, 다음 수업으로 넘어가는 장막 */
+        function drawLesson(match, info, look) {
+            const { lesson, clock, cheer, wipe } = look;
+            const keys = info.keys.p1;
+            const beat = clock % 60;
+            // 2단 점프는 두 번, 꾹 누르는 동작은 길게, 나머지는 톡 누르는 시범을 되풀이합니다
+            const pressed = calm.matches ? false : lesson.hold ? beat >= 10 && beat < 50 : beat >= 10 && beat < 20 || lesson.id === 'double' && beat >= 30 && beat < 40;
+
+            const runner = lesson.role === 'runner';
+            const action = look.prompt || (look.holding ? 'down' : null);
+            if (action) {
+                const body = runner ? match.runner : match.attacker;
+                const cx = GameRules.screenX(match, body.x, R.BODY) + R.BODY / 2, width = Versus.rowWidth(keys[action]) - 6;
+                const down = look.holding || (match.attacker.charging && !runner ? !GameRules.bigWallReady(match) : pressed);
+                Versus.keyRow(ctx, keys[action], Math.max(12, cx - width / 2), H - body.y - (runner ? 128 : 140), down);
+            }
+
+            drawLessonPlate(look, keys, pressed);
+            if (cheer >= 0) {
+                const pop = calm.matches ? 1 : 1 + .5 * Math.sin(Math.PI * Math.min(1, cheer / 14)) * (1 - cheer / 100);
+                text('좋아!', W / 2, 200, 52 * pop, { color: YELLOW, font: PIXEL_TITLE, outline: COLORS.ink, outlineWidth: 14 });
+            }
+            if (wipe > 0) {
+                ctx.fillStyle = COLORS.ink;
+                ctx.globalAlpha = calm.matches ? 1 - Math.abs(1 - 2 * wipe) : 1;
+                ctx.beginPath(); // 비스듬한 장막이 왼쪽에서 들어와 오른쪽으로 빠집니다
+                const x = calm.matches ? -120 : -W - 240 + (W + 120) * 2 * wipe;
+                for (const [px, py] of [[x + 120, 0], [x + W + 240, 0], [x + W + 120, H], [x, H]]) ctx.lineTo(px, py);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        /** 키캡, 동작 이름, 성공할 때마다 채워지는 고기. 맨 아래 띠는 전체 수업에서 어디쯤인지입니다 */
+        function drawLessonPlate({ lesson, index, count, done }, keys, pressed) {
+            const GAP = 14, PIP = 36, both = lesson.keys.length > 1;
+            const parts = [];
+            const word = (value, size, color, font) => {
+                ctx.font = `700 ${size}px ${font || PIXEL}`;
+                return { w: ctx.measureText(value).width, paint: (x, y) => text(value, x, y, size, { color, font, align: 'left' }) };
+            };
+            const caps = action => ({ w: Versus.rowWidth(keys[action]) - 6, paint: x => Versus.keyRow(ctx, keys[action], x, 23, pressed) });
+            if (both) {
+                parts.push(word(lesson.word, 26, YELLOW));
+                for (const action of lesson.keys) parts.push(caps(action), word(TOUCH_ACTIONS[lesson.role][action][1], 20, '#fff'));
+            } else {
+                const name = word(lesson.word, 26, YELLOW), how = lesson.how && word(lesson.how, 15, CREAM);
+                parts.push(caps(lesson.keys[0]), {
+                    w: Math.max(name.w, how ? how.w : 0),
+                    paint(x, y) {
+                        name.paint(x, how ? y - 9 : y);
+                        if (how) how.paint(x, y + 14);
+                    }
+                });
+            }
+            parts.push({
+                w: lesson.goal * PIP,
+                paint(x, y) {
+                    for (let i = 0; i < lesson.goal; i++) {
+                        ctx.globalAlpha = i < done ? 1 : .25;
+                        Meats.draw(ctx, Meats.SKINS[0].id, x + PIP * (i + .5), y);
+                    }
+                    ctx.globalAlpha = 1;
+                }
+            });
+            const w = parts.reduce((sum, part) => sum + part.w + GAP, GAP), left = (W - w) / 2;
+            plate(left, 17, w, 66, COLORS.ink, CREAM);
+            let x = left + GAP;
+            for (const part of parts) {
+                part.paint(x, 46);
+                x += part.w + GAP;
+            }
+            const step = (w - 2 * GAP + 4) / count;
+            for (let i = 0; i < count; i++) {
+                ctx.fillStyle = i < index || (i === index && done >= lesson.goal) ? YELLOW : i === index ? CREAM : '#3a5573';
+                ctx.fillRect(left + GAP + i * step, 74, step - 4, 4);
+            }
         }
 
         // ---------- 겹침 화면 ----------
@@ -1763,17 +1853,22 @@ const GameView = (() => {
          * beforeTick(match): 매 틱 직전에 부릅니다. AI가 여기서 GameRules.input을 넣습니다.
          * onFinish(match): 두 라운드가 끝나면 부릅니다.
          * pauseButtons: 일시정지 창에 더할 버튼들
+         * course: 튜토리얼의 수업(tutorial.js). 주면 새 경기 대신 이것이 p1의 입력을 받고 경기를 진행합니다
          */
-        function play({ chars, skins, names, hands, beforeTick, onFinish, pauseButtons = [], touchPlayer }) {
-            const match = GameRules.createMatch();
-            const info = { chars, skins, names };
+        function play({ chars, skins, names, hands, beforeTick, onFinish, pauseButtons = [], touchPlayer, course }) {
+            const match = course ? course.match : GameRules.createMatch();
+            const info = { chars, skins, names, course };
+            let moving = true; // 수업이 시간을 멈춘 동안에는 틱 사이의 움직임도 그리지 않습니다
             previous = null;
             effects = [];
             dust = [];
             hideOverlay();
 
             // 멈춘 동안 뗀 키도 알려야 이어 할 때 계속 누른 것으로 남지 않습니다
-            const onInput = (player, action) => { if (!loop.paused() || action === 'release') GameRules.input(match, player, action); };
+            const onInput = (player, action) => {
+                if (loop.paused() && action !== 'release') return;
+                if (course) course.input(action); else GameRules.input(match, player, action);
+            };
             let unbind = () => {}, keyLabels;
             /** 설정에서 고른 키를 경기와 화면의 안내에 적용합니다 */
             function useKeys() {
@@ -1788,7 +1883,7 @@ const GameView = (() => {
             let upBtn = null;
             let downBtn = null;
             if (touchPlayer) {
-                touchEl = el('div', 'touch-controls');
+                touchEl = el('div', course ? 'touch-controls lesson' : 'touch-controls');
                 upBtn = el('button', 'touch-btn up');
                 downBtn = el('button', 'touch-btn down');
                 // 버튼 하나가 화면 절반을 덮고, 그 안에 테두리·안내판·아래쪽 큰 버튼을 그립니다
@@ -1861,10 +1956,10 @@ const GameView = (() => {
             const loop = createLoop({
                 tick() {
                     if (beforeTick) beforeTick(match);
-                    GameRules.step(match);
+                    if (course) moving = course.step(); else GameRules.step(match);
                 },
                 frame(part) {
-                    if (match.phase !== 'finished') draw(match, info, part); // 끝난 틱을 그리면 결과 화면 직전에 한 장면이 번쩍입니다
+                    if (match.phase !== 'finished') draw(match, info, moving ? part : 0); // 끝난 틱을 그리면 결과 화면 직전에 한 장면이 번쩍입니다
                     syncTouch();
                     if (match.phase !== 'finished') return;
                     stop();

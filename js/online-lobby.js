@@ -1,9 +1,9 @@
 /**
  * 온라인 대전의 로비 화면: 손님 닉네임 정하기, 첫 화면, 방 만들고 기다리기, 코드로 들어가기, 상대 찾기, 친구가 들어온 장면
  *
- *   const lobby = OnlineLobby.create(view, { onHost, onJoin(code), onFind, onLogin, onGuest(name), onCancel, onMenu, onLeave });
+ *   const lobby = OnlineLobby.create(view, { onHost, onJoin(code), onFind, onLogin, onGuest(name), onPractice, onCancel, onMenu, onLeave });
  *   lobby.entry({ name, message }); // 로그인하지 않은 사람의 첫 화면
- *   lobby.home({ name, rating, guest, status });
+ *   lobby.home({ name, rating, guest, locked, status }); // locked: 튜토리얼을 마치지 않아 랭크가 잠긴 사람
  *
  * 화면만 그립니다. 서버와 주고받는 일은 online.html이 합니다.
  */
@@ -68,7 +68,7 @@ const OnlineLobby = (() => {
         }
     }
 
-    function create(view, { onHost, onJoin, onFind, onLogin, onGuest, onCancel, onMenu, onLeave }) {
+    function create(view, { onHost, onJoin, onFind, onLogin, onGuest, onPractice, onCancel, onMenu, onLeave }) {
         let joining = null; // 코드 입력 화면이 열려 있을 때만 있습니다
 
         function show(title, corner, actors, ...content) {
@@ -76,7 +76,7 @@ const OnlineLobby = (() => {
             const scene = el('div', 'scene', el('div', 'ground'), ...actors);
             scene.setAttribute('aria-hidden', 'true');
             view.showOverlay('online-lobby', scene, el('h1', '', title),
-                button('corner', corner.onClick, corner.label), ...content);
+                button('corner', corner.onClick, corner.label), ...content.filter(Boolean));
         }
 
         const menuButton = (className, title, note, onClick) =>
@@ -107,7 +107,7 @@ const OnlineLobby = (() => {
             input.focus();
         }
 
-        function home({ name, rating, guest, status = '' }) {
+        function home({ name, rating, guest, locked, status = '' }) {
             const info = status
                 ? el('p', 'pill notice', status)
                 : el('p', 'pill', el('span', 'name', name), el('span', '', rating));
@@ -116,11 +116,13 @@ const OnlineLobby = (() => {
                 [meat('middle'), dino('doux', 'left').node, dino('mort', 'right flip').node],
                 el('div', 'column',
                     menuButton('primary', '방 만들기', '코드를 보내 친구를 불러요', onHost),
-                    menuButton('', '코드로 들어가기', '친구가 보낸 코드를 넣어요', () => join({ name, rating, guest })),
+                    menuButton('', '코드로 들어가기', '친구가 보낸 코드를 넣어요', () => join({ name, rating, guest, locked })),
                     guest
-                        ? menuButton('', '아무나와 대결', '로그인하면 할 수 있어요', onLogin)
-                        : menuButton('', '아무나와 대결', '실력이 비슷한 상대를 찾아요', onFind),
-                    info));
+                        ? menuButton('', '랭크 게임', '로그인하면 할 수 있어요', onLogin)
+                        : locked ? menuButton('', '랭크 게임', '먼저 랭크 연습을 끝내야 해요', onPractice)
+                        : menuButton('', '랭크 게임', '비슷한 실력과 겨루고 등급을 올려요', onFind),
+                    info),
+                locked ? null : button('corner practice', onPractice, '랭크 연습'));
         }
 
         function hosting(code) {
