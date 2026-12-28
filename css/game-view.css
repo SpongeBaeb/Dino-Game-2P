@@ -116,7 +116,14 @@ body.game-page {
 /* 캐릭터 선택 */
 .picker { color: #fff; }
 /* 고른 공룡이 뛰어올라도 제목에 닿지 않는 간격 */
-.stage .picker h1 { margin-bottom: 2.6cqw; }
+.stage .picker h1 {
+    margin-bottom: 2.6cqw;
+    color: #ffd23f;
+    font-family: 'Galmuri Title', var(--pixel);
+    -webkit-text-stroke: .24em var(--ink);
+    paint-order: stroke fill;
+}
+.stage .picker .note { font-family: var(--pixel); -webkit-text-stroke: .05em currentColor; }
 
 /* 두 선수의 테두리가 나란히 있어도 닿지 않는 간격 */
 .picker .cards { display: flex; gap: 3.6cqw; }
@@ -288,8 +295,8 @@ body.game-page {
 .picker .kind { font-size: 1.35cqw; color: #fff6dc; }
 .picker .skin strong { font-size: 1.7cqw; }
 
-/* 결과 창과 일시정지 창. --u는 1280 너비 화면의 1px입니다 */
-.stage .overlay.result, .stage .overlay.pause {
+/* 결과 창, 일시정지 창, 안내 창. --u는 1280 너비 화면의 1px입니다 */
+.stage .overlay.result, .stage .overlay.pause, .stage .overlay.notice {
     --u: calc(100cqw / 1280);
     --pixel: Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
     --edge: 0 calc(var(--u) * -4) 0 #0a1626, 0 calc(var(--u) * 4) 0 #0a1626, calc(var(--u) * -4) 0 0 #0a1626, calc(var(--u) * 4) 0 0 #0a1626;
@@ -374,7 +381,7 @@ body.game-page {
 .result-card .dot-buttons.pairs { grid-template-columns: 1fr 1fr; width: calc(var(--u) * 440); }
 .result-card .dot-buttons.pairs .dot-button { padding-inline: 0; }
 
-.pause-panel {
+.pause-panel, .notice-panel {
     position: absolute;
     left: calc(var(--u) * 400);
     top: calc(var(--u) * 144);
@@ -390,6 +397,17 @@ body.game-page {
 }
 
 .pause-panel .dot-title { font-size: calc(var(--u) * 76); }
+
+/* 제목 길이가 달라도 자리와 크기가 그대로라, 연결 상태가 바뀔 때 창이 출렁이지 않습니다 */
+.notice-panel {
+    left: calc(var(--u) * 250);
+    width: calc(var(--u) * 780);
+    height: calc(var(--u) * 316);
+    gap: calc(var(--u) * 30);
+}
+.notice-panel .dot-title { font-size: calc(var(--u) * 54); }
+.stage .notice-panel p { font-size: calc(var(--u) * 26); line-height: 1.3; -webkit-text-stroke: .05em currentColor; }
+.notice-panel .dot-buttons { margin-top: calc(var(--u) * 6); }
 
 @media (prefers-reduced-motion: reduce) {
     .result-card .dot-title { animation: none; }
