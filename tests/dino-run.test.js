@@ -11,12 +11,12 @@ function play(run) {
     const me = run.runner;
     const next = run.obstacles.filter(o => o.x + o.w > me.x).sort((a, b) => a.x / (run.speed + a.extra) - b.x / (run.speed + b.extra))[0];
     const time = next ? (next.x - me.x - R.BODY) / (run.speed + next.extra) : Infinity;
-    if (next && next.type === 'bullet' && time < 12) {
+    if (next && next.y === 70 && time < 12) {
         if (!me.sliding) D.input(run, 'down');
         return;
     }
     if (me.sliding) D.input(run, 'release');
-    if (!next || next.type === 'bullet') return;
+    if (!next || next.y >= 70) return;
     if (next.h > R.SMALL_WALL_H) {
         if (me.jumps === 0 && time < 38) D.input(run, 'up');
         else if (me.jumps === 1 && me.vy <= 1 && time < 20) D.input(run, 'up');

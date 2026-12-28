@@ -12,6 +12,8 @@
 | `versus.js` | 경기 시작 전 카운트다운의 대결 화면. 역할과 조작 키를 보여 준다. 키캡은 `tools/bake-guide.py`로 굽는다 |
 | `campfire.js` | 결과 창의 모닥불 장면과 이긴 쪽 색의 왼쪽 판. 표정 그림은 `tools/bake-faces.py`로 굽는다 |
 | `dino-run.js` | 서버와 연결이 끊긴 동안 혼자 하는 달리기의 규칙. 그리기는 `game-view.js`의 `showOffline` |
+| `pterosaur.js` | 그 달리기에 나오는 익룡의 그림 |
+| `puff.js` | 더블 점프할 때 꽁무니에서 나오는 방귀 구름 |
 | `net-match.js` | 온라인 대전 화면이 서버와 경기를 맞추는 코드 |
 | `single-ai.js` | 싱글 플레이의 AI 상대와 난이도 |
 | `level-picker.js` | 싱글 플레이의 난이도 고르기 화면 |

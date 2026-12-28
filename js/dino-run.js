@@ -17,14 +17,16 @@
     const R = GameRules.RULES;
     const MIN_SPEED = 5.5, MAX_SPEED = 11, SPEED_UP = .0012;
     const LEAD = 160;           // 장애물은 주자에게 닿기 이만큼 전에 화면 밖에서 생깁니다
-    const FIRE_EXTRA_SPEED = 2;
+    const FLY_EXTRA_SPEED = 1.5;
     const POINT = 40;           // 이만큼 달릴 때마다 1점
     // from점부터 나오는 장애물. before는 앞 장애물에서 내려앉아 두 번 뛸 준비를 할 틱,
     // rest는 지나간 뒤 다음 것이 올 때까지의 최소 틱
     const KINDS = [
         { from: 0, type: 'wall', w: R.WALL_W, h: R.SMALL_WALL_H, rest: 62 },
         { from: 60, type: 'wall', w: R.WALL_W, h: R.SMALL_WALL_H, twin: true, rest: 66 },
-        { from: 120, type: 'bullet', w: R.FIRE_W, h: R.FIRE_H, rest: 58 },
+        { from: 100, type: 'bird', w: 48, h: 12, y: 70, rest: 58 },                // 숙이기
+        { from: 180, type: 'bird', w: 48, h: 12, y: 46, rest: 64 },                // 뛰어넘기
+        { from: 180, type: 'bird', w: 48, h: 12, y: 116, rest: 58 },               // 그냥 밑으로 지나가기
         { from: 250, type: 'wall', w: R.WALL_W, h: R.BIG_WALL_H, before: 24, rest: 100 }
     ];
 
@@ -45,12 +47,11 @@
     function spawn(run) {
         const kinds = KINDS.filter(kind => score(run) >= kind.from);
         const kind = kinds[Math.floor(run.random() * kinds.length)];
-        const bullet = kind.type === 'bullet';
-        const extra = bullet ? FIRE_EXTRA_SPEED : 0;
+        const extra = kind.type === 'bird' ? FLY_EXTRA_SPEED : 0;
         const before = kind.before || 0;
         const x = R.RUNNER_X + R.BODY + (run.speed + extra) * (LEAD + before);
         const add = at => run.obstacles.push({
-            id: run.nextId++, type: kind.type, extra, x: at, y: bullet ? R.FIRE_Y : R.GROUND_Y, w: kind.w, h: kind.h
+            id: run.nextId++, type: kind.type, extra, x: at, y: kind.y || R.GROUND_Y, w: kind.w, h: kind.h
         });
         add(x);
         if (kind.twin) add(x + kind.w + 4);
