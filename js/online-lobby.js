@@ -166,10 +166,9 @@ const OnlineLobby = (() => {
         }
 
         /** 컷신에 나오는 공룡. 서 있는 그림 위에 다른 동작의 그림을 겹쳐 두고 CSS가 때맞춰 바꿉니다. */
-        function actor(char, className, tag, line) {
+        function actor(char, className, tag) {
             const { node } = dino(char, className, tag);
-            const bubble = el('span', 'bubble', line);
-            node.append(el('div', 'running'), bubble);
+            node.append(el('div', 'running'));
             return node;
         }
 
@@ -178,14 +177,14 @@ const OnlineLobby = (() => {
          * 오른쪽 빈 곳에서만 움직이고, 버튼을 누르면 바로 넘어갑니다. 남은 초를 바꾸는 함수를 돌려줍니다.
          */
         function greet({ host, mine, friend, seconds, onSkip }) {
-            const holder = actor('mort', 'holder', host ? MINE : FRIEND, '내꺼야!');
+            const holder = actor('mort', 'holder', host ? MINE : FRIEND);
             holder.append(el('div', 'grabbing'), el('b', 'gasp', '!'));
             const puff = el('div', 'puff', ...Array.from({ length: 6 }, () => el('i')));
             const count = el('span', 'count', String(seconds));
             const row = (tag, name) => el('div', 'player', el('span', `tag ${tag.className}`, tag.text), el('span', 'name', name));
             show(host ? GREETING.host : GREETING.guest, { label: '나가기', onClick: onLeave },
                 [el('div', 'ground rolling'), puff, el('div', 'meat snatched'),
-                    actor('doux-smug', 'chaser', host ? FRIEND : MINE, '한입만'), holder],
+                    actor('doux-smug', 'chaser', host ? FRIEND : MINE), holder],
                 el('div', 'card', row(MINE, mine), row(FRIEND, friend),
                     el('div', 'next', el('span', '', '캐릭터 고르러 가요'), count),
                     button('quiet wide', onSkip, '바로 고르기')));
