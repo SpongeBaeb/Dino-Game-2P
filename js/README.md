@@ -26,7 +26,7 @@
 | `music.js` | 배경음악 재생, 음악 끄는 버튼(N 키) |
 | `match-sound.js` | 경기 장면을 보고 점프, 발사, 화산 같은 소리와 음악을 때맞춰 낸다 |
 | `net-match.js` | 온라인 대전 화면이 서버와 경기를 맞추는 코드 |
-| `single-ai.js` | 싱글 플레이의 AI 상대와 난이도 |
+| `single-ai.js` | 싱글 플레이의 AI 상대와 난이도. 규칙의 숫자가 바뀌면 `tools/measure-single-ai.js`로 다시 잰다 |
 | `level-picker.js` | 싱글 플레이의 난이도 고르기 화면 |
 | `dino-faces.js` | 난이도 화면에 크게 나오는 공룡 얼굴과 표정 |
 

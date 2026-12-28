@@ -22,13 +22,14 @@
      *  timingError 거리를 잘못 재는 정도 (표준편차)
      *  lapse       장애물 하나를 한참 늦게 알아차릴 확률
      *  rest        공격과 공격 사이에 쉬는 시간 [최소, 최대]
+     *  hurry       라운드가 끝날 때쯤 쉬는 시간이 줄어드는 비율
      *  combo       연속 공격을 고를 확률
      *  bigWall     2단 점프가 필요한 큰 벽을 고를 확률
      */
     const LEVELS = {
-        easy: { reaction: 20, timingError: 3, lapse: 0.09, rest: [75, 130], combo: 0, bigWall: 0 },
-        normal: { reaction: 16, timingError: 2, lapse: 0.04, rest: [50, 95], combo: 0.35, bigWall: 0.2 },
-        hard: { reaction: 12, timingError: 1.2, lapse: 0.012, rest: [30, 65], combo: 0.6, bigWall: 0.35 }
+        easy: { reaction: 20, timingError: 3, lapse: 0.09, rest: [75, 130], hurry: 0.35, combo: 0, bigWall: 0 },
+        normal: { reaction: 16, timingError: 2, lapse: 0.04, rest: [50, 95], hurry: 0, combo: 0.35, bigWall: 0.2 },
+        hard: { reaction: 12, timingError: 1.2, lapse: 0.012, rest: [50, 85], hurry: 0, combo: 0.6, bigWall: 0.35 }
     };
 
     const HORIZON = 70;             // 몇 칸 앞까지 내다볼지
@@ -191,9 +192,9 @@
 
             queue.shift();
             if (!queue.length) {
-                // 뒤로 갈수록 쉬는 시간이 짧아진다
+                // 뒤로 갈수록 쉬는 시간이 짧아진다 (hurry가 0이면 그대로)
                 const progress = match.roundTick / R.ROUND_TICKS;
-                nextPlanAt = tick + next.charge + between(level.rest[0], level.rest[1]) * (1 - 0.35 * progress);
+                nextPlanAt = tick + next.charge + between(level.rest[0], level.rest[1]) * (1 - level.hurry * progress);
             }
             if (next.type === 'bullet') return ['up'];
             releaseAt = tick + next.charge;
