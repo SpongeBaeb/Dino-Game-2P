@@ -17,10 +17,12 @@
     window.addEventListener('resize', fit);
     fit();
 
-    new MeatChase({
+    const chase = new MeatChase({
         red: byId('red'), blue: byId('blue'), meat: byId('meat'),
         dust: byId('dust'), ground: byId('ground'), hills: byId('hills'),
-    }).start();
+    });
+    chase.start();
+    new SteveEgg({ button: byId('credit'), egg: byId('egg'), steve: byId('steve'), chase, menu });
 
     const username = localStorage.getItem('username');
     const signedIn = Boolean(localStorage.getItem('authToken') && username);
