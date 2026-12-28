@@ -5,6 +5,8 @@ from bpy_extras.object_utils import world_to_camera_view
 OUT, ASSETS = sys.argv[1], sys.argv[2]
 PCT = int(sys.argv[3]) if len(sys.argv) > 3 else 200
 SAMPLES = int(sys.argv[4]) if len(sys.argv) > 4 else 96
+NIGHT = len(sys.argv) > 5 and sys.argv[5] == 'night'   # lit by the volcano, with lava in the plinth
+NAME = 'podium3d_night' if NIGHT else 'podium3d'
 W, H = 600, 560            # css px covered by the picture, 100 px = 1 unit
 TILT = math.radians(16)
 
@@ -27,6 +29,10 @@ SILV, SILV_D = mat('silver', '#eef4fb', .7, .24), mat('silver_dark', '#b4c4d8', 
 BRNZ, BRNZ_D = mat('bronze', '#f59a5c', .7, .25), mat('bronze_dark', '#cf7038', .7, .32)
 NAVY, TOP, STONE = mat('navy', '#1a2f57', 0, .35, .4), mat('top', '#24407a', 0, .85), mat('stone', '#2c4470', 0, .5, .2)
 RUBY, SAPH, EMER = mat('ruby', '#ff2b45', 0, .08, 1, .35), mat('saph', '#2f8bff', 0, .08, 1, .35), mat('emer', '#17c98f', 0, .08, 1, .35)
+
+if NIGHT:
+    NAVY, TOP, STONE = mat('navy', '#1b1a38', 0, .3, .5), mat('top', '#2c2850', 0, .8), mat('stone', '#2a2440', 0, .55, .2)
+LAVA = mat('lava', '#ff5410', 0, .5, 0, 1.5)
 
 def finish(o, m, bevel=0, seg=3):
     o.data.materials.append(m)
@@ -109,7 +115,7 @@ def pillar(rank, x, h, m, md, jewel, fwd):
     pole(x - .72, y + .42, h + .02, pz, m, m); anchors[f'pole{rank}'] = (x - .72, y + .42, pz)
 
 prism(0, -.05, 0, 5.72, D + .5, .18, .3, STONE, .03)            # shared plinth
-prism(0, -.05, .1, 5.76, D + .54, .05, .3, GOLD_D, .015)
+prism(0, -.05, .08 if NIGHT else .1, 5.76, D + .54, .07 if NIGHT else .05, .3, LAVA if NIGHT else GOLD_D, .015)
 pillar(2, -1.82, 2.14, SILV, SILV_D, SAPH, 0)
 pillar(3, 1.82, 1.92, BRNZ, BRNZ_D, EMER, 0)
 pillar(1, 0, 2.5, GOLD, GOLD_D, RUBY, .14)
@@ -125,27 +131,33 @@ cam.location = bottom + up * (H / 200 - .06) - fw * 20
 def area(loc, size, power, color, target=(0, 0, 1.4)):
     l = bpy.data.lights.new('a', 'AREA'); l.energy = power; l.size = size; l.color = color
     o = bpy.data.objects.new('a', l); o.location = loc; o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); S.collection.objects.link(o)
-area((-5, -6, 7), 3, 620, (1, .95, .85)); area((6, -5, 3), 3, 220, (.75, .88, 1)); area((0, 5, 6), 4, 420, (1, .97, .9)); area((-2, -10, 2.2), 2.5, 260, (1, .98, .94))
+if NIGHT:
+    area((-4, -7, 6), 3, 420, (.82, .86, 1)); area((-2, -10, 2.2), 2.5, 250, (1, .93, .88))
+    area((3.5, 4, 5), 3, 900, (1, .38, .12)); area((-3.5, 4, 5), 3, 700, (1, .42, .16)); area((5.5, -3, 1), 2, 160, (1, .4, .2))
+else:
+    area((-5, -6, 7), 3, 620, (1, .95, .85)); area((6, -5, 3), 3, 220, (.75, .88, 1)); area((0, 5, 6), 4, 420, (1, .97, .9)); area((-2, -10, 2.2), 2.5, 260, (1, .98, .94))
 w = bpy.data.worlds.new('w'); S.world = w; w.use_nodes = True; nt = w.node_tree
 bg = next(n for n in nt.nodes if n.type == 'BACKGROUND')
-bg.inputs[1].default_value = 1
+bg.inputs[1].default_value = .55 if NIGHT else 1
 # plain studio sky: warm white above, pale blue at the horizon, sand below
 tc, sep, ramp = nt.nodes.new('ShaderNodeTexCoord'), nt.nodes.new('ShaderNodeSeparateXYZ'), nt.nodes.new('ShaderNodeValToRGB')
 half = nt.nodes.new('ShaderNodeMapRange'); half.inputs[1].default_value = -1
 nt.links.new(tc.outputs['Generated'], sep.inputs[0]); nt.links.new(sep.outputs[2], half.inputs[0]); nt.links.new(half.outputs[0], ramp.inputs[0]); nt.links.new(ramp.outputs[0], bg.inputs[0])
 e = ramp.color_ramp.elements; e[0].position, e[0].color = .3, (.30, .22, .16, 1); e[1].position, e[1].color = .8, (1, .98, .93, 1)
 for p, c in ((.47, (.42, .36, .30, 1)), (.53, (.62, .80, 1, 1))): e.new(p).color = c
+if NIGHT:
+    for el, c in zip(e, ((.5, .16, .05, 1), (.8, .3, .14, 1), (.75, .4, .45, 1), (.5, .5, .85, 1))): el.color = c
 
 S.render.engine = 'CYCLES'; S.cycles.device = 'CPU'; S.cycles.samples = SAMPLES; S.cycles.use_denoising = True
 S.render.film_transparent = True
 S.view_settings.view_transform = 'Khronos PBR Neutral'
 S.render.resolution_x, S.render.resolution_y, S.render.resolution_percentage = W, H, PCT
 S.render.image_settings.file_format = 'PNG'; S.render.image_settings.color_mode = 'RGBA'
-S.render.filepath = OUT + '/podium3d.png'
+S.render.filepath = OUT + '/' + NAME + '.png'
 bpy.context.view_layer.update()
 px = {}
 for k, v in anchors.items():
     c = world_to_camera_view(S, cam, Vector(v)); px[k] = [round(c.x * W, 1), round((1 - c.y) * H, 1)]
 json.dump(px, open(OUT + '/anchors.json', 'w'), indent=1); print(px)
-bpy.ops.wm.save_as_mainfile(filepath=OUT + '/podium.blend')
+bpy.ops.wm.save_as_mainfile(filepath=OUT + '/' + NAME + '.blend')
 bpy.ops.render.render(write_still=True)

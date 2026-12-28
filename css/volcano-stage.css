@@ -1,0 +1,346 @@
+/*
+ * 리더보드와 꾸미기 화면이 함께 쓰는 화산 배경과 3D 시상대.
+ * 1280x720 기준으로 배치하고, js/volcano-stage.js가 창 크기에 맞춰 --s 배율을 정합니다.
+ */
+@font-face {
+    font-family: 'supply-center.regular';
+    src: url('../assets/fonts/supply-center.regular.ttf') format('truetype');
+}
+
+:root {
+    --s: 1;
+    --ink: #14283f;
+    --panel: #1b2140;
+    --panel-dark: #0d1128;
+    --line: #2e3660;
+    --gold: #ffd23f;
+}
+
+* {
+    box-sizing: border-box;
+    font-weight: 400;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    height: 100vh;
+    overflow: hidden;
+    position: relative;
+    /* 창이 세로로 길 때 배경 그림 위로 이어지는 하늘 */
+    background: #28306f;
+    color: #fff;
+    font-family: 'supply-center.regular', 'Black Han Sans', 'Malgun Gothic', sans-serif;
+}
+
+/* ---------- 배경 ---------- */
+#scenery,
+#ground {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+}
+
+#scenery {
+    height: calc(760px * var(--s));
+    background: url('../assets/volcano_night.jpg') no-repeat;
+    background-size: calc(1800px * var(--s)) auto;
+    background-position: calc(50vw - 912px * var(--s)) 0;
+}
+
+/* 세로로 긴 창에서는 그림 윗변이 하늘색으로 녹아들게 합니다. */
+.tall #scenery {
+    -webkit-mask-image: linear-gradient(transparent, #000 30%);
+    mask-image: linear-gradient(transparent, #000 30%);
+}
+
+#ground {
+    height: calc(70px * var(--s));
+    background: url('../assets/ground_strip.png') repeat-x;
+    background-size: calc(1280px * var(--s)) 100%;
+    background-position: calc(50vw - 640px * var(--s)) 0;
+    image-rendering: pixelated;
+    filter: brightness(.5) saturate(.8);
+}
+
+.ember {
+    position: absolute;
+    top: 176px;
+    width: 6px;
+    height: 6px;
+    background: #ff7a2a;
+    opacity: 0;
+    animation: rise 4s linear infinite;
+}
+
+.ember:nth-child(odd) {
+    background: #ffd35c;
+}
+
+@keyframes rise {
+    from {
+        transform: none;
+        opacity: 1;
+    }
+
+    to {
+        transform: translate(var(--dx), var(--dy));
+        opacity: 0;
+    }
+}
+
+/* ---------- 화면 ---------- */
+#stage {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 1280px;
+    height: 720px;
+    margin-left: -640px;
+    transform: scale(var(--s));
+    transform-origin: 50% 100%;
+}
+
+h1 {
+    position: absolute;
+    left: 72px;
+    top: 44px;
+    margin: 0;
+    font-size: 64px;
+    line-height: 1;
+    letter-spacing: 3px;
+    color: var(--gold);
+    -webkit-text-stroke: 10px var(--ink);
+    paint-order: stroke fill;
+}
+
+nav {
+    position: absolute;
+    right: 72px;
+    top: 50px;
+    display: flex;
+    gap: 16px;
+}
+
+.button {
+    display: inline-block;
+    height: 52px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 12px;
+    background: #fff;
+    color: #1d3a5c;
+    font: inherit;
+    font-size: 20px;
+    line-height: 52px;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #b9c9d8;
+}
+
+.button:hover {
+    background: #eaf3fb;
+}
+
+.button.primary {
+    background: #e8442e;
+    color: #fff;
+    box-shadow: 0 5px 0 #a52a1a;
+}
+
+.button.primary:hover {
+    background: #d63a25;
+}
+
+.button:active {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #b9c9d8;
+}
+
+.button:disabled {
+    background: #4a5278;
+    color: #d5daf0;
+    box-shadow: 0 5px 0 #2c3254;
+    cursor: default;
+    transform: none;
+}
+
+:focus-visible {
+    outline: 4px solid #fff;
+    outline-offset: 3px;
+}
+
+.panel {
+    position: absolute;
+    left: 72px;
+    width: 560px;
+    background: var(--panel);
+    border-radius: 16px;
+    box-shadow: 0 6px 0 #0b0e20;
+    overflow: hidden;
+}
+
+.notice {
+    padding: 36px 32px 40px;
+    text-align: center;
+    font-size: 20px;
+    line-height: 1.4;
+}
+
+.notice p {
+    margin: 0;
+}
+
+.notice .button {
+    margin-top: 24px;
+}
+
+/* ---------- 3D 시상대: design/leaderboard/blender/podium.py로 만든 그림 ---------- */
+#podium {
+    position: absolute;
+    left: 642px;
+    top: 101px;
+    width: 600px;
+    height: 560px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: url('../assets/podium_night.webp') 0 0 / 100% 100% no-repeat;
+}
+
+/* 각 자리의 발 위치(--x, --feet), 깃발 높이, 글자 시작 높이. podium.py가 출력하는 좌표입니다. */
+#podium li:nth-child(1) {
+    --x: 300px;
+    --feet: 289px;
+    --flag: 40px;
+    --text: 438px;
+    --gap: 9px;
+}
+
+#podium li:nth-child(2) {
+    --x: 118px;
+    --feet: 319px;
+    --flag: 123px;
+    --text: 436px;
+    --gap: 8px;
+}
+
+#podium li:nth-child(3) {
+    --x: 482px;
+    --feet: 341px;
+    --flag: 146px;
+    --text: 443px;
+    --gap: 7px;
+}
+
+.flag {
+    position: absolute;
+    left: calc(var(--x) - 71px);
+    top: var(--flag);
+    width: 112px;
+    height: 80px;
+    background-size: 600% 100%;
+    image-rendering: pixelated;
+    animation: wave .9s steps(6) infinite;
+}
+
+@keyframes wave {
+    to {
+        background-position-x: 120%;
+    }
+}
+
+.shadow {
+    position: absolute;
+    left: calc(var(--x) - 44px);
+    top: calc(var(--feet) - 10px);
+    width: 92px;
+    height: 20px;
+    border-radius: 50%;
+    background: #0b0a1c;
+    opacity: .5;
+}
+
+/* 공룡 시트: 24px 프레임이 가로로 24장, 앞의 4장이 제자리 동작. 1위는 왕관을 쓴 4장짜리 24x30 시트를 씁니다. */
+.dino {
+    position: absolute;
+    left: calc(var(--x) - 72px);
+    top: calc(var(--feet) - 126px);
+    width: 144px;
+    height: 144px;
+    background: 0 0 / 2400% 100%;
+    image-rendering: pixelated;
+    animation: idle .6s steps(4) infinite;
+}
+
+@keyframes idle {
+    to {
+        background-position-x: calc(400% / 23);
+    }
+}
+
+#podium li:nth-child(1) .dino {
+    top: calc(var(--feet) - 162px);
+    height: 180px;
+    background-size: 400% 100%;
+    animation-name: idle-champion;
+}
+
+@keyframes idle-champion {
+    to {
+        background-position-x: calc(400% / 3);
+    }
+}
+
+.plate {
+    position: absolute;
+    left: calc(var(--x) - 65px);
+    top: var(--text);
+    width: 130px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--gap);
+    text-align: center;
+    line-height: 1;
+}
+
+.plate .name {
+    max-width: 100%;
+    padding: 0 4px;
+    font-size: 15px;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.me .plate .name {
+    border-radius: 4px;
+    background: var(--gold);
+    color: var(--ink);
+}
+
+.plate .title {
+    font-size: 11.5px;
+    white-space: nowrap;
+    color: #ffcf8a;
+}
+
+.plate .mmr {
+    font-size: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .flag,
+    .dino,
+    .ember {
+        animation: none;
+    }
+}
