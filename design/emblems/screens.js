@@ -1,4 +1,4 @@
-// 시안 엠블럼을 실제 게임 화면(가짜 서버)에 얹어 찍습니다: node design/emblems/screens.js <저장할 폴더>. 게임 코드는 바꾸지 않습니다.
+// 시안 엠블럼을 실제 게임 화면(가짜 서버)에 얹어 찍습니다: node design/emblems/screens.js <저장할 폴더> [주제,주제]. 게임 코드는 바꾸지 않습니다.
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
 const root=path.join(__dirname,'../..'),out=process.argv[2]||'/tmp/shots';fs.mkdirSync(out,{recursive:true});
 const T=[[1300,'master'],[1200,'diamond'],[1120,'platinum'],[1040,'gold'],[920,'silver'],[0,'bronze']];
@@ -14,7 +14,7 @@ const srv=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[
  if(u=='/online.html'||u=='/js/leaderboard.js')b=[['2200','1300'],['1800','1200'],['1500','1120'],['1300,','1040,'],['1100','920']].reduceRight((t,[a,c])=>t.replace('['+a.replace(',','')+',','['+c.replace(',','')+','),b.toString()); // PR 21의 새 기준
  r.setHeader('content-type',mime[path.extname(f)]||'application/octet-stream');r.end(b)}).listen(8123);
 (async()=>{const b=await chromium.launch();
-for(const th of ['meat','egg','volcano']){const em=t=>`/design/emblems/img/${th}-${t}.png`;
+for(const th of (process.argv[3]||'meat,egg,volcano,shield,hat,meteor,fossil').split(',')){const em=t=>`/design/emblems/img/${th}-${t}.png`;
  const c=await b.newContext({viewport:{width:1280,height:720},deviceScaleFactor:2,reducedMotion:'reduce'});
  await c.addInitScript(()=>{localStorage.setItem('authToken','x');localStorage.setItem('username','Steve')});
  const p=await c.newPage();p.on('pageerror',e=>console.log(th,e.message));
