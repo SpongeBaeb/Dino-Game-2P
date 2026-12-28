@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DinoJam - 새 공격 체험판</title>
+    <link rel="stylesheet" href="css/game-view.css">
+    <link rel="stylesheet" href="css/sound.css">
+    <link rel="stylesheet" href="css/settings.css">
+    <script src="js/game-rules.js"></script>
+    <script src="js/trial/attack-trial-rules.js"></script>
+    <script src="js/pixels.js"></script>
+    <script src="js/settings.js"></script>
+    <script src="js/keycap.js"></script>
+    <script src="js/settings-window.js"></script>
+    <script src="js/fireball.js"></script>
+    <script src="js/walls.js"></script>
+    <script src="js/meats.js"></script>
+    <script src="js/skins.js"></script>
+    <script src="js/scenery.js"></script>
+    <script src="js/versus.js"></script>
+    <script src="js/campfire.js"></script>
+    <script src="js/double-jump.js"></script>
+    <script src="js/sound-effects.js"></script>
+    <script src="js/sound.js"></script>
+    <script src="js/music-tracks.js"></script>
+    <script src="js/music.js"></script>
+    <script src="js/match-sound.js"></script>
+    <script src="js/game-view.js"></script>
+    <script src="js/pterosaur.js"></script>
+    <script src="js/single-ai.js"></script>
+    <script src="js/trial/attack-trial-ai.js"></script>
+    <style>
+        .trial { position: fixed; inset: 0; z-index: 20; overflow: auto; display: grid; place-items: center; padding: 16px; background: rgba(12, 26, 44, .82); color: #fff6dc; font: 16px/1.5 Galmuri, 'Malgun Gothic', sans-serif; word-break: keep-all; }
+        .trial[hidden] { display: none; }
+        .trial > div { width: min(960px, 100%); }
+        .trial h1 { margin: 0; font-size: 30px; color: #ffd23f; }
+        .trial p { margin: 4px 0 0; }
+        .trial .kinds, .trial .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 16px; }
+        .trial button { min-height: 48px; padding: 14px; border: 4px solid #0a1626; background: #24476b; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        .trial button b { display: block; font-size: 21px; color: #ffd23f; }
+        .trial button[aria-pressed=true] { background: #1c6fd1; border-color: #ffd23f; }
+        .trial .modes button { background: #ffd23f; color: #14283f; text-align: center; font-weight: 700; }
+        .trial button:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+        .trial a { color: #a5e6ff; }
+        .trial-hint { position: absolute; left: 50%; top: 20%; z-index: 3; transform: translateX(-50%); padding: 4px 12px; background: rgba(20, 40, 63, .85); color: #fff6dc; font: clamp(12px, 2.4vmin, 22px)/1.5 Galmuri, 'Malgun Gothic', sans-serif; white-space: nowrap; pointer-events: none; }
+        .trial-hint b { color: #ffd23f; }
+    </style>
+</head>
+
+<body class="game-page">
+    <main id="stage"></main>
+    <div class="trial" id="menu">
+        <div>
+            <h1>새 공격 체험판</h1>
+            <p>공격할 때 벽 키를 <b>누른 채</b> 불덩이 키를 누르면 새 공격이 나가요. 휴대폰은 오른쪽을 누른 채 왼쪽을 톡!</p>
+            <div class="kinds" id="kinds"></div>
+            <div class="modes">
+                <button type="button" data-mode="run">AI와: 피하기부터</button>
+                <button type="button" data-mode="attack">AI와: 공격부터</button>
+                <button type="button" data-mode="two">둘이서 (키보드)</button>
+            </div>
+            <p><a href="index.html">메인 메뉴로</a></p>
+        </div>
+    </div>
+    <script>
+        const KINDS = {
+            swoop: ['익룡 급습', '하늘에서 머리 높이로 내려와요. 뛰면 맞고, 숙이면 지나가요.', '숙이세요!'],
+            bounce: ['튀는 불덩이', '통통 튀며 굴러와요. 높으면 밑으로 지나가고, 낮으면 뛰어넘어요.', '높으면 그대로, 낮으면 점프!'],
+            feint: ['속임수', '진짜 같은 불덩이가 코앞에서 꺼져요. 놀라 뛴 순간을 노려요.', '진짜일 수도, 가짜일 수도 있어요']
+        };
+        const stage = document.getElementById('stage'), menu = document.getElementById('menu');
+        const view = GameView.mount(stage);
+        const hint = document.createElement('div');
+        hint.className = 'trial-hint';
+        hint.hidden = true;
+        stage.append(hint);
+        const asked = new URLSearchParams(location.search).get('attack');
+        let kind = KINDS[asked] ? asked : 'swoop';
+
+        for (const id in KINDS) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.kind = id;
+            const name = document.createElement('b');
+            name.textContent = KINDS[id][0];
+            button.append(name, KINDS[id][1]);
+            button.addEventListener('click', () => { kind = id; mark(); });
+            document.getElementById('kinds').append(button);
+        }
+        function mark() {
+            for (const button of document.querySelectorAll('[data-kind]')) button.setAttribute('aria-pressed', button.dataset.kind === kind);
+        }
+
+        function openMenu() {
+            hint.hidden = true;
+            view.hideOverlay();
+            view.drawBackdrop();
+            menu.hidden = false;
+            mark();
+        }
+
+        const chars = { p1: 'mort', p2: 'doux' };
+        const other = { label: '다른 공격 고르기', onClick: openMenu };
+
+        function start(mode) {
+            menu.hidden = true;
+            const me = mode === 'attack' ? 'p2' : 'p1', ai = mode === 'attack' ? 'p1' : 'p2', two = mode === 'two';
+            const names = two ? { p1: 'P1', p2: 'P2' } : { [me]: '나', [ai]: 'AI' };
+            const skins = Skins.shareMeat({ p1: Skins.random(), p2: Skins.random() }, 'p1');
+            const hands = two ? { p1: ['p1'], p2: ['p2'] } : { [me]: ['p1', 'p2'] };
+            const brain = two ? null : TrialAI.create('normal', { player: ai });
+            const game = view.play({
+                chars, skins, names, hands,
+                touchPlayer: two ? undefined : me,
+                pauseButtons: [{ label: '다른 공격 고르기', onClick: () => { game.stop(); openMenu(); } }],
+                beforeTick(match) {
+                    if (brain) for (const action of brain.think(match)) GameRules.input(match, ai, action);
+                    showHint(match);
+                },
+                onFinish(match) {
+                    hint.hidden = true;
+                    const winner = GameRules.winner(match);
+                    view.showResult({
+                        winner, you: two ? undefined : me, chars, skins, names, scores: match.scores,
+                        title: winner === 'draw' ? '비겼다!' : two ? `${names[winner]} 승리!` : winner === me ? '이겼다!' : '졌다…',
+                        buttons: [{ label: '다시 하기', primary: true, onClick: () => start(mode) }, other]
+                    });
+                }
+            });
+            game.match.special = kind;
+
+            let shown = '';
+            function showHint(match) {
+                hint.hidden = match.phase !== 'playing';
+                const attacker = GameRules.attackerId(match), mine = two || attacker === me;
+                const touch = !two && stage.classList.contains('touch');
+                const key = `${attacker}${touch}`;
+                if (shown === key) return;
+                shown = key;
+                const seat = two ? attacker : null;
+                const name = action => (seat ? [seat] : ['p1', 'p2']).map(p => Settings.keyName(Settings.key(p, action))).join(' 또는 ');
+                const how = touch ? '오른쪽 누른 채 왼쪽 톡' : `${name('down')} 누른 채 ${name('up')}`;
+                hint.innerHTML = '';
+                const title = document.createElement('b');
+                title.textContent = KINDS[kind][0];
+                hint.append(title, mine ? `: ${how}` : `: ${KINDS[kind][2]}`);
+            }
+        }
+
+        for (const button of document.querySelectorAll('[data-mode]')) button.addEventListener('click', () => start(button.dataset.mode));
+        openMenu();
+    </script>
+</body>
+
+</html>

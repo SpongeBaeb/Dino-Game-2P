@@ -237,7 +237,7 @@ const GameView = (() => {
             roundTick: match.roundTick + (playing ? part : 0),
             runner: playing ? float(match.runner) : match.runner,
             attacker: playing ? float(match.attacker) : match.attacker,
-            obstacles: playing ? match.obstacles.map(o => ({ ...o, x: o.x - GameRules.obstacleSpeed(match, o) * part })) : match.obstacles
+            obstacles: playing ? match.obstacles.map(o => ({ ...o, x: o.x - GameRules.obstacleSpeed(match, o) * part, y: o.y + (o.vy || 0) * part })) : match.obstacles
         };
     }
 
@@ -729,6 +729,7 @@ const GameView = (() => {
             if (!o) return;
             const toward = match.round === 1 ? -1 : 1; // 장애물이 날아가던 방향
             const x = GameRules.screenX(match, o.x, o.w);
+            if (o.kind === 'swoop') return;
             if (o.type === 'bullet') {
                 Fireball.burst(ctx, s * 1.2, GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2 - toward * 16, H - o.y - o.h / 2, shooter(match, info));
                 return;
@@ -908,14 +909,32 @@ const GameView = (() => {
         /** 투사체의 모양을 정하는 공격자 공룡 */
         function shooter(match, info) { return info.chars[GameRules.attackerId(match)]; }
 
+        /** 새 공격 체험판(attack-trial.html)의 장애물. 실제 경기에는 kind가 없어 여기로 오지 않습니다. 보통 불덩이 모습이면 false */
+        function drawTrialAttack(match, info, o, x, flip) {
+            if (o.kind === 'swoop') {
+                const dive = Math.atan2(-(o.vy || 0), GameRules.obstacleSpeed(match, o)) * .5; // 내려올 때 고개를 숙입니다
+                ctx.save();
+                ctx.translate(x + o.w / 2, H - o.y - o.h / 2);
+                if (flip) ctx.scale(-1, 1);
+                if (!calm.matches) ctx.rotate(-dive);
+                Pterosaur.draw(ctx, match.tick, -o.w / 2, -o.h / 2);
+                ctx.restore();
+                return true;
+            }
+            if (!o.fizzled) return false;
+            Fireball.launch(ctx, o.fizzled * .8, flip ? x + o.w - 8 : x + 8, H - o.y - o.h / 2, flip, shooter(match, info)); // 피식 꺼짐
+            return true;
+        }
+
         function drawObstacles(match, info) {
             const spent = struck(match);
             const drift = spent ? slowTicks(match) : 0;
             for (const o of match.obstacles) {
-                if (o === spent) continue;
+                if (o === spent && o.kind !== 'swoop') continue; // 익룡은 터지지 않고 그대로 날아갑니다
                 const x = GameRules.screenX(match, o.x - GameRules.obstacleSpeed(match, o) * drift, o.w);
                 if (o.type === 'bullet') {
                     const flip = match.round === 2;
+                    if (o.kind && drawTrialAttack(match, info, o, x, flip)) continue;
                     Fireball.draw(ctx, match.tick, flip ? x + o.w : x, H - o.y, flip, shooter(match, info));
                     continue;
                 }

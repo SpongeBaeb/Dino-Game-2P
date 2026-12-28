@@ -18,12 +18,15 @@
     const R = Base.RULES;
     const SPECIALS = Object.freeze({
         swoop: { name: '익룡 급습', cost: 30, extraSpeed: 2, afterWall: 0 },
-        bounce: { name: '튀는 불덩이', cost: 25, extraSpeed: 1, afterWall: 60 },
+        bounce: { name: '튀는 불덩이', cost: 30, extraSpeed: 1, afterWall: 45 },
         feint: { name: '속임수', cost: 10, extraSpeed: R.FIRE_EXTRA_SPEED, afterWall: 60 }
     });
     const SWOOP_LOW_X = R.RUNNER_X - 15;       // 여기까지 내려온 뒤, 주자를 지날 때까지 머리 높이로 납니다
     const SWOOP_RISE = 185, SWOOP_CURVE = 75;  // 하늘의 높이와 내려오는 가파르기. 작을수록 코앞에서 확 내려옵니다
-    const BOUNCE_SPEED = 8.8;                  // 땅에서 튀어 오르는 속도. 97까지 오릅니다
+    // 튀는 불덩이: 튀는 높이와 폭. 주자의 자리에서 꼭대기(high)이거나 땅에 닿게(low) 폭을 맞춰, 애매한 높이로 오지 않습니다
+    const BOUNCE_H = 97, BOUNCE_AT = R.RUNNER_X + (R.BODY - R.FIRE_W) / 2;
+    const HIGH = { width: 252, turn: 0 }, LOW = { width: 291.6, turn: .5 };
+    const BOUNCES = [HIGH, LOW, LOW, HIGH, LOW, HIGH, HIGH, LOW]; // 쏠 때마다 차례로 바뀝니다
     const FIZZLE_TICKS_AWAY = 13;              // 주자에게 닿기 몇 틱 전에 속임수가 꺼지는지
     const FIZZLE_SHOW_TICKS = 20;
 
@@ -32,7 +35,14 @@
         return R.FIRE_Y + (ahead > 0 ? SWOOP_RISE * (1 - Math.exp(-ahead / SWOOP_CURVE)) : Math.max(0, behind) * 1.2);
     }
 
+    function bounceY(o) {
+        const { width, turn } = BOUNCES[o.id % BOUNCES.length];
+        const p = (o.x - BOUNCE_AT) / width + turn, away = (p - Math.round(p)) * 2; // 꼭대기 0, 땅 ±1
+        return R.GROUND_Y + BOUNCE_H * (1 - away * away);
+    }
+
     function obstacleSpeed(match, o) {
+        if (o.fizzled) return 0;
         return o.kind ? Base.speed(match) + SPECIALS[o.kind].extraSpeed : Base.obstacleSpeed(match, o);
     }
 
@@ -41,13 +51,9 @@
         const before = o.y;
         if (o.fizzled) { o.fizzled++; return; }
         o.x -= speed;
-        if (o.kind === 'swoop') {
-            o.y = swoopY(o.x);
+        if (o.kind !== 'feint') {
+            o.y = o.kind === 'swoop' ? swoopY(o.x) : bounceY(o);
             o.vy = o.y - before;
-        } else if (o.kind === 'bounce') {
-            o.vy -= R.GRAVITY;
-            o.y += o.vy;
-            if (o.y <= R.GROUND_Y) { o.y = R.GROUND_Y; o.vy = BOUNCE_SPEED; }
         } else if (o.x - R.RUNNER_X - R.BODY < speed * FIZZLE_TICKS_AWAY) o.fizzled = 1;
     }
 
@@ -62,10 +68,10 @@
         a.chargeTicks = 0;
         a.earlyFire = 0;
         match.earlySpecial = 0;
-        match.obstacles.push({
-            id: match.nextObstacleId++, type: 'bullet', kind, x, y: kind === 'swoop' ? swoopY(x) : R.FIRE_Y,
-            w: R.FIRE_W, h: R.FIRE_H, vy: kind === 'bounce' ? 4 : 0, passed: false
-        });
+        const o = { id: match.nextObstacleId++, type: 'bullet', kind, x, y: R.FIRE_Y, w: R.FIRE_W, h: R.FIRE_H, vy: 0, passed: false };
+        if (kind === 'swoop') o.y = swoopY(x);
+        if (kind === 'bounce') o.y = bounceY(o);
+        match.obstacles.push(o);
     }
 
     /** 벽을 쏜 뒤 afterWall틱 동안은 새 공격을 쓸 수 없습니다. 벽을 뛰어넘고 내려오는 자리를 노리는 연속 공격이 너무 세지지 않게 합니다 */
