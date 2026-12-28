@@ -6,7 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DinoJam - 싱글 플레이</title>
     <link rel="stylesheet" href="css/game-view.css">
-    <link rel="stylesheet" href="css/sound.css">
     <link rel="stylesheet" href="css/level-picker.css">
     <script src="js/game-rules.js"></script>
     <script src="js/fireball.js"></script>
@@ -16,9 +15,6 @@
     <script src="js/scenery.js"></script>
     <script src="js/versus.js"></script>
     <script src="js/campfire.js"></script>
-    <script src="js/sound-effects.js"></script>
-    <script src="js/sound.js"></script>
-    <script src="js/match-sound.js"></script>
     <script src="js/game-view.js"></script>
     <script src="js/single-ai.js"></script>
     <script src="js/dino-faces.js"></script>
@@ -67,7 +63,7 @@
                 onFinish(match) {
                     const winner = GameRules.winner(match);
                     view.showResult({
-                        winner, you: 'p1', chars, skins, names, scores: match.scores,
+                        winner, chars, skins, names, scores: match.scores,
                         title: { p1: '이겼다!', p2: '졌다…', draw: '비겼다!' }[winner],
                         buttons: [
                             { label: '다시 하기', primary: true, onClick: () => startMatch(chars, skins, level) },

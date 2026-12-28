@@ -41,7 +41,6 @@ const Stage = (() => {
         embers.append(ember);
     });
     document.getElementById('stage').prepend(embers);
-    document.body.append(Sound.button());
     window.addEventListener('resize', fit);
     fit();
 
