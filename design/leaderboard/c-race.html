@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Leaderboard, race</title>
+
+</head>
+<body>
+
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;display=swap">
+<style>
+@font-face{font-family:"Supply Center";src:url("../../assets/fonts/supply-center.regular.ttf") format("truetype")}
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{opacity:.85}
+.meadow{background-image:url("meadow.jpg");background-repeat:no-repeat}
+.block{background:#7a4a2c url("ground.png") 0 0/1280px 70px repeat-x;image-rendering:pixelated}
+.dino{image-rendering:pixelated;background-size:2400% 100%;animation:idle .6s steps(4) infinite}
+.blue{background-image:url("../../assets/doux.png")}
+.red{background-image:url("../../assets/mort.png")}
+.yellow{background-image:url("../../assets/tard.png")}
+.green{background-image:url("../../assets/vita.png")}
+@keyframes idle{from{background-position:0 0}to{background-position:17.391% 0}}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;table-layout:fixed}
+.t tbody tr:last-child>*{border-bottom:0!important}
+.dino.run{animation:run .42s steps(6) infinite}
+@keyframes run{from{background-position:17.391% 0}to{background-position:43.478% 0}}
+@media (prefers-reduced-motion:reduce){.dino.run{animation:none}}
+@media (prefers-reduced-motion:reduce){.dino{animation:none}}
+</style>
+
+<div class="meadow" style="position: relative; width: 1280px; height: 720px; overflow: hidden; background-color: #3f9df5; background-size: 1800px 900px; background-position: -330px -40px; font-family: 'Supply Center', 'Black Han Sans', sans-serif; color: #14283f">
+<h1 style="position: absolute; left: 72px; top: 44px; margin: 0; font-size: 64px; line-height: 1; font-weight: 400; letter-spacing: 3px; color: #ffd23f; text-shadow: 5.0px 0.0px 0 #14283f, 4.6px 1.9px 0 #14283f, 3.5px 3.5px 0 #14283f, 1.9px 4.6px 0 #14283f, 0.0px 5.0px 0 #14283f, -1.9px 4.6px 0 #14283f, -3.5px 3.5px 0 #14283f, -4.6px 1.9px 0 #14283f, -5.0px 0.0px 0 #14283f, -4.6px -1.9px 0 #14283f, -3.5px -3.5px 0 #14283f, -1.9px -4.6px 0 #14283f, -0.0px -5.0px 0 #14283f, 1.9px -4.6px 0 #14283f, 3.5px -3.5px 0 #14283f, 4.6px -1.9px 0 #14283f">Leaderboard</h1>
+<button type="button" style="position: absolute; right: 72px; top: 50px; height: 52px; padding: 0 26px; border: 0; border-radius: 12px; background: #ffffff; color: #1d3a5c; font-family: 'Supply Center', 'Black Han Sans', sans-serif; font-size: 20px; cursor: pointer; box-shadow: 0 5px 0 #b9c9d8">Back to menu</button>
+<div style="position: absolute; left: 72px; top: 152px; width: 1136px; height: 40px; border-radius: 16px 16px 0 0; background: #14283f"></div>
+<div style="position: absolute; left: 72px; top: 192px; width: 1136px; height: 46px; background: #a0dd66"></div>
+<div style="position: absolute; left: 72px; top: 238px; width: 1136px; height: 46px; background: #8fd354"></div>
+<div style="position: absolute; left: 72px; top: 284px; width: 1136px; height: 46px; background: #a0dd66"></div>
+<div style="position: absolute; left: 72px; top: 330px; width: 1136px; height: 46px; background: #8fd354"></div>
+<div style="position: absolute; left: 72px; top: 376px; width: 1136px; height: 46px; background: #a0dd66"></div>
+<div style="position: absolute; left: 72px; top: 422px; width: 1136px; height: 46px; background: #8fd354"></div>
+<div style="position: absolute; left: 72px; top: 468px; width: 1136px; height: 46px; background: #ffe27a"></div>
+<div style="position: absolute; left: 72px; top: 514px; width: 1136px; height: 46px; background: #8fd354"></div>
+<div style="position: absolute; left: 72px; top: 560px; width: 1136px; height: 46px; background: #a0dd66"></div>
+<div style="position: absolute; left: 72px; top: 606px; width: 1136px; height: 46px; background: #8fd354"></div>
+<div aria-hidden="true" style="position: absolute; left: 360px; top: 192px; width: 135px; height: 460px; background: #1f6b2c; opacity: .16"></div>
+<div style="position: absolute; left: 372px; top: 152px; height: 40px; line-height: 40px; font-size: 15px; color: #ffffff">Gold</div>
+<div style="position: absolute; left: 507px; top: 152px; height: 40px; line-height: 40px; font-size: 15px; color: #ffffff">Platinum</div>
+<div aria-hidden="true" style="position: absolute; left: 696px; top: 192px; width: 269px; height: 460px; background: #1f6b2c; opacity: .16"></div>
+<div style="position: absolute; left: 708px; top: 152px; height: 40px; line-height: 40px; font-size: 15px; color: #ffffff">Diamond</div>
+<div style="position: absolute; left: 977px; top: 152px; height: 40px; line-height: 40px; font-size: 15px; color: #ffffff">Master</div>
+<div style="position: absolute; left: 1116px; top: 152px; width: 72px; height: 40px; line-height: 40px; font-size: 15px; color: #ffffff; text-align: right">MMR</div>
+<div style="position: absolute; left: 88px; top: 192px; width: 34px; height: 46px; line-height: 46px; font-size: 20px; text-align: center">1</div>
+<div style="position: absolute; left: 134px; top: 192px; width: 216px; height: 46px; line-height: 46px; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">RexRunner</div>
+<div class="dino yellow run" aria-hidden="true" style="position: absolute; left: 1011px; top: 185px; width: 56px; height: 56px; animation-delay: -0.00s"></div>
+<div style="position: absolute; left: 1116px; top: 192px; width: 72px; height: 46px; line-height: 46px; font-size: 20px; text-align: right">2310</div>
+<div style="position: absolute; left: 88px; top: 238px; width: 34px; height: 46px; line-height: 46px; font-size: 20px; text-align: center">2</div>
+<div style="position: absolute; left: 134px; top: 238px; width: 216px; height: 46px; line-height: 46px; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">MeteorKid</div>
+<div class="dino blue run" aria-hidden="true" style="position: absolute; left: 927px; top: 231px; width: 56px; height: 56px; animation-delay: -0.07s"></div>
+<div style="position: absolute; left: 1116px; top: 238px; width: 72px; height: 46px; line-height: 46px; font-size: 20px; text-align: right">2184</div>
+<div style="position: absolute; left: 88px; top: 284px; width: 34px; height: 46px; line-height: 46px; font-size: 20px; text-align: center">3</div>
+<div style="position: absolute; left: 134px; top: 284px; width: 216px; height: 46px; line-height: 46px; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">공룡대장</div>
+<div class="dino red run" aria-hidden="true" style="position: absolute; left: 786px; top: 277px; width: 56px; height: 56px; animation-delay: -0.14s"></div>
+<div style="position: absolute; left: 1116px; top: 284px; width: 72px; height: 46px; line-height: 46px; font-size: 20px; text-align: right">1975</div>
+<div style="position: absolute; left: 88px; top: 330px; width: 34px; height: 46px; line-height: 46px; font-size: 20px; text-align: center">4</div>
+<div style="position: absolute; left: 134px; top: 330px; width: 216px; height: 46px; line-height: 46px; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">FireFang</div>
+<div class="dino green run" aria-hidden="true" style="position: absolute; left: 682px; top: 323px; width: 56px; height: 56px; animation-delay: -0.21s"></div>
+<div style="position: absolute; left: 1116px; top: 330px; width: 72px; height: 46px; line-height: 46px; font-size: 20px; text-align: right">1820</div>
+<div style="position: absolute; left: 88px; top: 376px; width: 34px; height: 46px; line-height: 46px; font-size: 20px; text-align: center">5</div>
+<div style="position: absolute; left: 134px; top: 376px; width: 216px; height: 46px; line-height: 46px; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Jumpy</div>
+<div class="dino yellow run" aria-hidden="true" style="position: absolute; left: 629px; top: 369px; width: 56px; height: 56px; animation-delay: -0.28s"></div>
+<div style="position: absolute; left: 1116px; top: 376px; width: 72px; height: 46px; line-height: 46px; font-size: 20px; text-align: right">1742</div>
+<div style="position: absolute; left: 88px; top: 422px; width: 34px; height: 46px; line-height: 46px; font-size: 20px; text-align: center">6</div>
+<div style="position: absolute; left: 134px; top: 422px; width: 216px; height: 46px; line-height: 46px; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">StompStomp</div>
+<div class="dino blue run" aria-hidden="true" style="position: absolute; left: 571px; top: 415px; width: 56px; height: 56px; animation-delay: -0.35s"></div>
+<div style="position: absolute; left: 1116px; top: 422px; width: 72px; height: 46px; line-height: 46px; font-size: 20px; text-align: right">1655</div>
+<div style="position: absolute; left: 88px; top: 468px; width: 34px; height: 46px; line-height: 46px; font-size: 20px; text-align: center">7</div>
+<div style="position: absolute; left: 134px; top: 468px; width: 216px; height: 46px; line-height: 46px; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">You</div>
+<div class="dino red run" aria-hidden="true" style="position: absolute; left: 527px; top: 461px; width: 56px; height: 56px; animation-delay: -0.42s"></div>
+<div style="position: absolute; left: 1116px; top: 468px; width: 72px; height: 46px; line-height: 46px; font-size: 20px; text-align: right">1590</div>
+<div style="position: absolute; left: 88px; top: 514px; width: 34px; height: 46px; line-height: 46px; font-size: 20px; text-align: center">8</div>
+<div style="position: absolute; left: 134px; top: 514px; width: 216px; height: 46px; line-height: 46px; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Pebble</div>
+<div class="dino green run" aria-hidden="true" style="position: absolute; left: 458px; top: 507px; width: 56px; height: 56px; animation-delay: -0.49s"></div>
+<div style="position: absolute; left: 1116px; top: 514px; width: 72px; height: 46px; line-height: 46px; font-size: 20px; text-align: right">1488</div>
+<div style="position: absolute; left: 88px; top: 560px; width: 34px; height: 46px; line-height: 46px; font-size: 20px; text-align: center">9</div>
+<div style="position: absolute; left: 134px; top: 560px; width: 216px; height: 46px; line-height: 46px; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">TailWhip</div>
+<div class="dino yellow run" aria-hidden="true" style="position: absolute; left: 401px; top: 553px; width: 56px; height: 56px; animation-delay: -0.56s"></div>
+<div style="position: absolute; left: 1116px; top: 560px; width: 72px; height: 46px; line-height: 46px; font-size: 20px; text-align: right">1402</div>
+<div style="position: absolute; left: 88px; top: 606px; width: 34px; height: 46px; line-height: 46px; font-size: 20px; text-align: center">10</div>
+<div style="position: absolute; left: 134px; top: 606px; width: 216px; height: 46px; line-height: 46px; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Eggbert</div>
+<div class="dino blue run" aria-hidden="true" style="position: absolute; left: 366px; top: 599px; width: 56px; height: 56px; animation-delay: -0.63s"></div>
+<div style="position: absolute; left: 1116px; top: 606px; width: 72px; height: 46px; line-height: 46px; font-size: 20px; text-align: right">1350</div>
+<img src="ground.png" alt="" style="position: absolute; left: 0; top: 650px; width: 1280px; height: 70px; image-rendering: pixelated">
+</div>
+
+</body>
+</html>
