@@ -631,3 +631,6 @@ body.game-page:has(.stage.touch .touch-controls) {
 .touch-controls.lesson .touch-guide { display: none; }
 .stage .touch-controls.lesson .pause-btn { right: calc(var(--u) * 24); }
 .stage.touch:has(.touch-controls.lesson) .sound-buttons { right: auto; left: calc(var(--u) * 24); }
+.stage .touch-controls.lesson .touch-frame { top: calc(50% - var(--u) * 200); }
+.stage .touch-controls.lesson .touch-btn.pressed::after { top: calc(50% - var(--u) * 200); }
+.stage .touch-controls.lesson .touch-btn.down::before { top: calc(50% - var(--u) * 200); height: calc(var(--u) * 488); }

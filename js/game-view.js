@@ -1157,7 +1157,8 @@ const GameView = (() => {
             drawLessonPlate(look, keys, pressed);
             if (cheer >= 0) {
                 const pop = calm.matches ? 1 : 1 + .5 * Math.sin(Math.PI * Math.min(1, cheer / 14)) * (1 - cheer / 100);
-                text('좋아!', W / 2, 200, 52 * pop, { color: YELLOW, font: PIXEL_TITLE, outline: COLORS.ink, outlineWidth: 14 });
+                text('좋아!', W / 2, match.phase === 'roundOver' ? 122 : 200, (match.phase === 'roundOver' ? 42 : 52) * pop, // 맞은 공룡을 확대해 보여 주는 동안에는 위로 비켜납니다
+                     { color: YELLOW, font: PIXEL_TITLE, outline: COLORS.ink, outlineWidth: 14 });
             }
             if (wipe > 0) {
                 ctx.fillStyle = COLORS.ink;
