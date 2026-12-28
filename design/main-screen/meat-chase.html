@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>DinoJam menu, meat fight</title>
+<title>DinoJam menu, meat chase</title>
 <style>
 @font-face{font-family:"Supply Center";src:url("../../assets/fonts/supply-center.regular.ttf") format("truetype")}
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{opacity:.85}
 .meadow{background-image:url("img/meadow3.jpg");background-size:1500px 750px;background-position:right top}
+.ground{background:url("img/ground14.png") 0 0/1280px 70px repeat-x;image-rendering:pixelated}
 .dino,.meat{position:absolute;left:0;top:0;image-rendering:pixelated;will-change:transform}
 .dino{width:240px;height:240px;transform-origin:135px 125px;background-size:1440px 240px;animation:kick .24s steps(6) infinite}
 .red{background-image:url("img/mort-run.png")}
@@ -28,15 +29,15 @@ a{color:inherit;text-decoration:none}a:hover{opacity:.85}
 </div>
 <div style="position: absolute; right: 48px; top: 40px; display: flex; gap: 28px; font-size: 18px; color: #12304f"><a href="#" style="padding: 12px 0">Login</a><a href="#" style="padding: 12px 0">Register</a></div>
 
-<img src="img/ground14.png" alt="" style="position: absolute; left: 0; top: 650px; width: 1280px; height: 70px; image-rendering: pixelated">
-<div id="red" class="dino red" role="img" aria-label="Red dino chasing the meat" style="transform: translate(485px, 455px)"></div>
-<div id="blue" class="dino blue" role="img" aria-label="Blue dino chasing the meat" style="transform: translate(865px, 455px) scaleX(-1)"></div>
-<img id="meat" class="meat" src="img/meat.png" alt="Meat" style="width: 110px; height: 70px; transform: translate(755px, 595px)">
+<div id="ground" class="ground" style="position: absolute; left: 0; top: 650px; width: 1280px; height: 70px"></div>
+<div id="red" class="dino red" role="img" aria-label="Red dino chasing the meat" style="transform: translate(505px, 455px)"></div>
+<div id="blue" class="dino blue" role="img" aria-label="Blue dino running with the meat" style="transform: translate(835px, 455px)"></div>
+<img id="meat" class="meat" src="img/meat.png" alt="Meat" style="width: 110px; height: 70px; transform: translate(987px, 517px)">
 </div>
-<script src="meat-fight.js"></script>
+<script src="meat-chase.js"></script>
 <script>
 const byId = (id) => document.getElementById(id);
-new MeatFight(byId('red'), byId('blue'), byId('meat')).start();
+new MeatChase(byId('red'), byId('blue'), byId('meat'), byId('ground')).start();
 </script>
 </body>
 </html>
