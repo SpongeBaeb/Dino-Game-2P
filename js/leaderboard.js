@@ -1,6 +1,6 @@
 /** 리더보드 화면: 1~3위는 시상대, 4~10위는 표에 보여줍니다. */
 (() => {
-    const { el, podiumSpot } = Stage;
+    const { el, tierEmblem, podiumSpot } = Stage;
     const table = document.querySelector('#board table');
     const rows = table.tBodies[0];
     const podium = document.getElementById('podium');
@@ -25,9 +25,9 @@
         flag.src = Flag.still(look.flagColor, look.flagSymbol);
         flag.alt = '';
         name.append(flag, username);
-        const { en, color } = Tiers.tierOf(mmr);
-        const tier = el('td', 'tier', en);
-        tier.style.setProperty('--tier', color);
+        const rankTier = Tiers.tierOf(mmr);
+        const tier = el('td', 'tier');
+        tier.append(tierEmblem(rankTier), rankTier.en);
         row.append(el('td', '', rank), name, tier, el('td', '', mmr));
         return row;
     }

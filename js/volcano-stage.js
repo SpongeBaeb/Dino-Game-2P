@@ -12,6 +12,14 @@ const Stage = (() => {
         return node;
     }
 
+    /** 등급 엠블럼. 등급 이름이 옆에 글자로 없으면 label을 넘깁니다. */
+    function tierEmblem(tier, label = '') {
+        const image = el('img', 'emblem');
+        image.src = `assets/tiers/${tier.id}.webp`;
+        image.alt = label;
+        return image;
+    }
+
     function podiumSpot({ username, mmr, look, title }, index, isMe) {
         const spot = el('li', isMe ? 'me' : '');
         const flag = el('div', 'flag');
@@ -23,7 +31,10 @@ const Stage = (() => {
         name.title = username;
         // 받침대 폭이 좁아서 긴 이름은 글자를 줄입니다. 그래도 넘치면 CSS가 말줄임표를 붙입니다.
         if (username.length > 8) name.style.fontSize = username.length > 10 ? '11px' : '13px';
-        plate.append(name, el('div', 'title', title), el('div', 'mmr', mmr));
+        const tier = Tiers.tierOf(mmr);
+        const score = el('div', 'mmr');
+        score.append(tierEmblem(tier, tier.en), String(mmr));
+        plate.append(name, el('div', 'title', title), score);
         spot.append(flag, el('div', 'shadow'), dino, plate);
         return spot;
     }
@@ -46,5 +57,5 @@ const Stage = (() => {
     window.addEventListener('resize', fit);
     fit();
 
-    return { el, podiumSpot };
+    return { el, tierEmblem, podiumSpot };
 })();
