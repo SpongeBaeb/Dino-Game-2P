@@ -568,7 +568,7 @@ const GameView = (() => {
             const alarm = (from, x, y) => {
                 if (t < from || t >= from + 20) return;
                 const size = 26 * (calm.matches ? 1 : Math.min(1, .5 + (t - from) / 8));
-                text('!', x, H - y - 66, size, { color: '#ffd23f', font: PIXEL_TITLE, outline: COLORS.ink, outlineWidth: 6 });
+                text('!', x, H - y - 66, size, { color: YELLOW, font: PIXEL_TITLE, outline: COLORS.ink, outlineWidth: 6 });
             };
             if (scene.kept) return;
             alarm(BOOM_AT, attackerX, attackerY);
