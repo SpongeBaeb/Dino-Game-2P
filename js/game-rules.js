@@ -26,6 +26,7 @@
         COUNTDOWN_TICKS: 180,
         ROUND_TICKS: 3600,
         ROUND_OVER_TICKS: 150,
+        HIT_SHOW_TICKS: 90, // 맞고 끝난 라운드는 맞는 장면을 느리게 보여 주는 만큼 더 깁니다
 
         // 주자
         GRAVITY: 0.4,
@@ -113,6 +114,10 @@
     }
     function cooldownTicks(match) {
         return Math.round(R.MAX_COOLDOWN_TICKS - progress(match) * (R.MAX_COOLDOWN_TICKS - R.MIN_COOLDOWN_TICKS));
+    }
+    /** 라운드가 끝난 뒤 다음으로 넘어가기까지의 틱 */
+    function roundOverTicks(match) {
+        return R.ROUND_OVER_TICKS + (match.endReason === 'hit' ? R.HIT_SHOW_TICKS : 0);
     }
     function secondsLeft(match) {
         return Math.max(0, Math.ceil((R.ROUND_TICKS - match.roundTick) / R.TICKS_PER_SECOND));
@@ -248,7 +253,7 @@
                 match.runner.sliding = match.held[runnerId(match)];
             }
         } else if (match.phase === 'roundOver') {
-            if (match.phaseTick >= R.ROUND_OVER_TICKS) {
+            if (match.phaseTick >= roundOverTicks(match)) {
                 if (match.round === 1) {
                     match.round = 2;
                     match.endReason = null;
