@@ -1,7 +1,7 @@
 /**
  * 결과 창과 일시정지 창 시안의 움직이는 그림. 1280x720 캔버스에 그립니다.
  *   const scene = MatchScenes.start(canvas, 이름, { win, urls });   scene.replay(), scene.stop()
- *   이름: push(밀어내기), tug(줄다리기), rest(대결 판 휴식), feast(모닥불), burnt(타 버린 고기), nap(낮잠), race(기록 달리기), faces(배고픈 표정 후보)
+ *   이름: push(밀어내기), tug(줄다리기), rest(대결 판 휴식), feast(모닥불), center(가운데 모닥불), side(색판과 모닥불), burnt(타 버린 고기), nap(낮잠), race(기록 달리기), faces(배고픈 표정 후보)
  *   win: 'p1' | 'p2' | 'draw'. hungry: 진 공룡의 표정. 0 침 꼴깍, 1 울먹울먹, 2 풀 죽음
  */
 window.MatchScenes = (() => {
@@ -32,7 +32,7 @@ window.MatchScenes = (() => {
         canvas.width = W; canvas.height = H;
         const load = url => { const i = new Image(); i.src = url; return i; };
         const faces = load(urls.faces), hungers = load(urls.hungry);
-        const back = { feast: urls.night, burnt: urls.night, nap: urls.day }[name];
+        const back = { feast: urls.night, center: urls.night, side: urls.night, burnt: urls.night, nap: urls.day }[name];
         const scenery = back && load(back);
         const box = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
 
@@ -103,6 +103,7 @@ window.MatchScenes = (() => {
         function cover(image) { if (image.naturalWidth) { g.imageSmoothingEnabled = true; g.drawImage(image, 0, 0, W, H); } else box('#26305e', 0, 0, W, H); }
 
         // ---------- 대결 판 ----------
+        let bare = false;
         const panels = {};
         function panel(id) { // 색판과 도트 무늬는 한 번만 그려 둡니다
             if (panels[id]) return panels[id];
@@ -180,7 +181,7 @@ window.MatchScenes = (() => {
                 const f = calm.matches ? 0 : Math.floor(t / 8), d = 8;
                 const light = g.createRadialGradient(x, floor - 50, 10, x, floor - 50, 330);
                 light.addColorStop(0, 'rgba(255,176,74,.62)'); light.addColorStop(.45, 'rgba(255,140,50,.24)'); light.addColorStop(1, 'rgba(255,120,40,0)');
-                g.fillStyle = light; g.fillRect(x - 330, floor - 380, 660, 444);
+                g.fillStyle = light; g.fillRect(x - 330, floor - 380, 660, 372);
                 const flame = (color, widths, wobble) => widths.forEach((w, i) => {
                     const lean = i > widths.length / 2 ? [0, 1, 0, -1][(f + i + wobble) % 4] : 0;
                     box(color, x + (lean - w / 2) * d, floor - (i + 2) * d, w * d, d);
@@ -193,7 +194,7 @@ window.MatchScenes = (() => {
                 box('#7a4a2c', x - 5 * d, floor - 2 * d, 4 * d, d); box('#7a4a2c', x + d, floor - 2 * d, 4 * d, d);
             },
             feast(t) { // 이긴 공룡이 고기를 먹어 치우고, 진 공룡은 불 건너에서 침만 흘립니다
-                cover(scenery);
+                if (!bare) cover(scenery);
                 const winX = 1128, loseX = 690, floor = 664, dot = 10, loser = win === 'p1' ? 'p2' : 'p1';
                 scenes.fire(t, 905, floor);
                 const eaten = Math.min(8, Math.max(0, Math.floor((t - 80) / 42)));
@@ -204,6 +205,37 @@ window.MatchScenes = (() => {
                     dino(win, winX, floor, dot, { left: true, t: t * .7, sleep: t });
                     bone(1000, floor, 7);
                 } else dino(win, winX, floor, dot, { left: true, face: SMUG, t: 0, bite: { width: 11 - eaten, turned: true, chew: eating && Math.floor(t / 10) % 2 } });
+            },
+            center(t) { // 모닥불을 화면 가운데로 옮기고 땅을 올려 아래에 버튼 자리를 둡니다. P1은 늘 왼쪽입니다
+                const up = 88;
+                g.save();
+                g.translate(0, -up);
+                cover(scenery);
+                if (scenery.naturalWidth) for (let y = 0; y < 3; y++) for (let x = -1; x < 1; x++) {
+                    const s = scenery.naturalHeight / H;
+                    g.drawImage(scenery, 0, 684 * s, W * s, 32 * s, x * W + (y + 1) * 404, 716 + y * 32, W, 32);
+                }
+                if (win === 'p1') { g.translate(W, 0); g.scale(-1, 1); }
+                g.translate(-267, 0);
+                bare = true;
+                scenes.feast(t);
+                bare = false;
+                g.restore();
+            },
+            side(t) { // 이긴 쪽 색의 판이 왼쪽에 서고, 오른쪽에서 고기를 먹습니다
+                scenes.feast(t);
+                const slide = -620 * (1 - ease(t / 16));
+                g.save();
+                g.translate(slide, 0);
+                g.beginPath();
+                const edge = [[548, -10], [502, 188], [524, 198], [472, 426], [494, 436], [430, 730]];
+                for (const [x, y] of edge) g.lineTo(x, y);
+                g.lineTo(-700, 730); g.lineTo(-700, -10);
+                g.save(); g.clip(); g.drawImage(panel(win), 0, 0); g.restore();
+                g.beginPath();
+                for (const [x, y] of edge) g.lineTo(x, y);
+                g.strokeStyle = CREAM; g.lineWidth = 14; g.stroke();
+                g.restore();
             },
             burnt(t) { // 둘이 다투는 사이 고기가 타 버렸습니다
                 cover(scenery);
@@ -266,7 +298,7 @@ window.MatchScenes = (() => {
         }
 
         let zero = performance.now(), id = 0, scores = { p1: 427, p2: 268 };
-        const LAST = { push: 200, tug: 60, rest: 60, feast: 900, burnt: 200, nap: 60, race: 400, faces: 0 }[name];
+        const LAST = { push: 200, tug: 60, rest: 60, feast: 900, center: 900, side: 900, burnt: 200, nap: 60, race: 400, faces: 0 }[name];
         function paint(now) {
             id = requestAnimationFrame(paint);
             const t = calm.matches ? LAST : (now - zero) / 1000 * 60;

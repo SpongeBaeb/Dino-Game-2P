@@ -11,7 +11,7 @@
 const Campfire = (() => {
     'use strict';
 
-    const FLOOR = 664, DOT = 10;                     // 발바닥 높이, 공룡의 도트 한 칸
+    const FLOOR = 664, GROUND = 656, DOT = 10;       // 발바닥 높이, 잔디가 시작하는 높이, 공룡의 도트 한 칸
     const LEFT_X = 690, FIRE_X = 905, RIGHT_X = 1125;
     const EAT_AT = 80, BITE_TICKS = 42, BITES = 8;   // 고기의 살은 8칸, 손잡이 뼈는 3칸
     const BURN_AT = 70;
@@ -116,7 +116,8 @@ const Campfire = (() => {
 
         function fire(low) {
             ctx.imageSmoothingEnabled = true;
-            ctx.drawImage(light, FIRE_X - 330, FLOOR - 380, 660, 444);
+            const shown = GROUND - (FLOOR - 380); // 불빛은 땅에 번지지 않습니다
+            ctx.drawImage(light, 0, 0, 330, shown / 2, FIRE_X - 330, FLOOR - 380, 660, shown);
             const beat = calm.matches ? 0 : Math.floor(t / 8), d = 8, grow = beat % 2;
             const flame = (color, widths, wobble) => widths.forEach((w, i) => {
                 const lean = i > widths.length / 2 ? [0, 1, 0, -1][(beat + i + wobble) % 4] : 0;
