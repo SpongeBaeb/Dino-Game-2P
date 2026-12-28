@@ -439,6 +439,13 @@ body.game-page {
 .stage .notice-panel p { font-size: calc(var(--u) * 26); line-height: 1.3; -webkit-text-stroke: .05em currentColor; }
 .notice-panel .dot-buttons { margin-top: calc(var(--u) * 6); }
 
+/* 아래에서 달리기를 하는 동안에는 낮게, 위쪽에 붙입니다 */
+.stage .overlay.notice { touch-action: none; }
+.notice-panel.offline { top: calc(var(--u) * 28); height: calc(var(--u) * 212); gap: calc(var(--u) * 12); }
+.notice-panel.offline .dot-title { font-size: calc(var(--u) * 46); }
+.stage .notice-panel.offline p { font-size: calc(var(--u) * 22); }
+.notice-panel.offline .dot-button { height: calc(var(--u) * 54); font-size: calc(var(--u) * 22); }
+
 @media (prefers-reduced-motion: reduce) {
     .result-card { animation: none; }
 }

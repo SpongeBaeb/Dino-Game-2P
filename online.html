@@ -21,6 +21,7 @@
     <script src="js/sound-effects.js"></script>
     <script src="js/sound.js"></script>
     <script src="js/match-sound.js"></script>
+    <script src="js/dino-run.js"></script>
     <script src="js/game-view.js"></script>
     <script src="js/net-match.js"></script>
     <script src="js/online-lobby.js"></script>
@@ -34,6 +35,8 @@
         const TIERS = [[2200, '마스터'], [1800, '다이아몬드'], [1500, '플래티넘'], [1300, '골드'], [1100, '실버'], [0, '브론즈']];
         const tierOf = mmr => TIERS.find(([least]) => mmr >= least)[1];
 
+        // 끊겼다가 다시 들어온 손님을 서버가 알아보게 합니다. 창마다 다릅니다
+        const guestKey = [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');
         let socket = null;
         let me = null;       // { username, mmr, guest }. 손님은 mmr이 null입니다
         let room = null;     // { you, names, rated, picks, picker, net, loop, unbind, timer }
@@ -46,7 +49,7 @@
             onLogin: () => { location.href = 'login.html'; },
             onGuest: name => {
                 localStorage.setItem('guestName', name);
-                connect({ guest: name });
+                connect({ guest: name, key: guestKey });
             },
             onCancel: () => socket.emit('cancel'),
             onMenu: toMenu.onClick,
@@ -62,6 +65,7 @@
 
         /** 로그인하지 않은 사람에게 손님 닉네임을 묻습니다. */
         function askName(message) {
+            if (socket) socket.close(); // 새 연결은 닉네임을 정한 뒤에 만듭니다
             lobby.entry({ name: localStorage.getItem('guestName') || '', message });
         }
 
@@ -206,10 +210,15 @@
 
         // ---------- 서버 연결 ----------
 
-        /** auth: { token } 또는 { guest: 닉네임 } */
+        /** auth: { token } 또는 { guest: 닉네임, key: guestKey } */
         function connect(auth) {
             view.showPanel({ title: '서버에 연결하고 있습니다', busy: true, buttons: [toMenu] });
             socket = io({ auth, forceNew: true });
+            let offline = null; // 연결이 끊긴 동안의 달리기 화면
+            const showOffline = title => { // 다시 연결을 시도할 때마다 불리므로, 하던 판은 그대로 둡니다
+                if (offline) offline.lost(title);
+                else offline = view.showOffline({ title, lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
+            };
             let blocked = false; // 다시 연결해도 소용없는 이유로 멈춘 상태
 
             const showBanned = () => view.showPanel({ title: '이용이 제한된 계정입니다', buttons: [toMenu] });
@@ -221,12 +230,12 @@
                 }
                 if (error.message === 'badGuestName') return askName('쓸 수 없는 닉네임이에요');
                 if (error.message === 'banned') return showBanned();
-                view.showPanel({ title: '서버에 연결할 수 없습니다', lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
+                showOffline('서버에 연결할 수 없습니다');
             });
             socket.on('disconnect', () => {
                 again = null;
                 leaveRoom();
-                if (!blocked) view.showPanel({ title: '연결이 끊겼습니다', lines: ['자동으로 다시 연결하고 있습니다.'], buttons: [toMenu] });
+                if (!blocked) showOffline('연결이 끊겼습니다');
             });
             socket.on('banned', () => {
                 blocked = true;
@@ -243,7 +252,8 @@
             socket.on('me', data => {
                 me = data;
                 if (!me.guest) localStorage.setItem('username', me.username); // 관리자가 닉네임을 바꿨을 수 있습니다
-                showLobby();
+                const enter = () => { offline = null; showLobby(); };
+                if (offline) offline.back(enter); else enter();
             });
             socket.on('waiting', () => { again = null; lobby.searching(); });
             socket.on('hosting', ({ code }) => { again = null; lobby.hosting(code); });
@@ -263,7 +273,7 @@
         }
 
         const token = localStorage.getItem('authToken');
-        if (typeof io === 'undefined') view.showPanel({ title: '서버에 연결할 수 없습니다', lines: ['게임 서버가 켜져 있는지 확인해 주세요.'], buttons: [toMenu] });
+        if (typeof io === 'undefined') view.showOffline({ title: '서버에 연결할 수 없습니다', lines: ['게임 서버가 켜져 있는지 확인해 주세요.'], buttons: [toMenu] });
         else if (token) connect({ token });
         else askName();
     </script>
