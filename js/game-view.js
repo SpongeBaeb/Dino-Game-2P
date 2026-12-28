@@ -17,6 +17,7 @@ const GameView = (() => {
     const TICK_MS = 1000 / R.TICKS_PER_SECOND;
     const CHARACTERS = ['mort', 'doux', 'tard', 'vita'];
     const PICK_SHOW_MS = 750; // 마지막 사람이 고른 뒤 움직임을 보여 주는 시간
+    const DOT = 64 / 24; // 공룡 그림의 도트 한 칸
     const MEAT_THROW_AT = 36, MEAT_FLY_TICKS = 44; // 맞는 장면이 끝난 뒤 고기가 넘어가는 때
     // 맞는 순간: 잠깐 멈췄다가(HIT_STOP) SLOW_END까지 느리게 보여 주고, HIT_SHOW_TICKS에 원래 속도로 돌아옵니다
     const HIT_STOP_TICKS = 6, SLOW_END = 62, SLOW_SPEED = .16, FADE_TICKS = 24;
@@ -242,9 +243,9 @@ const GameView = (() => {
             sprite(images[info.chars[GameRules.attackerId(match)]], attackerFrame, 64,
                 center(a) + shake, attackerY - 10, attackerFlip, 0);
 
-            drawMeat(match, info,
-                mouth(center(a) + shake, attackerY, attackerFrame, attackerFlip),
-                mouth(center(r), runnerY, idleFrame, mirrored), attackerFlip);
+            drawMeat(match,
+                { img: images[info.chars[GameRules.attackerId(match)]], x: center(a) + shake, y: attackerY, frame: attackerFrame, flip: attackerFlip, meat: skinsOf(info, GameRules.attackerId(match)).meat },
+                { img: images[info.chars[GameRules.runnerId(match)]], x: center(r), y: runnerY, frame: idleFrame, flip: mirrored, meat: skinsOf(info, GameRules.runnerId(match)).meat });
         }
 
         /** 끝난 순간의 높이에서 땅까지 내려오는 높이 */
@@ -318,32 +319,68 @@ const GameView = (() => {
                 { x, base: H - o.y, w: o.w, h: o.h, flip: match.round === 2 }, s, toward, alpha);
         }
 
-        /** 공룡이 고기를 무는 자리(고기의 가운데) */
-        function mouth(cx, y, frame, flip) {
-            const pixel = 64 / 24;
-            const nod = [2, 5, 8].includes(frame) ? 1 : 0; // 이 칸에서는 머리가 한 도트 내려갑니다
-            return { x: cx + (flip ? -9.5 : 9.5) * pixel, y: y + 22 - (1.5 + nod) * pixel };
+        /** 문 고기의 가운데 자리. 도트 24칸짜리 공룡 그림에서 가로 20.5, 세로 10.5칸입니다. */
+        function mouth(dino) {
+            return {
+                x: dino.x + (dino.flip ? -8.5 : 8.5) * DOT,
+                y: dino.y - 10 + (13.5 - headDrop(dino.frame)) * DOT
+            };
+        }
+
+        /** 달리거나 숨 쉬는 그림 중 이 칸들에서는 머리가 한 도트 내려갑니다 */
+        function headDrop(frame) { return [2, 5, 8].includes(frame) ? 1 : 0; }
+
+        /**
+         * 입을 벌려 고기를 문 모습. 공룡 그림에는 입이 없어서 주둥이 위에 덧그립니다.
+         * 색은 그 공룡 그림에서 가져오므로 모든 공룡에 그대로 맞습니다. 숫자는 모두 도트 칸입니다.
+         */
+        function drawBite(dino) {
+            const { img, frame } = dino;
+            const meat = Meats.image(dino.meat);
+            if (!ready(img)) return;
+            const drop = headDrop(frame);
+            const copy = (sx, sy, sw, sh, x, y, w = sw, h = sh) =>
+                ctx.drawImage(img, frame * 24 + sx, sy + drop, sw, sh, x, y, w, h);
+            const outline = (x, y, w, h) => copy(13, 4, 1, 1, x, y, w, h);
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.translate(dino.x, H - dino.y + 10);
+            ctx.scale(dino.flip ? -DOT : DOT, DOT);
+            ctx.translate(-12, -24 + drop);
+            ctx.fillStyle = '#601a26';
+            ctx.fillRect(13, 9, 5, 3);
+            ctx.drawImage(meat, 15, 10.5 - meat.height / 2);
+            copy(12, 4, 7, 4, 12, 4); // 고기 앞을 덮는 윗주둥이
+            outline(13, 8, 6, 1);
+            copy(15, 9, 1, 1, 12, 12, 5, 1); // 아래턱
+            outline(17, 12, 1, 1);
+            outline(13, 13, 4, 1);
+            ctx.restore();
         }
 
         /**
          * 고기는 앞에서 도망가는 공격자가 물고 있습니다. 라운드가 끝나면 새 주인에게 날아가고,
          * 그래서 다음 라운드에 쫓는 쪽과 쫓기는 쪽이 바뀝니다. 규칙과 점수에는 영향이 없습니다.
          */
-        function drawMeat(match, info, atAttacker, atRunner, flip) {
-            let { x, y } = atAttacker;
-            let angle = 0, p = 0;
+        function drawMeat(match, attacker, runner) {
+            const from = mouth(attacker);
+            let { x, y } = from;
+            let angle = 0;
             const owner = meatOwner(match);
             const settled = match.phase === 'finished';
             if ((match.phase === 'roundOver' || settled) && owner !== GameRules.attackerId(match)) {
-                const goal = owner ? atRunner : { x: W / 2, y: R.GROUND_Y + 9 };
-                p = settled ? 1 : Math.max(0, Math.min(1, (afterShow(match) - MEAT_THROW_AT) / MEAT_FLY_TICKS));
+                const goal = owner ? mouth(runner) : { x: W / 2, y: R.GROUND_Y + 9 };
+                const p = settled ? 1 : Math.max(0, Math.min(1, (afterShow(match) - MEAT_THROW_AT) / MEAT_FLY_TICKS));
+                if (p === 0) return drawBite(attacker);
+                if (p === 1 && owner) return drawBite(runner);
                 x += (goal.x - x) * p;
                 y += (goal.y - y) * p + 320 * p * (1 - p);
-                angle = calm.matches ? 0 : Math.round(p * 12) * Math.PI / 6 * Math.sign(goal.x - atAttacker.x);
+                angle = calm.matches ? 0 : Math.round(p * 12) * Math.PI / 6 * Math.sign(goal.x - from.x);
+            } else {
+                return drawBite(attacker);
             }
-            // 고기는 물고 있는 사람이 고른 모습이고, 새 주인이 물면 그 사람의 고기로 바뀝니다
-            const biter = p === 1 && owner ? owner : GameRules.attackerId(match);
-            Meats.draw(ctx, skinsOf(info, biter).meat, x, H - y, angle, flip);
+            // 날아가는 동안은 던진 사람의 고기이고, 새 주인이 물면 그 사람이 고른 고기로 바뀝니다
+            Meats.draw(ctx, attacker.meat, x, H - y, angle);
         }
 
         /** 라운드가 끝났을 때 고기를 갖는 쪽. 비기면 null(땅에 떨어짐) */
@@ -530,9 +567,11 @@ const owner = meatOwner(match);
          *          keys.wall, keys.meat는 스킨을 다음 것으로 바꾸는 키이고, slot은 고른 스킨을 저장할 자리입니다(없으면 id).
          * onSkins(id, skins): 스킨을 바꿀 때마다 부릅니다.
          * canPick(id, char): false를 돌려주면 확정을 보류합니다. 서버 응답 뒤 setReady로 확정합니다.
+         * 모두 고르기 전에는 자기 카드를 다시 누르거나 결정 키를 다시 눌러 취소할 수 있습니다.
+         * canCancel(id): false를 돌려주면 취소를 보류합니다. 서버 응답 뒤 setUnready로 취소합니다.
          * onDone(chars, skins): 모두 고르면 { p1: 'mort', p2: 'doux' }, { p1: { wall, meat } } 모양으로 부릅니다.
          */
-        function pickCharacters({ title = '캐릭터를 골라 주세요', players, canPick, onSkins, onDone }) {
+        function pickCharacters({ title = '캐릭터를 골라 주세요', players, canPick, canCancel, onSkins, onDone }) {
             const state = {};
             players.forEach((p, i) => { state[p.id] = { index: i, ready: false }; });
             const heading = el('h1', '', title);
@@ -562,7 +601,12 @@ const owner = meatOwner(match);
                     if (hovered === index) hovered = -1;
                     render();
                 });
-                card.addEventListener('click', () => {
+                card.addEventListener('click', e => {
+                    const mine = locals.find(q => state[q.id].ready && state[q.id].index === index);
+                    if (mine) {
+                        if (e.detail < 2) cancel(mine.id); // 두 번 빠르게 눌러 고르자마자 취소되지 않게 합니다
+                        return;
+                    }
                     const p = locals.find(q => !state[q.id].ready);
                     if (!p) return;
                     state[p.id].index = index;
@@ -651,10 +695,25 @@ const owner = meatOwner(match);
                 bounce(body, LEAP, 620);
                 bounce(face, THUMP, 620);
                 burst(body, [COLORS[id], '#ffd23f', '#ffffff']);
-                if (!players.every(p => state[p.id].ready)) return;
+                if (!allReady()) return;
+                window.removeEventListener('keydown', onKey);
                 const chars = {};
                 for (const p of players) chars[p.id] = CHARACTERS[state[p.id].index];
                 if (onDone) setTimeout(() => { if (!closed) { close(); onDone(chars, skins); } }, PICK_SHOW_MS);
+            }
+
+            const allReady = () => players.every(p => state[p.id].ready);
+
+            function cancel(id) {
+                if (closed || !state[id].ready || allReady()) return;
+                if (canCancel && canCancel(id) === false) return;
+                setUnready(id);
+            }
+
+            function setUnready(id) {
+                state[id].ready = false;
+                render();
+                bounce(nodes[state[id].index].face, REFUSE, 260);
             }
 
             function onKey(e) {
@@ -666,7 +725,12 @@ const owner = meatOwner(match);
                         if (!e.repeat) nextSkin[p.id][kind]();
                         continue;
                     }
-                    if (state[p.id].ready) continue;
+                    if (state[p.id].ready) {
+                        if (![].concat(p.keys.ok).includes(e.code)) continue;
+                        e.preventDefault();
+                        if (!e.repeat) cancel(p.id);
+                        continue;
+                    }
                     const move = [].concat(p.keys.left).includes(e.code) ? -1 : [].concat(p.keys.right).includes(e.code) ? 1 : 0;
                     if (move) state[p.id].index = (state[p.id].index + move + CHARACTERS.length) % CHARACTERS.length;
                     else if ([].concat(p.keys.ok).includes(e.code)) { if (!e.repeat) confirm(p.id); }
@@ -687,7 +751,7 @@ const owner = meatOwner(match);
             window.addEventListener('keydown', onKey);
             showOverlay('picker', heading, cards, skinRow, hints);
             render();
-            return { setReady, close, setTitle(value) { heading.textContent = value; } };
+            return { setReady, setUnready, close, setTitle(value) { heading.textContent = value; } };
         }
 
         /**

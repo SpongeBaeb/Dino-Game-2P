@@ -5,7 +5,8 @@
  *
  *   Meats.SKINS                  [{ id, name }]. 고를 수 있는 스킨. 첫 번째가 기본값
  *   Meats.known(id)              아는 id면 그대로, 아니면 기본값
- *   Meats.draw(ctx, id, x, y, angle, flip)   가운데가 (x, y)인 고기
+ *   Meats.image(id)              11x7 캔버스
+ *   Meats.draw(ctx, id, x, y, angle)   가운데가 (x, y)인 고기
  *   Meats.paint(canvas, id)      미리보기. 캔버스 크기는 도트 수에 맞게 바뀝니다
  */
 const Meats = (() => {
@@ -78,12 +79,12 @@ const Meats = (() => {
     const SKINS = Object.entries(DRAWINGS).map(([id, [name]]) => ({ id, name }));
     const known = id => SKINS.some(s => s.id === id) ? id : SKINS[0].id;
 
-    function draw(ctx, id, x, y, angle = 0, flip = false) {
+    function draw(ctx, id, x, y, angle = 0) {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.translate(x, y);
         ctx.rotate(angle);
-        ctx.scale(flip ? -DOT : DOT, DOT);
+        ctx.scale(DOT, DOT);
         ctx.drawImage(ART[known(id)], -5.5, -3.5);
         ctx.restore();
     }
@@ -94,5 +95,5 @@ const Meats = (() => {
         canvas.getContext('2d').drawImage(ART[known(id)], 0, 0);
     }
 
-    return { SKINS, known, draw, paint };
+    return { SKINS, known, image: id => ART[known(id)], draw, paint };
 })();
