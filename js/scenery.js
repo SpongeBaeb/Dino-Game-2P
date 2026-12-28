@@ -15,7 +15,8 @@
  *   Scenery.busy(match)                   폭발이 화면 위쪽을 쓰는 동안 true. 시계를 잠깐 비켜 줍니다
  *   Scenery.loaded                        그림을 다 불러오면 끝나는 Promise
  *
- * 그림은 tools/bake-scenery.py가 assets/background.png로 만듭니다.
+ * 그림은 tools/draw-scenery.py가 그립니다. 그림 한 칸이 도트 하나이고, 공룡의 도트와 크기가 같습니다.
+ * 연기, 불기둥, 메테오도 같은 칸에 그린 뒤 한 번에 키워서 배경과 같은 도트로 보입니다.
  */
 const Scenery = (() => {
     'use strict';
@@ -23,25 +24,26 @@ const Scenery = (() => {
     const R = GameRules.RULES;
     const W = R.WORLD_WIDTH, H = 450;
     const PICTURE = { x: -40, y: -14, w: 880, h: 440 };
+    const DOTS = { w: 330, h: 165 }, DOT = PICTURE.w / DOTS.w;
     const CRATER = { x: 405, y: 108 };
     // 분화구 윤곽. 연기와 불기둥은 이 선 위로만 보여서 화산 뒤에서 솟는 것처럼 보입니다
-    const RIM = [[330, 120], [336, 108], [344, 102], [364, 101], [386, 102], [400, 104], [414, 106], [428, 101], [448, 99], [470, 101], [476, 110]];
-    // 화산과 언덕의 윗선. 0부터 20px 간격이고, 메테오는 이 선 너머로 떨어집니다 (bake-scenery.py가 출력)
-    const SKYLINE = [267, 268, 268, 268, 269, 270, 271, 272, 258, 250, 244, 232, 220, 198, 183, 174, 134, 106, 102, 102, 104,
-        104, 102, 101, 116, 144, 168, 191, 212, 221, 240, 261, 279, 279, 280, 280, 280, 280, 281, 250, 248];
+    const RIM = [[333, 117], [341, 101], [349, 101], [357, 103], [365, 111], [373, 109], [381, 109], [389, 114], [397, 114], [405, 111], [413, 111], [421, 114], [429, 111], [437, 109], [445, 109], [453, 106], [461, 103], [469, 98], [477, 122]];
+    // 화산과 언덕의 윗선. 0부터 20px 간격이고, 메테오는 이 선 너머로 떨어집니다 (draw-scenery.py가 출력)
+    const SKYLINE = [274, 274, 274, 271, 271, 269, 269, 266, 266, 266, 253, 234, 218, 202, 183, 157, 141, 103, 106, 109, 114,
+        111, 109, 103, 125, 151, 167, 191, 213, 226, 245, 258, 271, 271, 269, 266, 266, 263, 261, 261, 258];
     // 메테오: 폭발 뒤 나타나는 틱, 떨어지는 자리 x, 크기. 양옆에 번갈아 하나씩만 보이게 합니다
     const METEORS = [[44, 118, 1], [72, 716, .8], [100, 52, .7], [122, 662, 1], [152, 142, .75], [178, 742, .9]];
     const METEOR_TICKS = 58;
     const TINT = { day: [255, 255, 255], dusk: [255, 222, 190], eruption: [222, 150, 150], night: [146, 160, 214] };
 
-    const SKY = '#3f9df5';
+    const SKY = '#3a93ee';
 
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
     const images = {};
     const loaded = Promise.all(['day', 'dusk', 'eruption', 'night', 'lava'].map(name => new Promise(done => {
         const img = images[name] = new Image();
         img.onload = img.onerror = done;
-        img.src = `assets/scenery/${name}.webp`;
+        img.src = `assets/scenery/${name}.png`;
     })));
     const ready = img => img.complete && img.naturalWidth > 0;
 
@@ -86,7 +88,7 @@ const Scenery = (() => {
         return (.85 * ease(since / 11) - .25 * ease((since - 16) / 20) + .4 * ease((since - 45) / 35)) * (1 - ease((since - 120) / 80));
     }
 
-    /** 그림을 화면 픽셀 크기로 미리 줄여 둡니다. 매 장면 큰 그림을 다시 줄이는 것이 렉의 가장 큰 원인이었습니다. */
+    /** 그림을 화면 픽셀 크기로 미리 키워 둡니다. 정수배로 또렷하게 키운 뒤 맞는 크기로 줄여야 도트 크기가 들쭉날쭉하지 않습니다. */
     const scaled = {};
     function atScreenSize(name, scale) {
         const w = Math.round(PICTURE.w * scale), h = Math.round(PICTURE.h * scale);
@@ -95,9 +97,16 @@ const Scenery = (() => {
         const canvas = scaled[name] = old || document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
+        const times = Math.ceil(w / DOTS.w);
+        const big = document.createElement('canvas');
+        big.width = DOTS.w * times;
+        big.height = DOTS.h * times;
+        const b = big.getContext('2d');
+        b.imageSmoothingEnabled = false;
+        b.drawImage(images[name], 0, 0, big.width, big.height);
         const c = canvas.getContext('2d');
         c.imageSmoothingQuality = 'high';
-        c.drawImage(images[name], 0, 0, w, h);
+        c.drawImage(big, 0, 0, w, h);
         return canvas;
     }
 
@@ -149,7 +158,7 @@ const Scenery = (() => {
         }
     }
 
-    function lava(ctx, match, since) {
+    function lava(ctx, since) {
         if (since <= 8 || !ready(images.lava)) return;
         // 분화구에서 아래로 흘러내립니다
         const reach = 235 * (1 - Math.pow(1 - clamp((since - 8) / 210), 1.7));
@@ -157,9 +166,7 @@ const Scenery = (() => {
         ctx.beginPath();
         ctx.ellipse(CRATER.x, CRATER.y - 12, reach * 1.1, reach, 0, 0, 7);
         ctx.clip();
-        const cooled = 1 - .22 * ease((since - 200) / 200);
-        ctx.globalAlpha = cooled * (calm.matches ? 1 : .94 + .06 * Math.sin(match.tick / 38));
-        ctx.drawImage(atScreenSize('lava', ctx.canvas.width / W), PICTURE.x, PICTURE.y, PICTURE.w, PICTURE.h);
+        ctx.drawImage(images.lava, PICTURE.x, PICTURE.y, PICTURE.w, PICTURE.h);
         ctx.restore();
     }
 
@@ -313,18 +320,48 @@ const Scenery = (() => {
         ctx.save();
         ctx.imageSmoothingEnabled = true;
         backdrop(ctx, match);
-        lava(ctx, match, since);
-        glow(ctx, Math.max(strength, since < 0 ? warm * .3 : .35));
-        if (!calm.matches) {
-            meteors(ctx, blast);
-            ctx.save();
-            aboveRim(ctx);
-            smoke(ctx, match.tick, blast, warm);
-            jet(ctx, match.tick, strength);
-            ctx.restore();
-            shards(ctx, match.tick, blast);
-        }
+        // 폭발하는 동안에는 하늘 전체, 잔불만 남으면 화산 둘레만 다시 그립니다
+        const wide = blast >= 0 && blast < 290;
+        const area = wide ? { x: 0, y: 0, w: DOTS.w, h: 122 } : { x: 112, y: 0, w: 110, h: 122 };
+        inDots(ctx, area, g => {
+            lava(g, since);
+            glow(g, Math.max(strength, since < 0 ? warm * .3 : .16));
+            if (calm.matches) return;
+            meteors(g, blast);
+            g.save();
+            aboveRim(g);
+            smoke(g, match.tick, blast, warm);
+            jet(g, match.tick, strength);
+            g.restore();
+            shards(g, match.tick, blast);
+        });
         ctx.restore();
+    }
+
+    /** 배경과 같은 칸에 그린 뒤 키웁니다. 흐린 곳은 몇 단계로 끊고 바둑판무늬로 섞어 도트처럼 보이게 합니다. */
+    const WEAVE = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
+    const small = document.createElement('canvas');
+    small.width = DOTS.w;
+    small.height = DOTS.h;
+    const smallCtx = small.getContext('2d', { willReadFrequently: true });
+    function inDots(ctx, area, paint) {
+        const g = smallCtx, STEP = 255 / 6;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, DOTS.w, DOTS.h);
+        g.setTransform(1 / DOT, 0, 0, 1 / DOT, -PICTURE.x / DOT, -PICTURE.y / DOT);
+        g.imageSmoothingEnabled = false;
+        paint(g);
+        const picture = g.getImageData(area.x, area.y, area.w, area.h);
+        const data = picture.data;
+        for (let i = 3; i < data.length; i += 4) {
+            if (!data[i]) continue;
+            const at = i >> 2, weave = WEAVE[(Math.floor(at / area.w) & 3) * 4 + (at % area.w & 3)];
+            data[i] = Math.floor(data[i] / STEP + weave) * STEP;
+        }
+        g.putImageData(picture, area.x, area.y);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(small, area.x, area.y, area.w, area.h,
+            PICTURE.x + area.x * DOT, PICTURE.y + area.y * DOT, area.w * DOT, area.h * DOT);
     }
 
     function groundLight(match) {
