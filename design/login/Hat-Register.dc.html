@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>알껍데기 모자 회원가입</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Black Han Sans';src:url('/_blob/7ba9c6d6495f24f851e24608b403de55')}
+body{margin:0}a{color:#1c5fb0}a:hover{color:#12304f}
+.root{position:relative;width:1280px;height:720px;overflow:hidden;background:#3f9df5;color:#12304f;font-family:'Black Han Sans',sans-serif}
+.meadow{position:absolute;inset:0;background:url('/_blob/4cd7edbdb6370cd48a8bfe5cdb6ca4c9') right top/1500px auto no-repeat}
+.soil{position:absolute;left:0;top:650px;width:100%;height:70px;background:url('/_blob/a77b48f49ce5504d8d65bef8be0753c0') 0 0/1280px 70px;image-rendering:pixelated}
+.root h1{position:absolute;margin:0;font:400 64px/1 'Black Han Sans',sans-serif;color:#ffd23f;-webkit-text-stroke:10px #12304f;paint-order:stroke fill;white-space:nowrap}
+.fld{display:flex;flex-direction:column;gap:6px;font-size:18px;line-height:22px}
+.fld input{box-sizing:border-box;width:100%;height:50px;padding:0 16px;border:0;border-radius:12px;background:#e6edf4;color:#12304f;font:600 19px/1 system-ui,sans-serif;box-shadow:inset 0 0 0 2px #7d94ab;outline:0}
+.fld input:focus{background:#fff;box-shadow:0 0 0 4px #1c6fd1}
+.btn{display:flex;align-items:center;justify-content:center;border:0;border-radius:14px;font:inherit;text-decoration:none;cursor:pointer;transform-origin:50% 100%;transition:transform .38s cubic-bezier(.3,2.1,.45,1)}
+.btn:hover{transform:translateY(-3px) scale(1.02)}.btn:active{transform:translateY(4px) scale(1.03,.9);transition-duration:.07s}
+.btn:focus-visible,.root a:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
+.px{position:absolute;image-rendering:pixelated}.doux{background-image:url('/_blob/0c842dc3ac63d7860ed209617ebbd014')}.mort{background-image:url('/_blob/7bf7dc468935159c2b798a935b369975')}.mbite{background-image:url('/_blob/a4a2b1d151fdbd72005c14d7b1ecc5bb')}.dbite{background-image:url('/_blob/79654a54c878eac2e28ed44e499790e1')}.drun{background-image:url('/_blob/b8c69255ead070ba7290a6fe5b3fa93e')}.meat{background-image:url('/_blob/c1eff960a137da7d84114e184d8e31f7');background-size:100% 100%}.egg{background-image:url('/_blob/587858749dce5fbacd07d7cdab322cb9')}
+.dhi{background-image:url('/_blob/3eda7d2fb3987d2822f1cc5028603054')}.dhb{background-image:url('/_blob/af8c9addbbd8db7ced8be3c311c48c9a')}.mhi{background-image:url('/_blob/8723fc5fdafd28a9609f0f8122b00b62')}.mhb{background-image:url('/_blob/3b7d6ddff193c06a5f9b957b0de4a43a')}
+.idle{animation:idle .8s steps(4) infinite}.big{animation:big .8s steps(4) infinite}.run{animation:run .4s steps(6) infinite}.away{animation:away 1.5s .15s cubic-bezier(.5,0,.9,.6) forwards}
+.hop{animation:hop .45s}.no{animation:no .4s}.pop{animation:pop .7s cubic-bezier(.2,1.6,.5,1) both}.slam{animation:slam .35s ease-in both}.zz{animation:zz 2.4s linear infinite}.lid{animation:lid .9s ease-in forwards}
+@keyframes idle{to{background-position-x:-960px}}@keyframes big{to{background-position-x:-1920px}}@keyframes run{to{background-position-x:var(--end)}}@keyframes away{to{transform:translateX(var(--go))}}
+@keyframes hop{30%{transform:translateY(-16px)}70%{transform:scale(1.05,.94)}}@keyframes no{25%{transform:translateX(-10px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+@keyframes pop{from{transform:translateY(90px)}}@keyframes slam{from{transform:scale(2.4);opacity:0}}@keyframes zz{from{transform:translateY(20px);opacity:0}30%,70%{opacity:1}to{transform:translateY(-30px);opacity:0}}@keyframes lid{40%{transform:translate(-70px,-150px)}to{transform:translate(-150px,150px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.root *{animation:none!important;transition:none!important}}
+.n2{animation-name:no2}@keyframes no2{25%{transform:translateX(-10px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+</style>
+</helmet>
+<div class="root">
+<div class="meadow"></div><div class="soil"></div><h1 style="left: 72px; top: 52px">회원가입</h1><div style="position: absolute; box-sizing: border-box; border-radius: 18px; background: #fff; box-shadow: 0 7px 0 #b9c9d8; padding: 22px 28px 14px; width: 520px; left: 72px; top: 138px"><form onSubmit="{{submit}}" noValidate="{{ true }}" style="margin: 0; display: flex; flex-direction: column; gap: 13px; ">
+<div class="fld" style="position: relative"><label for="nick">닉네임</label><input id="nick" type="text" autocomplete="off" value="{{nick}}" onChange="{{set_nick}}" onFocus="{{in_nick}}" onBlur="{{out}}"></div><div class="fld" style="position: relative"><label for="email">이메일</label><input id="email" type="email" autocomplete="off" value="{{email}}" onChange="{{set_email}}" onFocus="{{in_email}}" onBlur="{{out}}"></div><div class="fld" style="position: relative"><label for="pw">비밀번호</label><input id="pw" type="{{pwType}}" autocomplete="off" value="{{pw}}" onChange="{{set_pw}}" onFocus="{{in_pw}}" onBlur="{{out}}" style="padding-right: 96px"><button type="button" onClick="{{toggle}}" style="position: absolute; right: 5px; bottom: 5px; width: 76px; height: 40px; border: 0; border-radius: 9px; background: #12304f; color: #fff; font: inherit; font-size: 17px; cursor: pointer">{{eye}}</button></div>
+<div role="status" style="display: flex; align-items: center; justify-content: space-between; height: 24px; font-size: 17px; line-height: 24px; white-space: nowrap; color: {{hintColor}}"><span>{{hint}}</span><span aria-hidden="true" style="display: flex; gap: 5px"><sc-for list="{{bars}}" as="b" hint-placeholder-count="0"><i style="width: 26px; height: 12px; background: {{b.c}}"></i></sc-for></span></div>
+<button class="btn" type="submit" style="width: 100%; height: 62px; background: #d13a25; color: #fff; font-size: 25px; box-shadow: 0 6px 0 #8f2416">가입하고 시작하기</button>
+<div style="display: flex; justify-content: center; align-items: center; gap: 12px; height: 32px; margin-top: 4px; font-size: 18px"><span>이미 계정이 있나요?</span><a href="Hat-Login.dc.html" style="padding: 5px 4px">로그인</a></div>
+</form></div><sc-if value="{{live}}" hint-placeholder-val="{{ true }}"><div style="position: absolute; left: {{x}}; top: 446px; width: 240px; height: 240px; transition: left .5s ease-out"><div class="{{mood}}" style="position: absolute; inset: 0"><div style="position: absolute; inset: 0; transform: scaleX({{face}})"><div class="px doux idle" style="left: 0; top: 0; width: 240px; height: 240px; background-size: 960px 1440px; background-position-y: {{rowY}}; "></div><div style="position: absolute; left: 0; top: -80px; width: 240px; height: 320px; transform: translateY({{hatY}}); transition: transform .28s cubic-bezier(.3,1.8,.5,1)"><div class="px dhi idle" style="left: 0; top: 0; width: 240px; height: 320px; background-size: 960px 320px"></div></div></div></div><sc-if value="{{bang}}" hint-placeholder-val="{{ false }}"><div class="slam" aria-hidden="true" style="position: absolute; left: 206px; top: -30px; font: 400 64px/1 'Black Han Sans', sans-serif; color: #ffd23f; -webkit-text-stroke: 10px #12304f; paint-order: stroke fill">!</div></sc-if></div><div class="px meat" style="left: 1090px; top: 588px; width: 110px; height: 70px"></div></sc-if><sc-if value="{{done}}" hint-placeholder-val="{{ false }}"><div class="away" style="position: absolute; left: 900px; top: 446px; --go: 500px"><div style="transform: scaleX(1); width: 280px"><div class="px dbite run" style="position: relative; width: 280px; height: 240px; background-size: 1680px 240px; --end: -1680px"></div><div class="px dhb run" style="left: 0; top: -80px; width: 280px; height: 320px; background-size: 1680px 320px; --end: -1680px"></div></div></div></sc-if><button class="btn" type="button" style="position: absolute; right: 72px; top: 50px; height: 52px; padding: 0 24px; background: #fff; color: #1d3a5c; font-size: 20px; box-shadow: 0 6px 0 #b9c9d8">메인 메뉴</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+state = { nick: '렉스러너', email: 'dino@example.com', pw: '', show: false, focus: '', err: '', done: false, n: 0 };
+componentWillUnmount() { clearTimeout(this.t); clearTimeout(this.w); }
+componentDidMount() { this.last = this.step; }
+componentDidUpdate() {
+if (this.step === this.last) return;
+const first = this.last === undefined; this.last = this.step;
+if (first) return;
+clearTimeout(this.w); this.setState({ walk: true });
+this.w = setTimeout(() => this.setState({ walk: false }), 550);
+}
+renderVals() {
+const s = this.state, REG = true, K = 'A';
+const set = k => e => { clearTimeout(this.t); this.setState({ [k]: e.target.value, err: '', done: false, n: s.n + 1 }); };
+const at = k => () => this.setState({ focus: k });
+const okN = s.nick.trim().length > 2, okE = /.+@.+[.].+/.test(s.email), okP = s.pw.length > 5;
+const step = (okN ? 1 : 0) + (okE ? 1 : 0) + (okP ? 1 : 0);
+this.step = step;
+let q = 0; if (s.pw.length >= 6) q++; if (s.pw.length >= 10) q++; if (/[a-z]/.test(s.pw) && /[A-Z]/.test(s.pw)) q++; if (/[0-9]/.test(s.pw)) q++; if (/[^a-zA-Z0-9]/.test(s.pw)) q++;
+const lv = q <= 2 ? 0 : q <= 4 ? 1 : 2;
+const inPw = s.focus === 'pw', peek = s.show && s.pw;
+const submit = e => {
+e.preventDefault();
+let err = '';
+if (REG && !okN) err = '닉네임은 세 글자부터예요';
+else if (REG && s.nick.trim().toLowerCase() === 'rex') err = '이미 있는 닉네임이에요';
+else if (!okE) err = '이메일 주소를 다시 확인해 주세요';
+else if (!okP) err = REG ? '비밀번호는 여섯 글자부터예요' : '이메일이나 비밀번호가 맞지 않아요';
+clearTimeout(this.t);
+if (err) { this.setState({ err, n: s.n + 1 }); return; }
+this.setState({ err: '', done: true, focus: '' });
+this.t = setTimeout(() => this.setState({ done: false, pw: '', show: false }), 3600);
+};
+let face = 0;
+if (s.err) face = REG ? 2 : 3;
+else if (s.done) face = K === 'C' ? 1 : 0;
+else if (peek) face = 2;
+else if (inPw) face = 5;
+else if (K === 'B' && !s.email && !s.focus) face = 5;
+const size = K === 'C' ? 480 : 240;
+const strong = REG && s.pw && !s.err && !s.done;
+return {
+nick: s.nick, email: s.email, pw: s.pw,
+set_nick: set('nick'), set_email: set('email'), set_pw: set('pw'),
+in_nick: at('nick'), in_email: at('email'), in_pw: at('pw'), out: at(''),
+submit, toggle: () => this.setState({ show: !s.show }), eye: s.show ? '숨기기' : '보기', pwType: s.show ? 'text' : 'password',
+hint: s.done ? (REG ? '가입됐어요!' : '어서 오세요!') : s.err || (strong ? ['약한 비밀번호예요', '괜찮은 비밀번호예요', '튼튼한 비밀번호예요'][lv] : REG ? '비밀번호는 여섯 글자부터예요' : ''),
+hintColor: s.err ? '#b3261e' : s.done ? '#23702e' : '#48637f',
+bars: strong ? [0, 1, 2].map(i => ({ c: i <= lv ? ['#d13a25', '#d98a00', '#2b7a35'][lv] : '#d5dee7' })) : [],
+rowY: -face * size + 'px', live: !s.done, done: s.done, bang: !!s.err || (!!peek && !s.done),
+faceLeft: (inPw && !peek && !s.err ? (REG ? -70 : -30) : (REG ? -50 : -90)) + 'px',
+mood: s.err ? (s.n % 2 ? 'no' : 'no n2') : '',
+face: true && REG ? (s.err || peek || (!inPw && s.focus && !s.walk) ? -1 : 1) : K === 'A' ? (inPw && !peek && !s.err ? 1 : -1) : (inPw && !peek && !s.err ? -1 : 1),
+x: [560, 660, 760, 880][step] + 'px', eggX: -step * 200 + 'px',
+hatY: (s.err ? -10 : peek ? -30 : 0) + 'px',
+asleep: face === 5 && !inPw, tag: s.nick, plate: REG ? (s.nick.trim() || '이름을 적어 주세요') : s.done ? '확인했어요' : '누구세요?'
+};
+}
+}
+</script>
+</body>
+</html>

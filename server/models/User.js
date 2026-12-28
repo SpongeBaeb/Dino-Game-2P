@@ -33,7 +33,7 @@ const User = {
     // Find user by ID
     async findById(id) {
         const result = await db.query(
-            'SELECT id, username, email, mmr, created_at, last_login FROM users WHERE id = $1', // mmr 추가
+            'SELECT id, username, email, mmr, is_banned, ban_reason, created_at, last_login FROM users WHERE id = $1',
             [id]
         );
         return result.rows[0];
@@ -63,10 +63,36 @@ const User = {
     // Get Top MMR Users
     async getTopMMR(limit = 10) {
         const result = await db.query(
-            'SELECT username, mmr FROM users ORDER BY mmr DESC LIMIT $1',
+            'SELECT username, mmr, look FROM users WHERE NOT is_hidden AND is_banned IS NOT TRUE ORDER BY mmr DESC, created_at LIMIT $1',
             [limit]
         );
         return result.rows;
+    },
+
+    // 꾸미기와, 잠금 조건을 따질 기록
+    async getProfile(userId) {
+        const result = await db.query(
+            `SELECT u.username, u.look, u.mmr,
+                (SELECT COUNT(*)::int + 1 FROM users o
+                    WHERE NOT o.is_hidden AND o.is_banned IS NOT TRUE
+                        AND (o.mmr > u.mmr OR (o.mmr = u.mmr AND o.created_at < u.created_at))) AS rank,
+                (SELECT COUNT(*)::int FROM match_history WHERE u.id IN (player1_id, player2_id)) AS matches,
+                (SELECT COUNT(*)::int FROM match_history WHERE winner_id = u.id) AS wins
+            FROM users u WHERE u.id = $1`,
+            [userId]
+        );
+        if (!result.rows[0]) return null;
+        const { username, look, ...stats } = result.rows[0];
+        return { username, look, stats };
+    },
+
+    // 보낸 슬롯만 바꾸고 나머지는 그대로 둡니다.
+    async updateLook(userId, change) {
+        const result = await db.query(
+            'UPDATE users SET look = look || $1::jsonb WHERE id = $2 RETURNING look',
+            [JSON.stringify(change), userId]
+        );
+        return result.rows[0].look;
     }
 };
 

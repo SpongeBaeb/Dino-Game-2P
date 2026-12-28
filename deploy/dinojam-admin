@@ -1,0 +1,21 @@
+#!/bin/bash
+# 서버 관리 도구. 서버 안에서 "sudo dinojam-admin"으로 실행합니다. 하는 일은 server/scripts/admin.js에 있습니다.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "sudo dinojam-admin 으로 실행해 주세요." >&2; exit 1; }
+
+if [ "${1:-}" = errors ]; then
+    hours=${2:-24}
+    [[ "$hours" =~ ^[0-9]{1,4}$ ]] || { echo "시간은 숫자로 적어 주세요. 예: dinojam-admin errors 48" >&2; exit 1; }
+    exec journalctl -u dinojam -p err --since "-${hours}h" --no-pager
+fi
+
+set -a
+. /etc/dinojam.env
+set +a
+cd /opt/dinojam/server
+# DB는 dinojam 사용자만 접속할 수 있습니다
+runuser -u dinojam -- node scripts/admin.js "$@"
+
+if [ "${1:-}" = status ]; then
+    echo "최근 24시간 오류 기록: $(journalctl -u dinojam -p err --since -24h --no-pager -q -o cat | wc -l)줄 (자세히: dinojam-admin errors)"
+fi

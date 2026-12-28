@@ -1,0 +1,367 @@
+@font-face {
+    font-family: 'Supply Center';
+    src: url('../assets/fonts/supply-center.regular.ttf') format('truetype');
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: #3f9df5;
+}
+
+/* .menu는 배율을 적용하기 전 크기가 창보다 클 수 있어, body가 잘라 내지 않으면 휴대폰에서 화면이 축소됩니다. */
+body {
+    position: relative;
+}
+
+/*
+ * 1280x720 기준으로 그린 화면입니다. js/menu.js가 창에 맞춰 --scale을 정하고,
+ * 창 비율이 다르면 --w와 --h를 늘려 남는 곳 없이 채웁니다. --k는 배경 그림의 배율입니다.
+ */
+.menu {
+    --w: 1280px;
+    --h: 720px;
+    --k: 1;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: var(--w);
+    height: var(--h);
+    overflow: hidden;
+    transform: scale(var(--scale, 1));
+    transform-origin: 0 0;
+    font-family: 'Supply Center', 'Arial Black', sans-serif;
+    color: #12304f;
+}
+
+.menu a {
+    color: inherit;
+    text-decoration: none;
+}
+
+/* 배경: 산은 멈춰 있고 언덕은 천천히, 땅은 빠르게 흐릅니다. */
+.mountain,
+.hills {
+    position: absolute;
+    bottom: calc(-30px * var(--k));
+}
+
+.mountain {
+    right: 0;
+    width: calc(1500px * var(--k));
+    height: calc(750px * var(--k));
+    background: url('../assets/menu/mountain.jpg') 0 0 / 100% 100%;
+}
+
+.hills {
+    left: calc(var(--w) - 1500px * var(--k));
+    width: calc(var(--w) + 4500px * var(--k));
+    height: calc(331.25px * var(--k));
+    background: url('../assets/menu/hills.webp') 0 0 / calc(3000px * var(--k)) 100% repeat-x;
+    will-change: transform;
+}
+
+.ground {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: calc(var(--w) + 1280px);
+    height: 70px;
+    background: url('../assets/menu/ground.png') 0 0 / 1280px 70px repeat-x;
+    image-rendering: pixelated;
+    will-change: transform;
+}
+
+/* 고기 추격: js/menu-chase.js가 움직입니다. */
+.chase {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 1280px;
+    height: 720px;
+    pointer-events: none;
+}
+
+.dust {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+}
+
+.dino,
+.meat {
+    position: absolute;
+    left: 0;
+    top: 0;
+    image-rendering: pixelated;
+    will-change: transform;
+}
+
+.dino {
+    width: 240px;
+    height: 240px;
+    transform-origin: 135px 125px;
+    background-size: 1440px 240px;
+}
+
+.dino.bite,
+.dino.gape {
+    width: 280px;
+    background-size: 1680px 240px;
+}
+
+.red { background-image: url('../assets/menu/mort-run.png'); }
+.red.bite { background-image: url('../assets/menu/mort-bite.png'); }
+.red.gape { background-image: url('../assets/menu/mort-gape.png'); }
+.blue { background-image: url('../assets/menu/doux-run.png'); }
+.blue.bite { background-image: url('../assets/menu/doux-bite.png'); }
+.blue.gape { background-image: url('../assets/menu/doux-gape.png'); }
+
+/* 땅에 눌린 주둥이. 옆으로 90도 누운 자세로만 쓰는 한 장짜리 그림입니다. */
+.dino.flat { background-size: 240px 240px; }
+.red.flat { background-image: url('../assets/menu/mort-flat.png'); }
+.blue.flat { background-image: url('../assets/menu/doux-flat.png'); }
+
+/* 처음 입을 벌릴 때 깜빡이지 않게 미리 불러옵니다. */
+.chase::before {
+    content: url('../assets/menu/mort-bite.png') url('../assets/menu/mort-gape.png') url('../assets/menu/doux-bite.png') url('../assets/menu/doux-gape.png') url('../assets/menu/mort-flat.png') url('../assets/menu/doux-flat.png');
+    position: absolute;
+    visibility: hidden;
+}
+
+.meat {
+    width: 110px;
+    height: 70px;
+    visibility: hidden;
+}
+
+.menu h1 {
+    position: absolute;
+    left: 72px;
+    top: 64px;
+    margin: 0;
+    font-size: 96px;
+    line-height: 1;
+    font-weight: 400;
+    letter-spacing: 4px;
+    color: #ffd23f;
+    /* 글자 둘레 6px 외곽선 */
+    text-shadow: 6px 0 #14283f, 5.5px 2.3px #14283f, 4.2px 4.2px #14283f, 2.3px 5.5px #14283f,
+        0 6px #14283f, -2.3px 5.5px #14283f, -4.2px 4.2px #14283f, -5.5px 2.3px #14283f,
+        -6px 0 #14283f, -5.5px -2.3px #14283f, -4.2px -4.2px #14283f, -2.3px -5.5px #14283f,
+        0 -6px #14283f, 2.3px -5.5px #14283f, 4.2px -4.2px #14283f, 5.5px -2.3px #14283f;
+}
+
+.modes {
+    position: absolute;
+    left: 72px;
+    top: 212px;
+    width: 380px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.modes a {
+    --edge: #b9c9d8;
+    height: 60px;
+    padding: 0 28px;
+    display: flex;
+    align-items: center;
+    border-radius: 14px;
+    background: #fff;
+    color: #1d3a5c;
+    font-size: 22px;
+    box-shadow: 0 5px 0 var(--edge);
+    transition: transform .1s, box-shadow .1s;
+}
+
+.modes a.main {
+    --edge: #a52a1a;
+    height: 84px;
+    background: #e8442e;
+    color: #fff;
+    font-size: 32px;
+}
+
+.modes a:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 0 var(--edge);
+}
+
+.modes a:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 var(--edge);
+}
+
+.menu :focus-visible {
+    outline: 4px solid #ffd23f;
+    outline-offset: 4px;
+    border-radius: 14px;
+}
+
+.account {
+    position: absolute;
+    right: 48px;
+    top: 40px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    font-size: 18px;
+}
+
+/* display: flex가 hidden을 덮지 않게 */
+.account[hidden] {
+    display: none;
+}
+
+.account a,
+.account button {
+    padding: 12px 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.account a:hover,
+.account button:hover {
+    opacity: .75;
+}
+
+.account .name {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 크레딧 팻말. 아래에 붙어 있어 줄을 더 넣으면 위로 자랍니다. 알은 js/steve-egg.js가 그립니다. */
+.credit {
+    position: absolute;
+    left: 72px;
+    bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    transform-origin: 0 100%;
+}
+
+.credit button {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation; /* 연달아 눌러도 휴대폰이 확대하지 않게 */
+}
+
+.egg {
+    position: relative;
+    z-index: 1;
+    width: 45px;
+    height: 55px;
+    margin-bottom: -5px;
+    image-rendering: pixelated;
+    transform-origin: 50% 100%;
+    animation: egg-stir 7s 3s infinite;
+}
+
+.egg.knock { animation: egg-knock .3s; }
+
+@keyframes egg-stir {
+    0%, 93%, 100% { transform: none; }
+    94.5%, 97.5% { transform: rotate(-9deg); }
+    96%, 99% { transform: rotate(9deg); }
+}
+
+@keyframes egg-knock {
+    25% { transform: rotate(-16deg); }
+    50% { transform: rotate(13deg); }
+    75% { transform: rotate(-7deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .egg, .egg.knock { animation: none; }
+}
+
+.plank {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 35px;
+    margin-left: -5px;
+    padding: 0 20px 0 18px;
+    background: #c98a4b;
+    color: #4a2a18;
+    font-size: 16px;
+    white-space: nowrap;
+    /* 안쪽은 나뭇결의 밝은 면과 그늘, 바깥쪽은 모서리가 빈 5px 외곽선 */
+    box-shadow: inset 0 5px #e0a865, inset 0 -5px #a5683a,
+        0 -5px #2b1a12, 0 5px #2b1a12, -5px 0 #2b1a12, 5px 0 #2b1a12;
+}
+
+.plank b {
+    font-size: 26px;
+    font-weight: 400;
+    letter-spacing: 1px;
+    color: #ffd23f;
+    text-shadow: 3px 0 #2b1a12, 2px 2px #2b1a12, 0 3px #2b1a12, -2px 2px #2b1a12,
+        -3px 0 #2b1a12, -2px -2px #2b1a12, 0 -3px #2b1a12, 2px -2px #2b1a12;
+}
+
+.credit button:hover .plank { background: #d69a5a; }
+
+/* 알에서 나온 스티브 */
+.steve {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 120px;
+    height: 120px;
+    will-change: transform;
+}
+
+.steve[hidden] { display: none; }
+
+.steve::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url('../assets/vita.png') var(--frame, 0) 0 / 2880px 120px no-repeat;
+    image-rendering: pixelated;
+    transform: scaleX(var(--dir, 1));
+}
+
+.steve::after {
+    content: 'Steve!';
+    position: absolute;
+    left: 50%;
+    bottom: 100px;
+    padding: 6px 12px;
+    background: #fff;
+    color: #1d3a5c;
+    font-size: 20px;
+    box-shadow: 0 -5px #14283f, 0 5px #14283f, -5px 0 #14283f, 5px 0 #14283f;
+    transform: translateX(-50%);
+    opacity: 0;
+    transition: opacity .2s;
+}
+
+.steve.named::after { opacity: 1; }
+
+/* 세로로 긴 창: 메뉴 아래에 추격 장면을 둡니다. */
+.menu.tall .chase { right: -63px; }
+.menu.tall .account { top: 16px; }
+.menu.tall .credit { transform: scale(1.25); }
+.menu.tall h1 { top: 104px; }
+.menu.tall .modes { top: 252px; }

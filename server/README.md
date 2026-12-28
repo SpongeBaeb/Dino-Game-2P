@@ -102,3 +102,8 @@ curl http://localhost:3000/api/leaderboard
 - Use HTTPS in production
 - Configure CORS to only allow your frontend domain
 - Consider rate limiting for API endpoints
+
+## 관리 도구
+
+닉네임, 차단, 비밀번호, 접속 인원과 오류는 서버에 SSH로 들어가 `sudo dinojam-admin`으로 다룹니다.
+명령을 붙이지 않으면 사용법이 나옵니다. 웹 관리자 화면이나 관리자 계정은 없습니다.

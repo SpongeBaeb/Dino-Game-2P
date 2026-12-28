@@ -3,6 +3,7 @@ const router = express.Router();
 const Score = require('../models/Score');
 const User = require('../models/User');
 const authMiddleware = require('../middleware/authMiddleware');
+const { resolveLook, titleLabel } = require('../looks');
 
 // Get leaderboard
 router.get('/', async (req, res) => {
@@ -22,7 +23,12 @@ router.get('/', async (req, res) => {
 router.get('/mmr', async (req, res) => {
     try {
         const limit = parseInt(req.query.limit) || 10;
-        const leaderboard = await User.getTopMMR(limit);
+        const users = await User.getTopMMR(limit);
+        const leaderboard = users.map(({ username, mmr, look: saved }, i) => {
+            // 경기 수와 승수는 줄지 않으므로 저장할 때 확인한 것으로 충분합니다.
+            const look = resolveLook(username, saved, { mmr, rank: i + 1, matches: Infinity, wins: Infinity });
+            return { username, mmr, look, title: titleLabel(look.title) };
+        });
         res.json({ leaderboard });
     } catch (error) {
         console.error('MMR Leaderboard error:', error);

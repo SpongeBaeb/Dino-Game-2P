@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>다이노잼 효과음 고르기</title>
+    <meta name="claude:search" content="도트 게임 다이노잼의 효과음을 들어 보고 고르는 페이지. 도트, 말랑, 묵직 세 가지 느낌을 이어 듣고, 점프와 불덩이, 화산 같은 소리를 하나씩 눌러 고른 뒤 그 소리로 게임을 해 볼 수 있다. 배경음악 예시도 있다. Sound effect picker, soundboard.">
+    <link rel="stylesheet" href="../../css/sound.css">
+    <style>
+        @font-face { font-family: Title; src: url('../../assets/guide/Galmuri11-Bold.woff2'); }
+        @font-face { font-family: Galmuri; src: url('../../assets/guide/Galmuri14.woff2'); }
+        :root { color-scheme: dark; --ink: #14283f; --deep: #0d1c2e; --cream: #fff6dc; --gold: #ffd23f; --red: #c93a26; --blue: #1c6fd1; }
+        * { box-sizing: border-box; min-width: 0; }
+        body { margin: 0; background: var(--ink); color: var(--cream); font: 17px/1.55 Galmuri, 'Malgun Gothic', sans-serif; word-break: keep-all; overflow-x: clip; }
+        h1, h2, p { margin: 0; }
+        h1, h2, .sets b { font-family: Title, Galmuri, sans-serif; font-weight: 400; }
+        h1 { font-size: clamp(32px, 6vw, 52px); line-height: 1.1; color: var(--gold); -webkit-text-stroke: .26em var(--ink); paint-order: stroke fill; }
+        h2 { font-size: 26px; color: var(--gold); }
+        button, .play { font: inherit; border: 0; cursor: pointer; color: inherit; }
+        :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+        .band { padding: 36px max(5vw, 16px, (100vw - 1120px) / 2); }
+        header { position: relative; padding-bottom: 150px !important; background: #3f9df5 url('../../assets/menu/mountain.jpg') 50% 45% / max(100%, 1100px) auto; }
+        header::after { content: ''; position: absolute; inset: auto 0 0; height: 48px; background: url('../../assets/menu/ground.png') 0 0 / 878px 48px repeat-x; image-rendering: pixelated; }
+        header p { margin-top: 12px; max-width: 32em; padding: 8px 14px; background: var(--ink); width: fit-content; }
+        .dino { position: absolute; bottom: 36px; width: 96px; height: 96px; background-size: 2400% 100%; image-rendering: pixelated; animation: run .5s steps(6) infinite; }
+        @keyframes run { from { background-position-x: calc(400% / 23); } to { background-position-x: calc(1000% / 23); } }
+        .sets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+        .sets section { display: grid; gap: 12px; align-content: space-between; padding: 20px; background: var(--c); }
+        .sets b { font-size: 30px; }
+        .key { min-height: 48px; padding: 6px 16px 12px; background: var(--cream); color: var(--ink); box-shadow: inset 0 -6px 0 #c99a5b; }
+        .key.go { background: var(--gold); box-shadow: inset 0 -6px 0 #c98a12; }
+        .key:active { padding: 9px 16px; box-shadow: none; }
+        .rows { background: var(--deep); }
+        .group { margin-top: 28px; }
+        .group h3 { margin: 0 0 6px; font-weight: 400; color: #9fc3e8; }
+        .row { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; padding: 5px 0; }
+        .choice { min-height: 46px; background: #1f3a59; border: 3px solid transparent; }
+        .choice[aria-pressed=true] { background: var(--c); border-color: var(--cream); color: #fff; }
+        .choice:hover { border-color: var(--gold); }
+        .dot { --c: #1c6fd1; } .jelly { --c: #2f7d4f; } .heavy { --c: #b8321f; }
+        .music { background: #4a2a5e; }
+        .line { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 16px; }
+        a.key { display: inline-grid; place-items: center; text-decoration: none; }
+        output { display: block; margin-top: 14px; padding: 14px; background: var(--deep); overflow-wrap: anywhere; user-select: all; }
+        header .sound-buttons { bottom: 5px; }
+        header button.sound-toggle.sound-toggle.sound-toggle { height: 38px; box-shadow: none; }
+        footer { padding-bottom: 56px !important; }
+        @media (max-width: 640px) {
+            .sets { grid-template-columns: minmax(0, 1fr); }
+            .row { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px 0; }
+            .row span { grid-column: 1 / -1; }
+        }
+        @media (prefers-reduced-motion: reduce) { .dino { animation: none; } }
+    </style>
+</head>
+
+<body>
+    <header class="band">
+        <h1>효과음 고르기</h1>
+        <p>세 가지 느낌을 들어 보고, 마음에 드는 것을 누르세요. 지금 게임에는 도트가 들어 있어요.</p>
+        <div class="dino" style="right: 38%; background-image: url('../../assets/mort.png')"></div>
+        <div class="dino" style="right: 6%; background-image: url('../../assets/doux.png')"></div>
+    </header>
+
+    <main>
+        <div class="band">
+            <h2>느낌부터 고르기</h2>
+            <div class="sets" id="sets"></div>
+        </div>
+        <div class="band rows">
+            <h2>하나씩 고르기</h2>
+            <p>누르면 들리고, 그 소리로 정해져요. 느낌을 섞어도 돼요.</p>
+            <div id="rows"></div>
+        </div>
+        <div class="band music">
+            <h2>배경음악 예시</h2>
+            <p>게임에는 아직 없어요. 넣는다면 이런 느낌이에요.</p>
+            <div class="line"><button class="key spot" type="button" id="music">예시 듣기</button></div>
+        </div>
+    </main>
+
+    <footer class="band">
+        <h2>고른 소리로 해 보기</h2>
+        <div class="line">
+            <a class="key go" href="local.html">로컬 2인</a>
+            <a class="key" href="single.html">싱글 플레이</a>
+            <button class="key spot" type="button" id="copy">고른 것 복사</button>
+        </div>
+        <output id="summary"></output>
+    </footer>
+
+    <script src="../../js/sound-effects.js"></script>
+    <script src="sets.js"></script>
+    <script>
+        const SETS = [
+            { id: 'dot', name: '도트', about: '옛날 8비트 게임기 소리. 그림과 가장 닮았어요.' },
+            { id: 'jelly', name: '말랑', about: '둥글고 통통 튀는 소리. 귀엽고 부드러워요.' },
+            { id: 'heavy', name: '묵직', about: '오락실 격투 게임처럼 두껍고 거친 소리예요.' }
+        ];
+        const GROUPS = [
+            ['뛰는 쪽', { jump: '점프', jump2: '2단 점프', land: '착지', slide: '슬라이드' }],
+            ['공격하는 쪽', { fire: '불덩이 발사', charge: '벽 충전', ready: '큰 벽 준비', wallSmall: '작은 벽', wallBig: '큰 벽' }],
+            ['라운드가 끝날 때', { hitFire: '불덩이에 맞음', hitWall: '벽에 맞음', survive: '끝까지 버팀', eruption: '화산 폭발', drop: '고기를 놓침', snatch: '고기 낚아채기', laugh: '고기를 지키고 웃음' }],
+            ['경기 시작과 시계', { count: '3, 2, 1', go: '시작', hurry: '마지막 5초' }],
+            ['결과 화면', { win: '이김', lose: '짐', draw: '비김' }],
+            ['메뉴와 캐릭터 고르기', { move: '옮기기', select: '누르기', cancel: '취소', refuse: '이미 고른 공룡', skin: '벽과 고기 바꾸기', pick: '공룡 결정', chomp: '난이도 물어뜯기', pause: '일시정지', found: '상대를 찾음' }]
+        ];
+        for (const { id } of SETS) for (const name in SoundSets.dot) SoundEffects.EFFECTS[`${id}:${name}`] = SoundSets[id][name];
+        SoundEffects.EFFECTS.music = SoundSets.music;
+    </script>
+    <script src="../../js/sound.js"></script>
+    <script src="../../js/music-tracks.js"></script>
+    <script src="../../js/music.js"></script>
+    <script>
+        // 경기 한 판을 줄인 순서. [몇 초에, 소리]
+        const DEMO = [[0, 'count'], [.6, 'count'], [1.2, 'count'], [1.8, 'go'], [2.5, 'jump'], [3.1, 'jump'], [3.35, 'jump2'], [4.1, 'land'], [4.4, 'fire'], [4.9, 'slide'], [5.3, 'charge'], [5.7, 'ready'], [5.95, 'wallBig'],
+            [6.7, 'hitWall'], [7.9, 'eruption'], [8.2, 'drop'], [9.2, 'snatch'], [10.2, 'win']];
+        const byId = id => document.getElementById(id);
+        const choice = {};
+        const saved = SoundSets.load();
+        for (const name in SoundSets.dot) choice[name] = SETS.some(s => s.id === saved[name]) ? saved[name] : 'dot';
+
+        let timers = [], playing = null; // 이어 듣는 중인 버튼
+        function quiet() {
+            timers.forEach(clearTimeout);
+            timers = [];
+            Sound.hush();
+            if (playing) playing.textContent = playing.dataset.label;
+            playing = null;
+        }
+        /** 한 번 더 누르면 멈춥니다 */
+        function listen(button, steps, seconds) {
+            const again = playing === button;
+            quiet();
+            if (again) return;
+            playing = button;
+            button.dataset.label = button.textContent;
+            button.textContent = '멈추기';
+            timers = steps.map(([at, name]) => setTimeout(() => Sound.play(name), at * 1000));
+            timers.push(setTimeout(quiet, seconds * 1000));
+        }
+
+        // spot은 js/sound.js가 메뉴 소리를 붙이지 않는 버튼입니다
+        byId('sets').innerHTML = SETS.map(s => `<section class="${s.id}"><div><b>${s.name}</b><p>${s.about}</p></div>
+            <button class="key go spot" type="button" data-demo="${s.id}">한 판 이어 듣기</button>
+            <button class="key spot" type="button" data-all="${s.id}">전부 이 느낌으로</button></section>`).join('');
+        byId('rows').innerHTML = GROUPS.map(([title, names]) => `<div class="group"><h3>${title}</h3>${Object.entries(names).map(([name, label]) =>
+            `<div class="row"><span>${label}</span>${SETS.map(s => `<button class="choice spot ${s.id}" type="button" data-name="${name}" data-set="${s.id}" aria-label="${label}, ${s.name}">${s.name}</button>`).join('')}</div>`).join('')}</div>`).join('');
+
+        function summary() {
+            const labels = Object.assign({}, ...GROUPS.map(g => g[1]));
+            const count = id => Object.values(choice).filter(v => v === id).length;
+            const main = SETS.reduce((a, b) => count(b.id) > count(a.id) ? b : a);
+            const others = SETS.filter(s => s !== main && count(s.id)).map(s => `${s.name}: ${Object.keys(choice).filter(n => choice[n] === s.id).map(n => labels[n]).join(', ')}`);
+            return others.length ? `기본은 ${main.name}. ${others.join('. ')}.` : `전부 ${main.name}.`;
+        }
+        function render() {
+            document.querySelectorAll('.choice').forEach(b => b.setAttribute('aria-pressed', choice[b.dataset.name] === b.dataset.set));
+            byId('summary').textContent = summary();
+            SoundSets.save(choice);
+        }
+        document.addEventListener('click', e => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            const { demo, all, name, set } = b.dataset;
+            if (demo) listen(b, DEMO.map(([at, n]) => [at, `${demo}:${n}`]), 12);
+            else if (all) {
+                for (const n in choice) choice[n] = all;
+                quiet();
+                Sound.play(`${all}:pick`);
+                render();
+            } else if (name) {
+                choice[name] = set;
+                quiet();
+                Sound.play(`${set}:${name}`);
+                render();
+            } else if (b.id === 'music') listen(b, [[0, 'music']], SoundSets.music.seconds);
+        });
+        byId('copy').addEventListener('click', async () => {
+            let done = true;
+            try { await navigator.clipboard.writeText(summary()); } catch (error) { done = false; }
+            byId('copy').textContent = done ? '복사했어요' : '아래 글을 복사해 주세요';
+            setTimeout(() => { byId('copy').textContent = '고른 것 복사'; }, 1800);
+        });
+        document.querySelector('header').append(Sound.buttons());
+        render();
+    </script>
+</body>
+
+</html>
