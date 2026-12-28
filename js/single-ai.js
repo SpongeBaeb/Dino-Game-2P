@@ -23,12 +23,12 @@
      *  lapse       장애물 하나를 한참 늦게 알아차릴 확률
      *  rest        공격과 공격 사이에 쉬는 시간 [최소, 최대]
      *  combo       연속 공격을 고를 확률
-     *  tallWall    2단 점프가 필요한 높은 벽을 고를 확률
+     *  bigWall     2단 점프가 필요한 큰 벽을 고를 확률
      */
     const LEVELS = {
-        easy: { reaction: 20, timingError: 3, lapse: 0.09, rest: [75, 130], combo: 0, tallWall: 0 },
-        normal: { reaction: 16, timingError: 2, lapse: 0.04, rest: [50, 95], combo: 0.35, tallWall: 0.2 },
-        hard: { reaction: 12, timingError: 1.2, lapse: 0.012, rest: [30, 65], combo: 0.6, tallWall: 0.35 }
+        easy: { reaction: 20, timingError: 3, lapse: 0.09, rest: [75, 130], combo: 0, bigWall: 0 },
+        normal: { reaction: 16, timingError: 2, lapse: 0.04, rest: [50, 95], combo: 0.35, bigWall: 0.2 },
+        hard: { reaction: 12, timingError: 1.2, lapse: 0.012, rest: [30, 65], combo: 0.6, bigWall: 0.35 }
     };
 
     const HORIZON = 70;             // 몇 칸 앞까지 내다볼지
@@ -36,7 +36,6 @@
     const PLAN_WITHIN = 28;         // 2단 점프가 필요하면 이만큼 일찍 뛴다
     const HOLD_SLIDE = 8;           // 위험이 지나간 뒤에도 잠깐 더 숙인다
     const SECOND_JUMPS = [8, 12, 16, 20, 24];
-    const TAP_CHARGE = 12;          // 낮은 벽도 잠깐은 충전 동작을 보여 준다
 
     function gaussian(rng) {
         return Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
@@ -152,17 +151,22 @@
             return (R.ATTACKER_X - width - R.RUNNER_X - R.BODY) / GameRules.obstacleSpeed(match, { type });
         }
 
-        function pickWall(tall) {
-            return { type: 'wall', charge: Math.round(tall ? between(34, 45) : between(TAP_CHARGE, 24)) };
+        /** 작은 벽도 잠깐은 충전 동작을 보여 줘서, 사람이 미리 알아챌 수 있게 한다 */
+        function pickWall(big) {
+            const ready = R.BIG_WALL_CHARGE_TICKS;
+            return {
+                type: 'wall', big,
+                charge: Math.round(big ? between(ready + 2, ready + 12) : between(ready * 0.4, ready * 0.75))
+            };
         }
 
         function plan(match) {
-            const first = rng() < 0.55 ? { type: 'bullet', charge: 0 } : pickWall(rng() < level.tallWall);
+            const first = rng() < 0.55 ? { type: 'bullet', charge: 0 } : pickWall(rng() < level.bigWall);
             first.arriveAt = tick + first.charge + 1 + travelTicks(match, first.type);
             queue = [first];
             if (rng() < level.combo) {
                 // 착지하는 순간을 노린다. 가끔은 벽과 불덩이를 거의 동시에 보낸다
-                const together = first.type === 'wall' && first.charge < 34 && rng() < 0.35;
+                const together = first.type === 'wall' && !first.big && rng() < 0.35;
                 const second = together || rng() < 0.6 ? { type: 'bullet', charge: 0 } : pickWall(false);
                 second.arriveAt = first.arriveAt + (together ? between(4, 12) : between(40, 60));
                 queue.push(second);
@@ -180,7 +184,7 @@
             }
 
             const next = queue[0];
-            const cost = next.type === 'bullet' ? R.FIRE_COST : R.WALL_COST + next.charge * R.WALL_COST_PER_TICK;
+            const cost = next.type === 'bullet' ? R.FIRE_COST : next.big ? R.BIG_WALL_COST : R.SMALL_WALL_COST;
             const cooldown = next.type === 'bullet' ? me.fireCooldown : me.wallCooldown;
             const lead = travelTicks(match, next.type) + next.charge;
             if (tick + lead < next.arriveAt || cooldown > next.charge || me.stamina < cost) return [];

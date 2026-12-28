@@ -45,9 +45,9 @@ test('같은 난수를 주면 같은 경기가 된다', () => {
     assert.deepStrictEqual(playMatch('normal', 'normal', 7), playMatch('normal', 'normal', 7));
 });
 
-test('AI 주자는 첫 불덩이와 높은 벽을 피한다', () => {
+test('AI 주자는 첫 불덩이와 큰 벽을 피한다', () => {
     const careful = { ...SingleAI.LEVELS.hard, timingError: 0, lapse: 0 };
-    for (const [type, h] of [['bullet', 12], ['wall', 40], ['wall', 130]]) {
+    for (const [type, h] of [['bullet', 12], ['wall', 40], ['wall', GameRules.RULES.BIG_WALL_H]]) {
         const match = GameRules.createMatch();
         const ai = SingleAI.create(careful, { player: 'p1', rng: seeded(3) });
         while (match.phase === 'countdown') GameRules.step(match);
