@@ -70,7 +70,6 @@ if (s.err) face = REG ? 2 : 3;
 else if (s.done) face = K === 'C' ? 1 : 0;
 else if (peek) face = 2;
 else if (inPw) face = 5;
-else if (REG && K === 'A') face = 4;
 else if (K === 'B' && !s.email && !s.focus) face = 5;
 const size = K === 'C' ? 480 : 240;
 const strong = REG && s.pw && !s.err && !s.done;
