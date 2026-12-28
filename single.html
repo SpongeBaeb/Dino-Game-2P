@@ -36,7 +36,7 @@
         function chooseLevel(chars) {
             view.drawBackdrop();
             view.showPanel({
-                title: 'AI 난이도를 골라 주세요',
+                title: '난이도를 골라 주세요',
                 buttons: LEVELS.map(([level, label]) => ({
                     label, primary: level === 'normal', onClick: () => startMatch(chars, level)
                 }))
@@ -56,7 +56,7 @@
                     for (const action of ai.think(match)) GameRules.input(match, 'p2', action);
                 },
                 onFinish(match) {
-                    const title = { p1: '이겼습니다!', p2: 'AI가 이겼습니다', draw: '비겼습니다!' };
+                    const title = { p1: '이겼습니다!', p2: '졌습니다', draw: '비겼습니다!' };
                     view.showPanel({
                         title: title[GameRules.winner(match)],
                         lines: [`나 ${match.scores.p1}점, AI ${match.scores.p2}점`],
