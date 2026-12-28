@@ -164,6 +164,7 @@
             const info = { chars, skins, names, you, keys: Settings.labels({ [you]: ['p1', 'p2'] }) };
             const net = NetMatch.create({ player: you, send: input => socket.emit('input', input) });
             room.net = net;
+            room.info = info;
             room.unbind = GameView.bindControls(Settings.controls({ me: ['p1', 'p2'] }), (player, action) => net.press(action, performance.now()));
             room.loop = GameView.createLoop({
                 tick() {},
@@ -181,6 +182,8 @@
                 return showLobby();
             }
             const { you, names, chars, skins } = room;
+            const last = reason !== 'forfeit' && room.net && room.net.view(performance.now());
+            if (last) view.endMatch(last, room.info);
             leaveRoom();
             me.mmr = mmr.after;
             const change = mmr.after - mmr.before;

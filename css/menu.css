@@ -8,7 +8,7 @@ body {
     height: 100%;
     margin: 0;
     overflow: hidden;
-    background: #3a93ee;
+    background: #3f9df5;
 }
 
 /* .menu는 배율을 적용하기 전 크기가 창보다 클 수 있어, body가 잘라 내지 않으면 휴대폰에서 화면이 축소됩니다. */
@@ -52,16 +52,14 @@ body {
     right: 0;
     width: calc(1500px * var(--k));
     height: calc(750px * var(--k));
-    background: url('../assets/menu/mountain.png') 0 0 / 100% 100%;
-    image-rendering: pixelated;
+    background: url('../assets/menu/mountain.jpg') 0 0 / 100% 100%;
 }
 
 .hills {
     left: calc(var(--w) - 1500px * var(--k));
     width: calc(var(--w) + 4500px * var(--k));
-    height: calc(330px * var(--k));
-    background: url('../assets/menu/hills.png') 0 0 / calc(3000px * var(--k)) 100% repeat-x;
-    image-rendering: pixelated;
+    height: calc(331.25px * var(--k));
+    background: url('../assets/menu/hills.webp') 0 0 / calc(3000px * var(--k)) 100% repeat-x;
     will-change: transform;
 }
 

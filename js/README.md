@@ -8,7 +8,7 @@
 | `walls.js` | 벽 스킨의 그림, 솟는 모습, 부서지는 모습. 크기와 판정은 모든 스킨이 같다 |
 | `meats.js` | 고기 스킨의 그림 |
 | `skins.js` | 고른 벽과 고기 스킨의 기본값과 브라우저 저장 |
-| `scenery.js` | 경기 배경. 낮, 노을, 화산 폭발, 밤. 그림은 `tools/draw-scenery.py`로 그린다 |
+| `scenery.js` | 경기 배경. 낮, 노을, 화산 폭발, 밤. 그림은 `tools/scenery-blender`의 블렌더 모델로 만든다 |
 | `versus.js` | 경기 시작 전 카운트다운의 대결 화면. 역할과 조작 키를 보여 준다. 키캡은 `tools/bake-guide.py`로 굽는다 |
 | `campfire.js` | 결과 창의 모닥불 장면과 이긴 쪽 색의 왼쪽 판. 표정 그림은 `tools/bake-faces.py`로 굽는다 |
 | `dino-run.js` | 서버와 연결이 끊긴 동안 혼자 하는 달리기의 규칙. 그리기는 `game-view.js`의 `showOffline` |

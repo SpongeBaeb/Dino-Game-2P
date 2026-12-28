@@ -28,7 +28,7 @@ const Versus = (() => {
     const ACTIONS = {
         runner: [
             { key: 'up', word: '점프', more: '두 번: 2단', pressed: [[8, 16], [30, 38]] },
-            { key: 'down', word: '슬라이드', more: '꾹 누르기', pressed: [[14, 70]] }
+            { key: 'down', word: '슬라이드', more: '꾹 누르기', extra: '공중에서: 빨리 낙하', pressed: [[14, 70]] }
         ],
         attacker: [
             { key: 'up', word: '불덩이', more: '톡 누르기', pressed: [[10, 20]] },
@@ -80,6 +80,7 @@ const Versus = (() => {
             }
             text(ctx, action.word, left + capsWidth + 8, y + 14, 22, '#fff', { align: 'left' });
             text(ctx, action.more, left + capsWidth + 8, y + 37, 15, CREAM, { align: 'left' });
+            if (action.extra) text(ctx, action.extra, left + capsWidth + 8, y + 56, 15, YELLOW, { align: 'left' });
         });
     }
 
@@ -185,7 +186,7 @@ const Versus = (() => {
             });
             const mix = (a, b) => a + (b - a) * flight;
             stage.meat(chaser, mix(from.x, to.x), mix(from.y, to.y) - 130 * flight * (1 - flight), mix(from.scale, to.scale),
-                Math.round(flight * 8) * Math.PI / 4 * Math.sign(to.x - from.x));
+                -(4 + Math.round(flight * 4)) * Math.PI / 4); // 왼쪽을 보고 문 방향에서 오른쪽을 보고 문 방향으로 반 바퀴
         }
         count(ctx, tick);
     }
