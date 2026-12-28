@@ -756,26 +756,53 @@ const GameView = (() => {
         }
 
         /**
-         * 결과 창. 밤의 모닥불 장면 위에 점수와 버튼을 놓습니다.
-         * winner: 'p1' | 'p2' | 'draw', notes: 제목 아래에 붙일 말들
+         * 결과 창. 밤의 모닥불 장면 왼쪽에 이긴 쪽 색의 판을 세우고 점수와 메뉴를 놓습니다.
+         * winner: 'p1' | 'p2' | 'draw', notes: 점수 아래에 붙일 말들
          */
         function showResult({ winner, title, notes = [], chars, skins, names, scores, buttons }) {
             const card = el('div', 'result-card');
-            const lines = winner === 'draw' ? ['싸우는 사이 고기가 다 타 버렸다!', ...notes] : notes;
-            const board = el('div', 'result-scores');
-            for (const id of ['p1', 'p2']) {
-                const row = el('div', `result-score ${id}`);
-                row.append(el('span', 'name', names[id]), el('span', 'time', `${(scores[id] / R.SURVIVE_POINTS_PER_SECOND).toFixed(1)}초 버팀`), el('span', 'score', String(scores[id])));
-                board.append(row);
+            const time = id => `${(scores[id] / R.SURVIVE_POINTS_PER_SECOND).toFixed(1)}초 버팀`;
+            const line = (className, id) => {
+                const row = el('div', `result-line ${className}`);
+                row.append(el('span', 'name', names[id]), el('span', 'score', String(scores[id])), el('span', 'time', time(id)));
+                return row;
+            };
+            card.append(el('h1', 'dot-title', title));
+            if (winner === 'draw') {
+                card.append(line('p1', 'p1'), line('p2', 'p2'));
+            } else {
+                const best = el('div', 'result-best');
+                const who = el('div', 'who');
+                who.append(el('span', 'name', names[winner]), el('span', 'time', time(winner)));
+                best.append(who, el('span', 'score', String(scores[winner])));
+                card.append(best, line('', winner === 'p1' ? 'p2' : 'p1'));
             }
-            const row = dotButtons(buttons);
-            row.classList.toggle('pairs', buttons.length > 3);
-            card.append(el('h1', 'dot-title', title), ...lines.map(line => el('p', 'result-note', line)), board, row);
-            showOverlay('result', card);
-            row.querySelector('.go').focus();
+            card.append(...notes.map(note => el('p', 'result-note', note)));
 
             const night = Object.assign(GameRules.createMatch(), { round: 2, phase: 'finished', roundTick: R.ROUND_TICKS });
             const meat = skinsOf({ skins }, GameRules.attackerId(night)).meat; // 마지막까지 다툰 고기
+            const menu = el('div', 'result-menu');
+            for (const b of buttons) { // 고기가 고른 줄을 가리킵니다. 마우스를 올리거나 위아래 키로 옮깁니다
+                const item = el('button', b.primary ? 'go' : '');
+                item.type = 'button';
+                const icon = el('canvas');
+                Meats.paint(icon, meat);
+                item.append(icon, b.label);
+                item.addEventListener('click', b.onClick);
+                item.addEventListener('pointerenter', () => item.focus());
+                menu.append(item);
+            }
+            menu.addEventListener('keydown', e => {
+                const step = { ArrowUp: -1, ArrowDown: 1 }[e.code];
+                if (!step) return;
+                e.preventDefault();
+                const items = [...menu.children];
+                items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus();
+            });
+            card.append(menu);
+            showOverlay('result', card);
+            menu.querySelector('.go').focus();
+
             const from = performance.now();
             const paint = now => {
                 sceneId = requestAnimationFrame(paint);
@@ -786,6 +813,7 @@ const GameView = (() => {
                 drawScenery(night);
                 ctx.setTransform(canvas.width / 1280, 0, 0, canvas.width / 1280, 0, 0);
                 Campfire.draw(ctx, night.tick, { winner, chars, meat });
+                Campfire.drawPanel(ctx, night.tick, winner);
             };
             sceneId = requestAnimationFrame(paint);
         }

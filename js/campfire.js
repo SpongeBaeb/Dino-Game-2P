@@ -5,6 +5,8 @@
  *   Campfire.draw(ctx, t, { winner, chars, meat })
  *     1280x720 좌표로 그립니다. t는 결과 창이 열린 뒤 지난 시간(1/60초)
  *     winner 'p1' | 'p2' | 'draw', chars { p1, p2 }, meat 고기 스킨 id
+ *   Campfire.drawPanel(ctx, t, winner)
+ *     점수와 메뉴가 놓이는 왼쪽 색판. 이긴 쪽의 색이고, 비기면 남색입니다
  *
  * 표정 그림 assets/faces.png는 tools/bake-faces.py가 만듭니다.
  */
@@ -56,6 +58,43 @@ const Campfire = (() => {
         g.fillStyle = 'rgba(18,14,22,.8)';
         g.fillRect(0, 0, 11, 7);
         return canvas;
+    }
+
+    const EDGE = [[548, -10], [502, 188], [524, 198], [472, 426], [494, 436], [430, 730]]; // 색판의 오른쪽 가장자리
+    const PANEL_COLORS = { p1: '#1c6fd1', p2: '#c93a26', draw: '#14283f' };
+    const panels = {};
+    function panel(winner) { // 색판도 한 번만 그려 둡니다
+        if (panels[winner]) return panels[winner];
+        const canvas = panels[winner] = document.createElement('canvas');
+        canvas.width = 560;
+        canvas.height = 720;
+        const g = canvas.getContext('2d');
+        const edge = new Path2D();
+        for (const [x, y] of EDGE) edge.lineTo(x, y);
+        const shape = new Path2D(edge);
+        shape.lineTo(-20, 730);
+        shape.lineTo(-20, -10);
+        g.save();
+        g.clip(shape);
+        g.fillStyle = PANEL_COLORS[winner];
+        g.fillRect(0, 0, 560, 720);
+        g.fillStyle = winner === 'draw' ? 'rgba(255,255,255,.05)' : 'rgba(10,20,50,.2)';
+        for (let row = 0; row < 15; row++) for (let column = 0; column < 23; column++) {
+            const size = 5 + row * 1.2;
+            g.fillRect(column * 26 + row % 2 * 13, 330 + row * 26, size, size);
+        }
+        g.restore();
+        g.strokeStyle = '#fff6dc';
+        g.lineWidth = 14;
+        g.stroke(edge);
+        return canvas;
+    }
+
+    function drawPanel(ctx, t, winner) {
+        const left = calm.matches ? 1 : Math.min(1, t / 16);
+        const away = 1 - left * left * (3 - 2 * left);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(panel(winner), -570 * away, 0);
     }
 
     function draw(ctx, time, { winner, chars, meat }) {
@@ -172,5 +211,5 @@ const Campfire = (() => {
         }
     }
 
-    return { draw };
+    return { draw, drawPanel };
 })();
