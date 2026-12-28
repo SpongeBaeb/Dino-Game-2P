@@ -1,0 +1,131 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const G = require('../js/game-rules.js');
+const R = G.RULES;
+
+function run(match, ticks) { for (let i = 0; i < ticks; i++) G.step(match); return match; }
+function playing() { return run(G.createMatch(), R.COUNTDOWN_TICKS); }
+
+/** 아무도 안 움직이면 맞는 공격을, 주어진 거리에서 행동해 피하는지 본다 */
+function survives(setup, react) {
+    const m = playing();
+    setup(m);
+    for (let i = 0; i < 200; i++) {
+        react(m, m.obstacles[0]);
+        G.step(m);
+        if (m.phase !== 'playing') return false;
+    }
+    return m.dodged === 1;
+}
+const fire = m => G.input(m, 'p2', 'up');
+const wall = ticks => m => { G.input(m, 'p2', 'down'); run(m, ticks); G.input(m, 'p2', 'release'); };
+
+test('카운트다운 중에는 입력이 먹지 않는다', () => {
+    const m = G.createMatch();
+    assert.equal(G.input(m, 'p1', 'up'), false);
+    assert.equal(playing().phase, 'playing');
+});
+
+test('가만히 있으면 파이어볼과 벽에 맞는다', () => {
+    assert.equal(survives(fire, () => {}), false);
+    assert.equal(survives(wall(0), () => {}), false);
+});
+
+test('파이어볼은 슬라이드로 피한다', () => {
+    assert.equal(survives(fire, (m, o) => { if (o && o.x < 200 && !m.runner.sliding) G.input(m, 'p1', 'down'); }), true);
+});
+
+test('짧게 누른 벽은 점프 한 번, 끝까지 누른 벽은 2단 점프가 필요하다', () => {
+    const jumpAt = (first, second) => (m, o) => {
+        if (!o) return;
+        if (o.x < first && m.runner.jumps === 0 && !m.done) { G.input(m, 'p1', 'up'); m.done = true; }
+        if (second && m.runner.jumps === 1 && m.runner.vy < 1) G.input(m, 'p1', 'up');
+    };
+    const range = Array.from({ length: 60 }, (_, i) => 80 + i * 5);
+    const wins = (ticks, second) => range.filter(x => survives(wall(ticks), jumpAt(x, second))).length;
+    assert.ok(wins(0, false) > 5);
+    assert.equal(wins(60, false), 0);
+    assert.ok(wins(60, true) > 5);
+});
+
+test('오래 누를수록 벽이 높고 비싸며, 최대 높이에서 멈춘다', () => {
+    const make = t => { const m = playing(); wall(t)(m); return m; };
+    const short = make(0), tall = make(500);
+    assert.equal(short.obstacles[0].h, R.WALL_MIN_H);
+    assert.equal(tall.obstacles[0].h, R.WALL_MAX_H);
+    assert.equal(short.attacker.stamina, 70);
+    assert.equal(tall.attacker.stamina, 47.5);
+});
+
+test('쿨다운 중에 뗀 벽은 사라지지 않고 쿨다운이 끝나면 나간다', () => {
+    const m = playing();
+    wall(0)(m); wall(0)(m);
+    assert.equal(m.obstacles.length, 1);
+    run(m, R.MAX_COOLDOWN_TICKS);
+    assert.equal(m.obstacles.length, 2);
+});
+
+test('스태미나는 마지막 공격 1초 뒤부터 회복된다', () => {
+    const m = playing();
+    fire(m);
+    run(m, R.REGEN_WAIT_TICKS);
+    assert.equal(m.attacker.stamina, 80);
+    run(m, 4);
+    assert.equal(m.attacker.stamina, 100);
+});
+
+test('피한 점수는 주자를 지나간 뒤 한 번만 오른다', () => {
+    const m = playing();
+    wall(0)(m);
+    assert.equal(m.scores.p1, 0);
+    while (m.obstacles[0].x > 160) G.step(m);
+    assert.equal(m.dodged, 0);
+    G.input(m, 'p1', 'up');
+    run(m, 60);
+    assert.equal(m.dodged, 1);
+    assert.equal(m.scores.p1, Math.floor(m.roundTick / 6) + R.DODGE_POINTS);
+});
+
+test('두 라운드의 조건이 좌우만 다르고 똑같다', () => {
+    const script = (m, runner, attacker) => {
+        while (m.phase !== 'playing') G.step(m);
+        for (let i = 0; i < 1500 && m.phase === 'playing'; i++) {
+            if (i % 90 === 0) G.input(m, attacker, 'up');
+            if (i % 70 === 10) G.input(m, runner, 'up');
+            G.step(m);
+        }
+        return m.scores[runner];
+    };
+    const m = G.createMatch();
+    const first = script(m, 'p1', 'p2');
+    const second = script(m, 'p2', 'p1');
+    assert.equal(m.round, 2);
+    assert.ok(first > 0);
+    assert.equal(first, second);
+    assert.equal(G.screenX(m, R.RUNNER_X, R.BODY), R.ATTACKER_X);
+});
+
+test('60초를 버티면 라운드가 끝나고, 2라운드 뒤 비긴다', () => {
+    const m = playing();
+    run(m, R.ROUND_TICKS);
+    assert.equal(m.phase, 'roundOver');
+    assert.equal(m.endReason, 'time');
+    assert.equal(m.scores.p1, 600);
+    run(m, R.ROUND_OVER_TICKS + R.COUNTDOWN_TICKS + R.ROUND_TICKS + R.ROUND_OVER_TICKS);
+    assert.equal(m.phase, 'finished');
+    assert.equal(G.winner(m), 'draw');
+});
+
+test('나간 쪽이 진다', () => {
+    const m = playing();
+    G.forfeit(m, 'p1');
+    assert.equal(G.winner(m), 'p2');
+});
+
+test('복사본은 원본과 똑같이 진행된다', () => {
+    const m = playing();
+    fire(m); wall(20)(m);
+    const c = G.clone(m);
+    run(m, 100); run(c, 100);
+    assert.deepEqual(c, m);
+});
