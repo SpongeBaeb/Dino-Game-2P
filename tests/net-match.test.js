@@ -102,3 +102,27 @@ test('이상한 입력은 버린다', () => {
     for (let i = 2; i < 200; i++) s.input('p1', { action: 'up', tick: 5, seq: i });
     assert.ok(s.waiting.p1.length <= 40);
 });
+
+test('틱 사이 비율까지 더하면 144Hz 화면에서도 시간이 고르게 흐른다', () => {
+    const net = NetMatch.create({ player: 'p1', send() {} });
+    const match = G.createMatch();
+    const FRAME = 1000 / 144;
+    let last = null;
+    for (let i = 0; i < 600; i++) {
+        const now = i * FRAME;
+        while ((match.tick + 1) * TICK <= now) G.step(match);
+        if (i % 14 === 0) net.receive({ match: G.clone(match), ack: { p1: 0, p2: 0 } }, now);
+        const shown = net.view(now).tick + net.part();
+        if (i > 60) assert.ok(Math.abs(shown - last - FRAME / TICK) < 0.03, `${i}번째 장면에서 ${shown - last}틱`);
+        last = shown;
+    }
+});
+
+test('서버 소식이 끊기면 틱 사이에서도 멈춘다', () => {
+    const net = NetMatch.create({ player: 'p1', send() {} });
+    net.receive({ match: G.createMatch(), ack: { p1: 0, p2: 0 } }, 0);
+    net.view(0);
+    const stopped = net.view(3000).tick;
+    assert.equal(net.part(), 0);
+    assert.equal(net.view(3010).tick, stopped);
+});
