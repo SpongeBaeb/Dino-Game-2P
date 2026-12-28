@@ -1,6 +1,9 @@
 // One dino runs with the meat, the other chases. Stealing the meat swaps the roles and the direction.
 class MeatChase {
-  constructor(red, blue, meat, ground, dust) { this.redEl = red; this.blueEl = blue; this.meatEl = meat; this.groundEl = ground; this.dustEl = dust; }
+  constructor({ red, blue, meat, dust, ground, hills }) {
+    this.redEl = red; this.blueEl = blue; this.meatEl = meat; this.dustEl = dust;
+    this.groundEl = ground; this.hillsEl = hills;
+  }
 
   start() {
     this.reset();
@@ -110,7 +113,6 @@ class MeatChase {
   draw() {
     const m = this.meat;
     [[this.redEl, this.red], [this.blueEl, this.blue]].forEach(([el, d]) => {
-      if (!el) return;
       const holds = d === this.holder, wide = holds || this.surge;
       el.classList.toggle('bite', holds && !m.flying);
       el.classList.toggle('gape', holds ? m.flying : this.surge);
@@ -118,20 +120,19 @@ class MeatChase {
       el.style.backgroundPositionX = `${-frame * (wide ? 280 : 240)}px`;
       el.style.transform = `translate(${d.x - 135}px, ${d.y - 125}px) rotate(${d.a}rad) scale(${d.dir * d.sx}, ${d.sy})`;
     });
-    if (this.meatEl) {
-      // While held, the meat is part of the biting sprite.
-      this.meatEl.style.visibility = m.flying ? 'visible' : 'hidden';
-      this.meatEl.style.transform = `translate(${m.x - 55}px, ${m.y - 35}px) rotate(${m.a}rad)`;
-    }
-    if (this.groundEl) this.groundEl.style.transform = `translateX(${-(((this.scroll % 1280) + 1280) % 1280)}px)`;
-    if (this.dustEl) {
-      const g = this.dustEl.getContext('2d');
-      g.clearRect(0, 0, 1280, 720);
-      g.fillStyle = '#e9d3a8';
-      for (const p of this.dust) {
-        const s = p.t > p.life * 0.6 ? 10 : p.size;
-        g.fillRect(Math.round((p.x - s / 2) / 10) * 10, Math.round((p.y - s / 2) / 10) * 10, s, s);
-      }
+    // While held, the meat is part of the biting sprite.
+    this.meatEl.style.visibility = m.flying ? 'visible' : 'hidden';
+    this.meatEl.style.transform = `translate(${m.x - 55}px, ${m.y - 35}px) rotate(${m.a}rad)`;
+    // The hills pass far slower than the ground, which puts them in the distance.
+    const loop = (x, size) => -(((x % size) + size) % size);
+    this.groundEl.style.transform = `translateX(${loop(this.scroll, 1280)}px)`;
+    this.hillsEl.style.transform = `translateX(calc(${loop(this.scroll * 0.15, 3000)}px * var(--k)))`;
+    const g = this.dustEl.getContext('2d'), top = 720 - this.dustEl.height;
+    g.clearRect(0, 0, this.dustEl.width, this.dustEl.height);
+    g.fillStyle = '#e9d3a8';
+    for (const p of this.dust) {
+      const size = p.t > p.life * 0.6 ? 10 : p.size;
+      g.fillRect(Math.round((p.x - size / 2) / 10) * 10, Math.round((p.y - top - size / 2) / 10) * 10, size, size);
     }
   }
 }
