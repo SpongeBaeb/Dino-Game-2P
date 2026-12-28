@@ -104,7 +104,7 @@ const Fireball = (() => {
             const color = shade(1.15 - d / rim - t * .55 + (d > hole + 2 ? .12 : 0));
             g.set(x, y, color || FIRE[0]);
         }
-        for (let i = 0; i < 6; i++) { // 튀는 바위 조각
+        if (frame > 1) for (let i = 0; i < 6; i++) { // 튀는 바위 조각. 처음에는 불꽃을 가려서 그리지 않습니다
             const a = i / 6 * TAU + .4, r = 2.5 + t * 11;
             const px = mid + Math.cos(a) * r, py = mid + Math.sin(a) * r + t * t * 4;
             const chunk = t < .7 ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]];
