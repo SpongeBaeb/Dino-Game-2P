@@ -1,0 +1,174 @@
+@font-face {
+    font-family: 'Supply Center';
+    src: url('../assets/fonts/supply-center.regular.ttf') format('truetype');
+}
+
+:root {
+    --ink: #14283f;
+    --p1: #1c6fd1;
+    --p2: #c93a26;
+    --display: 'Supply Center', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    --body: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body.game-page {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: #14283f;
+    color: var(--ink);
+    font-family: var(--body);
+    word-break: keep-all;
+}
+
+/* 무대는 항상 16:9이고, 안의 글자와 간격은 무대 너비에 비례합니다(1cqw = 무대 너비의 1%). */
+.stage {
+    position: relative;
+    width: min(100vw, 177.78vh);
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    container-type: inline-size;
+    user-select: none;
+}
+
+.stage canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.stage .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2.4cqw;
+    padding: 3cqw;
+    text-align: center;
+    background: rgba(20, 40, 63, .55);
+}
+
+.stage .overlay[hidden] { display: none; }
+
+.stage .panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.8cqw;
+    padding: 3cqw 4.5cqw;
+    border-radius: 1.6cqw;
+    background: #fff;
+}
+
+.stage h1, .stage h2, .stage p { margin: 0; }
+.stage h1, .stage h2 { font-weight: 700; line-height: 1.15; }
+.stage h1 { font-size: 4.4cqw; }
+.stage h2 { font-size: 3cqw; }
+.stage p { font-size: 1.9cqw; line-height: 1.5; }
+
+.stage .buttons { display: flex; gap: 1.4cqw; }
+
+.stage button, .stage a.button {
+    font-family: var(--body);
+    font-size: 2cqw;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 1.3cqw 2.6cqw;
+    border: 0;
+    border-radius: 1.1cqw;
+    background: #e6edf4;
+    color: #1d3a5c;
+    box-shadow: 0 .45cqw 0 #b9c9d8;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.stage button.primary, .stage a.button.primary {
+    background: #d13a25;
+    color: #fff;
+    box-shadow: 0 .45cqw 0 #8f2416;
+}
+
+.stage button:hover:not(:disabled), .stage a.button:hover { filter: brightness(1.06); }
+.stage button:active:not(:disabled) { transform: translateY(.25cqw); }
+.stage button:disabled { opacity: .5; cursor: default; }
+.stage :focus-visible { outline: .35cqw solid #ffd23f; outline-offset: .3cqw; }
+
+/* 캐릭터 선택 */
+.picker { color: #fff; }
+
+.picker .cards { display: flex; gap: 2cqw; }
+
+.picker .card {
+    display: grid;
+    justify-items: center;
+    gap: .8cqw;
+    width: 15cqw;
+    padding: 1.2cqw 1cqw 1.4cqw;
+    background: #fff;
+    color: var(--ink);
+    font-family: var(--display);
+    font-size: 1.8cqw;
+}
+
+.picker .card:disabled { opacity: 1; }
+.picker .card.taken .dino { filter: grayscale(1); opacity: .45; }
+
+.picker .dino {
+    width: 9.6cqw;
+    height: 9.6cqw;
+    image-rendering: pixelated;
+    background-size: 2400% 100%;
+    animation: dino-idle .8s steps(4) infinite;
+}
+
+/* 24칸짜리 그림의 앞 4칸 */
+@keyframes dino-idle { to { background-position-x: calc(400% / 23); } }
+
+/* 이름표 자리는 항상 비워 두어 카드끼리, 카드와 이름표가 겹치지 않습니다 */
+.picker .tags { display: flex; gap: .5cqw; justify-content: center; min-height: 2.9cqw; }
+
+.picker .tag {
+    padding: .35cqw .9cqw;
+    border-radius: .6cqw;
+    font: 700 1.5cqw/1.4 var(--body);
+    color: #fff;
+}
+
+.tag.p1 { background: var(--p1); }
+.tag.p2 { background: var(--p2); }
+
+.picker .hints { display: flex; gap: 4cqw; justify-content: center; }
+
+@media (prefers-reduced-motion: reduce) {
+    .picker .dino { animation: none; }
+}
+
+/* 온라인 로비 */
+.stage .lobby { display: flex; align-items: stretch; gap: 2cqw; }
+.stage .lobby .panel { justify-content: center; padding: 2.6cqw 3.4cqw; }
+.stage .lobby .me { width: 40cqw; }
+.stage .lobby .ranking { width: 32cqw; justify-content: flex-start; gap: 1.2cqw; }
+.stage .lobby ol { width: 100%; margin: 0; padding: 0; list-style: none; font-size: 1.7cqw; }
+
+.stage .lobby li {
+    display: grid;
+    grid-template-columns: 3cqw 1fr auto;
+    gap: .8cqw;
+    padding: .45cqw .8cqw;
+    border-radius: .6cqw;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+
+.stage .lobby li.mine { background: #fff0b8; font-weight: 700; }
+.stage .lobby li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage .lobby .rating { font-weight: 700; font-size: 2.2cqw; }
+/* 상태가 바뀌어도 버튼이 움직이지 않도록 자리를 미리 둡니다 */
+.stage .lobby .status { min-height: 5.8cqw; display: grid; place-items: center; }
