@@ -698,6 +698,7 @@ const GameView = (() => {
                 const card = el('button', 'picker-card');
                 card.type = 'button';
                 card.tabIndex = -1;
+                card.dataset.char = char;
                 const face = el('div', 'face');
                 const body = el('div', 'body');
                 const dino = el('div', 'dino');

@@ -118,7 +118,14 @@ body.game-page {
 /* 고른 공룡이 뛰어올라도 제목에 닿지 않는 간격 */
 .stage .picker h1 { margin-bottom: 2.6cqw; }
 
-.picker .cards { display: flex; gap: 2.4cqw; }
+/* 두 선수의 테두리가 나란히 있어도 닿지 않는 간격 */
+.picker .cards { display: flex; gap: 3.6cqw; }
+
+/* 카드 색은 공룡 몸색을 어둡게 한 것 */
+.picker [data-char=mort] { --card: #7f2f38; --card-edge: #541b23; }
+.picker [data-char=doux] { --card: #28597c; --card-edge: #173a54; }
+.picker [data-char=tard] { --card: #a4660f; --card-edge: #6f4206; }
+.picker [data-char=vita] { --card: #56702a; --card-edge: #384b17; }
 
 /* 버튼 자체는 움직이지 않고 안의 .face만 움직입니다. 그래야 카드가 떠올라도 마우스가 벗어나지 않습니다. */
 .stage .picker-card {
@@ -134,28 +141,28 @@ body.game-page {
 
 .picker .face {
     --ring: 0 0 0 0 transparent;
-    --edge: #b9c9d8;
+    --edge: var(--card-edge);
     display: grid;
     justify-items: center;
     gap: .8cqw;
     padding: 1.2cqw 1cqw 1.4cqw;
     border-radius: 1.1cqw;
-    background: #fff;
-    color: var(--ink);
+    background: var(--card);
+    color: #fff;
     font-family: var(--display);
     font-size: 1.8cqw;
     box-shadow: var(--ring), 0 .45cqw 0 var(--edge);
     transform-origin: 50% 100%;
     /* 목표를 지나쳤다가 돌아오는 탄력 */
-    transition: transform .38s cubic-bezier(.3, 2.1, .45, 1), box-shadow .15s, background-color .15s, color .15s;
+    transition: transform .38s cubic-bezier(.3, 2.1, .45, 1), box-shadow .15s;
 }
 
-.picker-card.active .face { transform: translateY(-1cqw) scale(1.05); --edge: #8fa6bb; }
-.picker-card.sel-p1 .face { --ring: 0 0 0 .4cqw var(--p1); }
-.picker-card.sel-p2 .face { --ring: 0 0 0 .4cqw var(--p2); }
-.picker-card.sel-p1.sel-p2 .face { --ring: 0 0 0 .4cqw var(--p1), 0 0 0 .8cqw var(--p2); }
-.picker-card.ready-p1 .face { background: var(--p1); color: #fff; --edge: #124a8c; }
-.picker-card.ready-p2 .face { background: var(--p2); color: #fff; --edge: #862518; }
+.picker-card.active .face { transform: translateY(-1cqw) scale(1.05); }
+/* 테두리는 흰 띠로 카드와 떼어 놓아, 파란 공룡의 P1과 빨간 공룡의 P2도 구별됩니다 */
+.picker-card.sel-p1 .face, .picker-card.ready-p1 .face { --ring: 0 0 0 .35cqw #fff, 0 0 0 .85cqw var(--p1); }
+.picker-card.sel-p2 .face, .picker-card.ready-p2 .face { --ring: 0 0 0 .35cqw #fff, 0 0 0 .85cqw var(--p2); }
+.picker-card.sel-p1.sel-p2 .face, .picker-card.ready-p1.sel-p2 .face { --ring: 0 0 0 .35cqw #fff, 0 0 0 .75cqw var(--p1), 0 0 0 1.15cqw var(--p2); }
+.picker-card.ready-p2.sel-p1 .face { --ring: 0 0 0 .35cqw #fff, 0 0 0 .75cqw var(--p2), 0 0 0 1.15cqw var(--p1); }
 .picker-card:active:not(.ready-p1, .ready-p2) .face {
     transform: translateY(.3cqw) scale(1.08, .88);
     transition-duration: .07s;
@@ -189,10 +196,12 @@ body.game-page {
 }
 
 /* 이름표 자리는 항상 비워 두어 카드끼리, 카드와 이름표가 겹치지 않습니다 */
-.picker .tags { display: flex; gap: .5cqw; justify-content: center; min-height: 2.9cqw; }
+.picker .tags { display: flex; gap: .5cqw; justify-content: center; justify-self: stretch; min-height: 2.9cqw; }
 
 .picker .tag {
-    padding: .35cqw .9cqw;
+    padding: .15cqw .8cqw;
+    border: .2cqw solid #fff;
+    white-space: nowrap;
     border-radius: .6cqw;
     font: 700 1.5cqw/1.4 var(--body);
     color: #fff;
@@ -200,9 +209,8 @@ body.game-page {
 
 .tag.p1 { background: var(--p1); }
 .tag.p2 { background: var(--p2); }
-/* 같은 색으로 채워진 카드 위에서도 이름표가 보이게 */
-.ready-p1 .tag.p1 { background: #fff; color: var(--p1); }
-.ready-p2 .tag.p2 { background: #fff; color: var(--p2); }
+/* 준비를 마치면 이름표가 카드 아래를 채웁니다 */
+.ready-p1 .tag.p1, .ready-p2 .tag.p2 { flex: 1; }
 
 @media (prefers-reduced-motion: reduce) {
     .picker .dino, .picker-card.active .dino { animation: none; }
