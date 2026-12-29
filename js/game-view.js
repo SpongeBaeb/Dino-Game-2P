@@ -1048,7 +1048,8 @@ const GameView = (() => {
                     if (!calm.matches) ctx.rotate(-back.t * .35);
                     Pterosaur.draw(ctx, match.tick, -back.w / 2, -back.h / 2);
                     ctx.restore();
-                } else if (back.kind === 'bounce') {
+                } else if (back.kind === 'feint') TrialArt.shards(ctx, match.tick, left, H - back.y, back.w, back.h, !flip, false);
+                else if (back.kind === 'bounce') {
                     const trail = [1, 2, 3, 4, 5].map(ago => [left + back.w / 2 + (flip ? 1 : -1) * ago * 14, top]);
                     TrialArt.magma(ctx, match.tick * 2, left + back.w / 2, top, trail, 0);
                 } else Fireball.draw(ctx, match.tick, flip ? left : left + back.w, H - back.y, !flip, char);

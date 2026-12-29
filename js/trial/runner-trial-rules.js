@@ -3,6 +3,7 @@
  *
  * attack-trial-rules.js(공룡마다 다른 특수 공격)를 겉에서 감싸 주자의 동작 하나를 더합니다. 어떤 동작인지는 match.runnerMove에 적습니다.
  *   kick   발차기  날아오는 공격을 걷어차 되돌립니다. 되돌아간 공격에 맞은 공격자는 스태미나를 잃고 잠깐 어지럽습니다
+ *                  깨지는 얼음은 깨진 뒤에 땅을 쓸고 오는 조각을 찹니다. 깨지기 전에 차면 헛칩니다
  *   butt   박치기  벽을 땅에 선 채로 부숩니다. 불덩이에는 그대로 맞습니다
  *   glide  활공    2단 점프 뒤에 천천히 내려와 내려앉을 때를 고릅니다
  *   mist   독 안개  아주 잠깐 안개로 흩어져 무엇이든 통과합니다. 긴 웅덩이는 다 건너지 못합니다
@@ -45,12 +46,20 @@
 
     const canStop = (kind, o) => kind === 'mist' ? o.kind !== 'puddle' : kind === 'butt' ? o.type === 'wall' : o.type === 'bullet' && o.kind !== 'puddle';
 
+    /** 장애물이 주자에게 닿을 때까지의 틱. 깨진 얼음은 땅에 떨어질 때까지 멈춰 있는 시간도 셉니다 */
+    function ticksAway(match, o) {
+        const speed = Base.obstacleSpeed(match, o), copy = { ...o };
+        let still = 0;
+        while (copy.hanging && still < LOOK_AHEAD) { Base.moveSpecial(copy, speed); if (copy.x === o.x) still++; }
+        return still + (o.x - R.RUNNER_X - R.BODY) / speed;
+    }
+
     /** 가장 먼저 주자에게 닿을 장애물 */
     function nearest(match) {
         let best = null, soonest = LOOK_AHEAD;
         for (const o of match.obstacles) {
-            if (o.fizzled || o.x + o.w < R.RUNNER_X) continue;
-            const ticks = (o.x - R.RUNNER_X - R.BODY) / Base.obstacleSpeed(match, o);
+            if (o.x + o.w < R.RUNNER_X) continue;
+            const ticks = ticksAway(match, o);
             if (ticks < soonest) { soonest = ticks; best = o; }
         }
         return best;
@@ -96,7 +105,7 @@
     function strike(match) {
         const r = match.runner, { kind } = match.act;
         for (const o of match.obstacles) {
-            if (!canStop(kind, o) || o.fizzled || o.kind === 'feint') continue;
+            if (!canStop(kind, o)) continue;
             const next = { ...o }, speed = Base.obstacleSpeed(match, o);
             if (o.kind) Base.moveSpecial(next, speed); else next.x -= speed;
             const reach = { x: r.x, y: r.y, w: R.BODY + REACH, h: R.BODY + (o.kind === 'swoop' ? REACH_SWOOP : REACH_UP) };
@@ -172,5 +181,5 @@
         return match;
     }
 
-    return { ...Base, createMatch, input, step, MOVES, MOVE_BY_CHAR, moveKind, GLIDE_FALL, canMove, canStop, DIZZY_TICKS, SHOW_TICKS };
+    return { ...Base, createMatch, input, step, MOVES, MOVE_BY_CHAR, moveKind, GLIDE_FALL, canMove, canStop, ticksAway, DIZZY_TICKS, SHOW_TICKS };
 });

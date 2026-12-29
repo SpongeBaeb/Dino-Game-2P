@@ -35,11 +35,11 @@
             if (!move) return actions;
             const seen = [];
             for (const o of match.obstacles) {
-                if (o.fizzled || o.x + o.w < R.RUNNER_X) continue;
+                if (o.x + o.w < R.RUNNER_X) continue;
                 if (!memory.has(o.id)) memory.set(o.id, { at: tick + level.reaction * (.8 + rng() * .4) + (rng() < level.lapse ? 25 + rng() * 25 : 0), error: gauss() * level.timingError, use: rng() < USE });
                 const m = memory.get(o.id);
                 if (tick < m.at) continue;
-                seen.push({ o, error: m.error, use: m.use, eta: (o.x - R.RUNNER_X - R.BODY) / G.obstacleSpeed(match, o) + m.error });
+                seen.push({ o, error: m.error, use: m.use, eta: G.ticksAway(match, o) + m.error });
             }
             if (match.act && (move !== 'glide' || match.act.landed)) return [];
             if (move === 'glide') {

@@ -148,3 +148,23 @@ test('공룡마다 자기 동작 하나만 나간다', () => {
         assert.equal(m.act.kind, kind);
     }
 });
+
+test('깨진 얼음 조각은 발차기로 되돌리고 안개로 지나가지만, 박치기로는 못 막는다', () => {
+    for (const roundTick of [0, 1800, 3300]) {
+        const setup = m => { m.roundTick = roundTick; };
+        const kick = windows('kick', special, 'doux', setup);
+        assert.ok(kick >= 6 && kick <= 20, `발차기 ${kick}`);
+        assert.equal(windows('butt', special, 'doux', setup), 0);
+        const mist = ANY.filter(t => { let used = false; const m = playing('mist', 'doux'); setup(m); run(m, special, (now, n) => { at(t, ...CHORD)(now, n); used = used || !!now.act; }); return used && m.phase === 'playing'; }).length;
+        assert.ok(mist >= 3 && mist <= 14, `안개 ${mist}`);
+    }
+});
+
+test('얼음이 깨지기 전에 차면 헛친다', () => {
+    const m = playing('kick', 'doux');
+    let early = false;
+    run(m, special, now => { if (!early && now.obstacles[0] && now.obstacles[0].x < 300 && !now.obstacles[0].broken) { early = true; press(now, 'p1', ...CHORD); } });
+    assert.equal(early, true);
+    assert.equal(m.returned, null);
+    assert.equal(m.phase, 'roundOver');
+});
