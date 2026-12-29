@@ -46,6 +46,7 @@ tr > :nth-child(2) {
 
 tr > :nth-child(3) {
     width: 29%;
+    padding: 0;
     font-size: 15px;
 }
 
@@ -69,15 +70,11 @@ tr.me > * {
     box-shadow: 0 0 0 2px #05070f;
 }
 
-.tier::before {
-    content: '';
-    display: inline-block;
-    width: 18px;
-    height: 18px;
-    margin-right: 8px;
-    vertical-align: -3px;
-    border: 2px solid #05070f;
-    background: var(--tier);
+.tier .emblem {
+    width: 52px;
+    height: 52px;
+    margin: -4px 6px -4px 0;
+    vertical-align: middle;
 }
 
 tbody th {

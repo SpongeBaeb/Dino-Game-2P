@@ -68,7 +68,7 @@
                 skins,
                 names,
                 hands: { p1: ['p1', 'p2'] },
-                touchPlayer: 'p1',
+                touchPlayers: ['p1'],
                 pauseButtons: [toMenu],
                 beforeTick(match) {
                     for (const action of ai.think(match)) GameRules.input(match, 'p2', action);

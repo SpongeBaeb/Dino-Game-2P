@@ -33,7 +33,7 @@ body {
     /* 창이 세로로 길 때 배경 그림 위로 이어지는 하늘 */
     background: #28306f;
     color: #fff;
-    font-family: 'supply-center.regular', 'Black Han Sans', 'Malgun Gothic', sans-serif;
+    font-family: 'supply-center.regular', 'Malgun Gothic', sans-serif;
 }
 
 /* ---------- 배경 ---------- */
@@ -333,7 +333,17 @@ nav {
 }
 
 .plate .mmr {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    height: 18px;
     font-size: 18px;
+}
+
+.plate .emblem {
+    width: 30px;
+    height: 30px;
+    margin-top: 4px;
 }
 
 @media (prefers-reduced-motion: reduce) {

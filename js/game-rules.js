@@ -370,9 +370,10 @@
         setPhase(match, 'roundOver');
     }
 
-    /** 한쪽이 나갔을 때 경기를 바로 끝냅니다. 나간 쪽이 집니다. */
+    /** 한쪽이 나갔을 때 경기를 바로 끝냅니다. 나간 쪽이 집니다. 두 라운드가 다 끝난 뒤의 장면에서 나가면 이미 정해진 결과대로 끝냅니다. */
     function forfeit(match, player) {
         if (match.phase === 'finished') return;
+        if (match.round === 2 && match.phase === 'roundOver') return setPhase(match, 'finished');
         match.forfeitedBy = player;
         match.endReason = 'forfeit';
         setPhase(match, 'finished');

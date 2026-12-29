@@ -3,7 +3,7 @@
  * 친구 방은 4글자 코드로 만나며, 결과를 저장하지 않아 MMR이 바뀌지 않습니다. 끝나면 둘 다 원할 때 한 판 더 합니다.
  * 모르는 상대와의 경기는 같은 상대와 몇 판을 하든 모두 저장하고 MMR에 반영합니다.
  *
- * 가입하지 않은 손님은 친구 방만 쓸 수 있습니다.
+ * 가입하지 않은 손님과 랭크 튜토리얼을 마치지 않은 사람은 친구 방만 쓸 수 있습니다.
  *
  * 받는 이벤트: find, host, join(code), again, cancel, pick(char), unpick, skins({ meat }), input({ action, tick, seq }), leave
  * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, unpick, pickRejected, start, snapshot, over, mustWait({ seconds }), againAsked, againGone, opponentLeft, replaced, banned
@@ -41,7 +41,7 @@ function cleanSkins(skins) {
 }
 
 /**
- * authenticate(auth): 접속할 때 보낸 { token } 또는 { guest: 닉네임, key }로 { userId, username, mmr, guest }를 돌려주거나 Error를 던집니다.
+ * authenticate(auth): 접속할 때 보낸 { token } 또는 { guest: 닉네임, key }로 { userId, username, mmr, guest, needsTutorial }를 돌려주거나 Error를 던집니다.
  * saveResult({ p1, p2, winner, seconds }): 결과를 저장하고 { p1: { mmr, games }, p2: { mmr, games } }를 돌려줍니다. 새 MMR과, 이 경기까지 저장한 경기 수입니다.
  */
 function attachLobby(io, {
@@ -72,11 +72,12 @@ function attachLobby(io, {
             older.emit('replaced');
             older.disconnect(true);
         }
-        socket.emit('me', { username: user.username, mmr: user.mmr, guest: Boolean(user.guest) });
+        socket.emit('me', { username: user.username, mmr: user.mmr, guest: Boolean(user.guest), needsTutorial: Boolean(user.needsTutorial) });
         measureRtt(socket);
         const measuring = setInterval(() => measureRtt(socket), RTT_EVERY_MS);
 
         socket.on('find', () => {
+            if (user.needsTutorial) return; // 튜토리얼을 마치면 화면이 새로 접속하므로 그때 다시 확인합니다
             if (user.guest) return; // 임시 계정을 계속 만들어 MMR을 올리지 못하게 합니다
             if (socket.data.room || queue.some(q => q.socket === socket)) return;
             const seconds = secondsToWait(user.userId);
@@ -264,13 +265,18 @@ function attachLobby(io, {
 
     function startMatch(room) {
         clearTimeout(room.timer);
+        // 두 사람이 고른 고기 중 하나로 겨룹니다. 고기가 넘어가도 모양이 바뀌지 않게 합니다
+        const { meat } = room.skins[randomInt(2) ? 'p1' : 'p2'] || {};
+        for (const player of ['p1', 'p2']) room.skins[player] = cleanSkins({ meat });
         room.startedAt = performance.now();
         room.ticks = 0;
         room.session = new GameSession({
             onSnapshot: snapshot => broadcast(room, 'snapshot', snapshot),
             onFinish: match => finishMatch(room, match)
         });
-        broadcast(room, 'start', { chars: room.chars, skins: room.skins, names: room.names });
+        // 대결 화면의 등급 엠블럼에 씁니다. 손님은 null
+        const mmrs = { p1: room.sockets.p1.data.user.mmr, p2: room.sockets.p2.data.user.mmr };
+        broadcast(room, 'start', { chars: room.chars, skins: room.skins, names: room.names, mmrs });
         sendLag(room);
         room.session.sendSnapshot();
     }
@@ -338,6 +344,7 @@ function attachLobby(io, {
         const player = socket.data.player;
         if (room.session) { // 경기 중에 나가면 집니다
             room.session.forfeit(player);
+            endAgain(socket); // 승부가 난 뒤의 장면에서 나갔으면 한 판 더를 물어보던 중입니다
             return;
         }
         const { userId } = socket.data.user;
