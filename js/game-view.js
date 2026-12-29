@@ -1380,9 +1380,10 @@ const GameView = (() => {
          * 방금 끝난 경기에서 넘어왔으면 불똥이 불을 붙이는 장면을 먼저 보여 줍니다. 클릭, 엔터, 스페이스, Esc로 건너뜁니다.
          * winner: 'p1' | 'p2' | 'draw', notes: 점수 아래에 붙일 말들. 등급 그림을 붙일 말은 { text, emblem: 그림 주소 }
          * 창이 열린 채로 말과 버튼을 바꾸는 update({ notes, buttons })를 돌려줍니다
+         * side: 장면 위 오른쪽 하늘에 놓을 { node, start() }. 점수판이 다 나온 뒤 start를 부릅니다 (rank-board.js)
          * you: 이 컴퓨터의 사람이 한 명이면 그쪽('p1' | 'p2'). 졌을 때 이긴 음악이 나오지 않게 합니다
          */
-        function showResult({ winner, you, title, notes = [], chars, skins, names, scores, buttons }) {
+        function showResult({ winner, you, title, notes = [], chars, skins, names, scores, buttons, side = null }) {
             const card = el('div', 'result-card');
             const time = id => `${(scores[id] / R.SURVIVE_POINTS_PER_SECOND).toFixed(1)}초 버팀`;
             const line = (className, id) => {
@@ -1447,7 +1448,7 @@ const GameView = (() => {
             card.append(menu);
             update({ notes, buttons });
             if (PANEL) card.classList.add('waiting');
-            showOverlay('result', card);
+            showOverlay('result', card, ...side ? [side.node] : []);
 
             let from = performance.now(), heard = -1, open = false;
             const walk = PANEL ? walker(night, winner, chars, meat) : null;
@@ -1465,6 +1466,7 @@ const GameView = (() => {
                 host.removeEventListener('pointerdown', skip);
                 card.classList.remove('waiting');
                 menu.querySelector('.go').focus();
+                if (side) side.start();
                 Sound.play(winner === 'draw' ? 'draw' : you && winner !== you ? 'lose' : 'win');
                 Music.play('menu', { after: 2.4 }); // 결과 음악이 끝난 뒤에
             };
