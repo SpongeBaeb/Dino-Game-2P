@@ -20,10 +20,10 @@ function random(seed) {
     };
 }
 
-function begin(special, roundTick = 0) {
-    const match = G.createMatch();
+/** runner: 피하는 공룡. 적지 않으면 공격하는 공룡과 같습니다 */
+function begin(special, roundTick = 0, runner = special) {
+    const match = G.createMatch(G.BY_CHAR[special] ? { p1: runner, p2: special } : undefined);
     match.special = G.BY_CHAR[special] ? 'chars' : special; // 공룡 이름이면 그 공룡이 공격하는 'chars' 모드
-    match.chars = { p1: special, p2: special };
     while (match.phase !== 'playing') G.step(match);
     match.roundTick = roundTick;
     return match;
@@ -44,14 +44,14 @@ function hand(plan) { // plan(): 다음 공격 { type, wait }
         }
         if (!next) { next = plan(match); if (!next) return []; wait = tick + next.wait; }
         if (tick < wait || a.charging) return [];
-        const { type } = next;
+        const { type } = next, N = G.numbersOf(a);
         if (type === 'small' || type === 'big') {
-            const hold = type === 'small' ? 2 : R.BIG_WALL_CHARGE_TICKS + 1;
-            if (a.wallCooldown > hold || a.stamina < (type === 'small' ? R.SMALL_WALL_COST : R.BIG_WALL_COST)) return [];
+            const hold = type === 'small' ? 2 : N.BIG_WALL_CHARGE_TICKS + 1;
+            if (a.wallCooldown > hold || a.stamina < (type === 'small' ? N.SMALL_WALL_COST : N.BIG_WALL_COST)) return [];
             release = tick + hold;
             return ['down'];
         }
-        if (type === 'special' ? !G.canSpecial(match) : a.fireCooldown > 0 || a.stamina < R.FIRE_COST) return [];
+        if (type === 'special' ? !G.canSpecial(match) : a.fireCooldown > 0 || a.stamina < N.FIRE_COST) return [];
         next = null;
         return type === 'fire' ? ['up'] : AI.SPECIAL;
     };
@@ -60,8 +60,8 @@ function hand(plan) { // plan(): 다음 공격 { type, wait }
 // ---------- 1. 살아남는 길 찾기 ----------
 
 /** 공격을 다 넣은 경기를 끝까지 돌려, 틱마다 주자 근처에 있는 장애물 상자를 적습니다 */
-function record(special, roundTick, plan, ticks) {
-    const match = begin(special, roundTick), think = hand(plan), frames = [];
+function record(special, roundTick, plan, ticks, runner) {
+    const match = begin(special, roundTick, runner), think = hand(plan), frames = [];
     for (let t = 0; t < ticks; t++) {
         for (const action of think(match)) G.input(match, 'p2', action);
         G.step(match, { judge: false });
@@ -72,13 +72,14 @@ function record(special, roundTick, plan, ticks) {
 
 /**
  * 살아남는 길이 없으면 막힌 틱, 있으면 -1.
- * 주자의 높이와 속도는 늘 0.2의 배수라서, 5를 곱한 정수로 바꿔 갈 수 있는 상태를 빠짐없이 셉니다.
+ * 주자의 높이와 속도는 늘 0.01의 배수라서, 100을 곱한 정수로 바꿔 정확히 따라갑니다.
+ * 거의 같은 상태(높이 0.5, 속도 0.2 안쪽)는 하나만 따라가므로, 길이 없다고 잘못 볼 수는 있어도 있다고 잘못 보지는 않습니다.
  */
-const SLOWEST = -120, SPEEDS = 200, SIZE = 1300 * SPEEDS * 6; // 높이 260, 속도 -24 ~ 16까지
-const UP = R.JUMP_SPEED * 5, G5 = R.GRAVITY * 5, FAST = R.FAST_FALL_SPEED * 5;
-const stuckAt = (frames, slack) => findPath(frames, slack).stuck;
+const SLOWEST = -2400, SPEEDS = 4000, SIZE = 600 * 200 * 6; // 높이 300, 속도 -24 ~ 16까지
+const stuckAt = (frames, slack, char) => findPath(frames, slack, char).stuck;
 /** start에서 끝까지 살아남는 길. { stuck: 막힌 틱 또는 -1, moves: 틱마다 0 가만히 1 점프 2 아래 키 누르거나 떼기 } */
-function findPath(frames, slack, start = -SLOWEST * 6) {
+function findPath(frames, slack, char = null, start = -SLOWEST * 6) {
+    const N = G.numbersOf({ char }), UP = Math.round(N.JUMP_SPEED * 100), PULL = Math.round(N.GRAVITY * 100), FAST = N.FAST_FALL_SPEED * 100;
     // 길 하나만 있으면 되므로 깊이 우선으로 찾습니다. 한 번 막힌 (틱, 상태)는 다시 가지 않습니다
     const tried = new Set(), stack = [[0, start, null, 0]];
     const danger = frames.map((_, t) => {
@@ -101,10 +102,10 @@ function findPath(frames, slack, start = -SLOWEST * 6) {
             let y = y0, vy = vy0, jumps = jumps0, sliding = sliding0;
             if (action === 1) { if (jumps >= R.MAX_JUMPS) continue; vy = UP; jumps++; }
             if (action === 2) { sliding = 1 - sliding; if (sliding && y > 0) vy = FAST; }
-            if (y > 0 || vy !== 0) { vy -= G5; y += vy; if (y <= 0) { y = 0; vy = 0; jumps = 0; } }
-            const low = R.GROUND_Y + y / 5, top = low + R.BODY - (sliding ? R.SLIDE_SHRINK : 0);
+            if (y > 0 || vy !== 0) { vy -= PULL; y += vy; if (y <= 0) { y = 0; vy = 0; jumps = 0; } }
+            const low = R.GROUND_Y + y / 100, top = low + R.BODY - (sliding ? R.SLIDE_SHRINK : 0);
             if (danger[t].some(([from, to]) => low < to && top > from)) continue;
-            const key = ((y * SPEEDS + vy - SLOWEST) * 3 + jumps) * 2 + sliding, id = (t + 1) * SIZE + key;
+            const key = ((y * SPEEDS + vy - SLOWEST) * 3 + jumps) * 2 + sliding, id = (t + 1) * SIZE + ((Math.floor(y / 50) * 200 + Math.floor((vy - SLOWEST) / 20)) * 3 + jumps) * 2 + sliding;
             if (tried.has(id)) continue;
             tried.add(id);
             if (tried.size > 2e6) throw new Error('갈래가 너무 많습니다');
@@ -123,7 +124,7 @@ function busyPart(frames) {
 }
 
 const TIMES = [0, 900, 1800, 2700, 3400];
-function pairs(special, slack, times = TIMES) {
+function pairs(special, slack, runner = special, times = TIMES) {
     const kinds = ['fire', 'small', 'big', ...(special ? ['special'] : [])], bad = {};
     let total = 0;
     for (const roundTick of times) for (const a of kinds) for (const b of kinds) {
@@ -131,19 +132,19 @@ function pairs(special, slack, times = TIMES) {
         for (let wait = 0; wait <= 60; wait += 3) {
             const list = [{ type: a, wait: 0 }, { type: b, wait }];
             total++;
-            if (stuckAt(busyPart(record(special, roundTick, () => list.shift(), 260)), slack) >= 0) bad[`${a}>${b}`] = (bad[`${a}>${b}`] || 0) + 1;
+            if (stuckAt(busyPart(record(special, roundTick, () => list.shift(), 260, runner)), slack, runner) >= 0) bad[`${a}>${b}`] = (bad[`${a}>${b}`] || 0) + 1;
         }
     }
     return { total, bad };
 }
 
-function storms(special, slack, count) { // 스태미나가 되는 대로 60초 동안 아무 공격이나 퍼붓기
+function storms(special, slack, count, runner = special) { // 스태미나가 되는 대로 60초 동안 아무 공격이나 퍼붓기
     const kinds = ['fire', 'small', 'big', ...(special ? ['special', 'special'] : [])];
     let stuck = 0;
     for (let i = 0; i < count; i++) {
         const rng = random(100 + i);
         const plan = () => ({ type: kinds[Math.floor(rng() * kinds.length)], wait: rng() < .5 ? 0 : Math.floor(rng() * 50) });
-        if (stuckAt(record(special, 0, plan, R.ROUND_TICKS), slack) >= 0) stuck++;
+        if (stuckAt(record(special, 0, plan, R.ROUND_TICKS, runner), slack, runner) >= 0) stuck++;
     }
     return stuck;
 }
@@ -183,9 +184,9 @@ function createLearner(level, rng) {
             known = now;
             const frames = AI.foresee(match, seen, 130).map(list => list.filter(o => o.x < R.RUNNER_X + R.BODY && o.x + o.w > R.RUNNER_X).map(o => [o.y, o.y + o.h]));
             while (frames.length && !frames[frames.length - 1].length) frames.pop();
-            const r = match.runner, start = ((Math.round((r.y - R.GROUND_Y) * 5) * SPEEDS + Math.round(r.vy * 5) - SLOWEST) * 3 + r.jumps) * 2 + (r.sliding ? 1 : 0);
+            const r = match.runner, start = ((Math.round((r.y - R.GROUND_Y) * 100) * SPEEDS + Math.round(r.vy * 100) - SLOWEST) * 3 + r.jumps) * 2 + (r.sliding ? 1 : 0);
             let found = { stuck: 0 };
-            for (const slack of [4, 2, 1, 0]) if ((found = findPath(frames, slack, start)).stuck < 0) break;
+            for (const slack of [4, 2, 1, 0]) if ((found = findPath(frames, slack, r.char, start)).stuck < 0) break;
             moves = found.moves || [];
         }
         // 머리 위를 지나는 중인 것은 눈에 보이므로, 거리를 잘못 쟀어도 그 밑에서 일어서지는 않습니다
@@ -197,10 +198,10 @@ function createLearner(level, rng) {
     };
 }
 
-function survival(special, make, level, games, mind = AI.createRunner) {
+function survival(special, make, level, games, mind = AI.createRunner, dodger = special) {
     let sum = 0, shots = 0;
     for (let i = 0; i < games; i++) {
-        const rng = random(i * 7 + 1), match = begin(special);
+        const rng = random(i * 7 + 1), match = begin(special, 0, dodger);
         const runner = mind(SingleAI.LEVELS[level], rng), think = hand(make(rng));
         while (match.phase === 'playing') {
             for (const action of think(match)) G.input(match, 'p2', action);

@@ -8,6 +8,7 @@ const GameRules = require('../js/game-rules.js');
 
 const R = GameRules.RULES;
 const HORIZON = 75, LOOK = 30;             // 몇 틱 앞까지 보고, 부딪히기 몇 틱 전부터 움직일지
+const LONG = 100;                          // 특수 공격이 있을 때. 긴 웅덩이를 끝까지 봅니다
 const SPARES = [5, 3, 1.5, 0];             // 장애물 앞뒤로 남길 여유(틱). 큰 것부터 찾습니다
 const WAITS = [0, 3, 6, 9, 12, 16];
 const SECONDS = [0, 6, 10, 14, 18, 22, 26, 30];
@@ -35,16 +36,24 @@ const ROUTES = [0, 1, 2].map(routes);
 /** 이 길로 가면 몇 틱 뒤에 부딪히는지 */
 function survives(runner, route, threats, spare) {
     const me = { ...runner };
-    for (let t = 0, next = 0; t < HORIZON; t++) {
+    for (let t = 0, next = 0; t < (threats.horizon || HORIZON); t++) {
         while (next < route.length && route[next][0] === t) GameRules.runnerInput(me, route[next++][1]);
         GameRules.fall(me);
         const top = me.y + R.BODY - (me.sliding ? R.SLIDE_SHRINK : 0);
+        for (const { boxes } of threats) {
+            // 휘거나 튀는 공격은 틱마다의 자리(boxes)를 봅니다. spare만큼 이르거나 늦어도 안 부딪혀야 합니다
+            if (boxes) for (let at = Math.max(0, Math.ceil(t - spare)); at <= t + spare && at < boxes.length; at++) {
+                const o = boxes[at];
+                if (o.x < me.x + R.BODY && o.x + o.w > me.x && me.y < o.y + o.h && top > o.y) return t;
+            }
+        }
         for (const o of threats) if (t + 1 > o.from - spare && t + 1 < o.to + spare && me.y < o.top && top > o.y) return t;
     }
     return Infinity;
 }
 
-function create(level, rng) {
+/** foresee: 특수 공격(o.kind)이 앞으로 지나갈 자리를 알려 주는 함수. 체험판의 계산에서만 넘깁니다 */
+function create(level, rng, foresee) {
     const seen = new Map();
     let tick = 0, plan = [], startedAt = 0, known = 0;
 
@@ -60,6 +69,11 @@ function create(level, rng) {
             const memory = seen.get(o.id);
             if (tick < memory.at) continue;
             noticed = Math.max(noticed, o.id);
+            if (o.kind) {
+                threats.push({ boxes: foresee(match, [{ o, error: memory.error }], LONG).map(list => list[0]) });
+                threats.horizon = LONG;
+                continue;
+            }
             const speed = GameRules.obstacleSpeed(match, o);
             threats.push({ from: (o.x - me.x - R.BODY) / speed + memory.error, to: (o.x + o.w - me.x) / speed + memory.error, y: o.y, top: o.y + o.h });
         }
@@ -71,6 +85,9 @@ function create(level, rng) {
             return now;
         };
         if (plan.length && !fresh) return act();
+
+        // 머리 위를 지나는 특수 공격은 눈에 보이므로, 거리를 잘못 쟀어도 그 밑에서 일어서지는 않습니다
+        if (me.sliding && match.obstacles.some(o => o.kind && o.x < me.x + R.BODY + 20 && o.x + o.w > me.x - 10 && o.y >= me.y + R.BODY - R.SLIDE_SHRINK && o.y < me.y + R.BODY + 40)) return [];
 
         const base = { ...me, sliding: false }, before = me.sliding ? ['release'] : [];
         if (me.sliding && survives(base, [], threats, 3) > LOOK) { plan = []; return before; }

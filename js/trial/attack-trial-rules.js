@@ -24,7 +24,7 @@
         swoop: { name: '익룡 급습', cost: 30, extraSpeed: 2, afterWall: 30 },
         bounce: { name: '튀는 불덩이', cost: 30, extraSpeed: 1, afterWall: 75, wallWait: 40 },
         feint: { name: '깨지는 얼음', cost: 40, extraSpeed: R.FIRE_EXTRA_SPEED, afterWall: 80, afterBigWall: 95, wallWait: 70, fireWait: 40 },
-        puddle: { name: '독 웅덩이', cost: 45, extraSpeed: 0, afterWall: 60, afterBigWall: 70, wallWait: 130, fireWait: 120 }
+        puddle: { name: '독 웅덩이', cost: 45, extraSpeed: -.5, afterWall: 60, afterBigWall: 70, wallWait: 130, fireWait: 120 }
     });
     const BY_CHAR = Object.freeze({ mort: 'bounce', doux: 'feint', tard: 'swoop', vita: 'puddle' });
     /** 공룡마다 다른 특수 공격의 이름과 피하는 법 */
@@ -42,7 +42,7 @@
     const BOUNCE_H = 97, BOUNCE_AT = R.RUNNER_X + (R.BODY - R.FIRE_W) / 2;
     const HIGH = { width: 252, turn: 0 }, LOW = { width: 291.6, turn: .5 };
     const BOUNCES = [HIGH, LOW, LOW, HIGH, LOW, HIGH, HIGH, LOW]; // 쏠 때마다 차례로 바뀝니다
-    const PUDDLE_H = 14, PUDDLE_TICKS = 50;    // 웅덩이가 주자의 발밑을 지나는 시간. 한 번 뛰어 떠 있는 시간보다 조금 깁니다
+    const PUDDLE_H = 14, PUDDLE_TICKS = 52;    // 웅덩이가 주자의 발밑을 지나는 시간. 오래 뜨는 공룡(doux, vita)도 한 번 뛰어서는 거의 못 건넙니다
     const BREAK_TICKS_AWAY = 22;               // 주자에게 닿기 몇 틱 전에 얼음이 깨지는지
     const FALL_TICKS = 16;                      // 깨진 조각이 멈칫했다가 땅으로 떨어지는 시간. 보고 뛸 틈이 되고, 그 뒤 땅을 쓸고 옵니다
     const SHARDS = { w: 44, h: 24 };
@@ -106,7 +106,7 @@
             a.wallCooldown = Math.max(a.wallCooldown, wallWait);
             a.fireCooldown = Math.max(a.fireCooldown, fireWait);
         }
-        if (kind === 'puddle') Object.assign(o, { x: R.ATTACKER_X - 1, y: R.GROUND_Y, w: 1, h: PUDDLE_H, full: Math.round(Base.speed(match) * PUDDLE_TICKS) - R.BODY });
+        if (kind === 'puddle') Object.assign(o, { x: R.ATTACKER_X - 1, y: R.GROUND_Y, w: 1, h: PUDDLE_H, full: Math.round((Base.speed(match) + SPECIALS.puddle.extraSpeed) * PUDDLE_TICKS) - R.BODY });
         match.obstacles.push(o);
     }
 

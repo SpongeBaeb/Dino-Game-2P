@@ -36,12 +36,13 @@
     function timeToHit(runner, path, { jump = false, secondJumpAt = 0, sliding = runner.sliding }) {
         const h = R.BODY - (sliding ? R.SLIDE_SHRINK : 0);
         let { y, vy } = runner;
-        if (jump) vy = R.JUMP_SPEED;
-        else if (sliding && !runner.sliding && y > R.GROUND_Y) vy = R.FAST_FALL_SPEED;
+        const N = G.numbersOf(runner); // 공룡마다 점프와 떨어지는 빠르기가 다릅니다
+        if (jump) vy = N.JUMP_SPEED;
+        else if (sliding && !runner.sliding && y > R.GROUND_Y) vy = N.FAST_FALL_SPEED;
         for (let t = 1; t <= PUDDLE_HORIZON; t++) {
-            if (secondJumpAt && t === secondJumpAt + 1) vy = R.JUMP_SPEED;
+            if (secondJumpAt && t === secondJumpAt + 1) vy = N.JUMP_SPEED;
             if (y > R.GROUND_Y || vy !== 0) {
-                vy -= R.GRAVITY;
+                vy -= N.GRAVITY;
                 y += vy;
                 if (y <= R.GROUND_Y) { y = R.GROUND_Y; vy = 0; }
             }

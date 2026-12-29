@@ -5,9 +5,9 @@ const G = require('../js/trial/attack-trial-rules.js');
 const { pairs, storms } = require('../tools/simulate-attacks.js');
 const R = G.RULES;
 
-function playing(special, rules = G) {
-    const m = rules.createMatch();
-    if (G.BY_CHAR[special]) Object.assign(m, { special: 'chars', chars: { p1: 'mort', p2: special } });
+function playing(special, rules = G, runner = 'mort') {
+    const m = rules.createMatch(G.BY_CHAR[special] ? { p1: runner, p2: special } : undefined);
+    if (G.BY_CHAR[special]) m.special = 'chars';
     else if (special) m.special = special;
     while (m.phase !== 'playing') rules.step(m);
     return m;
@@ -94,6 +94,23 @@ test('독 웅덩이는 언제 한 번 뛰어도 맞고, 공중에서 한 번 더
         const twice = (at, gap) => (m, t) => { if (t === at || t === at + gap) G.input(m, 'p1', 'up'); };
         const windows = ANY.filter(t => survives(make(), twice(t, 25))).length;
         assert.ok(windows >= 12, `${windows}`);
+    }
+});
+
+test('공룡마다 뛰는 높이가 달라도, 네 공룡 모두 네 특수 공격을 같은 해법으로 피한다', () => {
+    const twice = (at, gap) => (m, t) => { if (t === at || t === at + gap) G.input(m, 'p1', 'up'); };
+    for (const runner of Object.keys(G.BY_CHAR)) for (const roundTick of [0, 1800, 3300]) {
+        const make = (attacker, skip = 0) => { const m = playing(attacker, G, runner); m.roundTick = roundTick; m.nextObstacleId += skip; return m; };
+        const count = (attacker, how, skip) => ANY.filter(t => survives(make(attacker, skip), how(t))).length;
+        assert.equal(survives(make('tard'), slide), true);
+        assert.ok(count('doux', jumpAt) >= 12);
+        for (let skip = 0; skip < 8; skip++) assert.ok(survives(make('mort', skip), () => {}) || count('mort', jumpAt, skip) >= 12);
+        assert.ok(count('vita', t => twice(t, 25)) >= 12);
+        assert.ok(count('vita', jumpAt) <= 6, '한 번 뛰어서 넘는 것은 운이 좋을 때뿐이어야 합니다');
+        for (const attacker of Object.keys(G.BY_CHAR)) {
+            assert.deepEqual(pairs(attacker, 1, runner, [roundTick]).bad, {});
+            assert.equal(storms(attacker, 0, 2, runner), 0);
+        }
     }
 });
 
