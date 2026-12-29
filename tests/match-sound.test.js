@@ -162,7 +162,7 @@ test('도망자의 동작마다 소리가 나고, 걷어찬 공격이 돌아가�
         run(match, ear, R.COUNTDOWN_TICKS);
         ear.take();
         for (const action of attack) GameRules.input(match, 'p2', action);
-        while (GameRules.ticksAway(match, match.obstacles[0]) > 5) run(match, ear, 1);
+        while (GameRules.ticksAway(match, match.obstacles[0]) > 3) run(match, ear, 1);
         for (const action of ['down', 'up', 'release']) GameRules.input(match, 'p1', action);
         run(match, ear, 70);
         assert.deepStrictEqual(ear.heard.filter(name => !['fire', 'charge', 'wallSmall'].includes(name)), names, char);

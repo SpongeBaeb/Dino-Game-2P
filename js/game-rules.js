@@ -81,7 +81,7 @@
      */
     const TRAITS = {
         // 용암: 묵직해서 빨리 떨어지고 큰 벽을 금방 세운다. 불덩이는 기력이 더 든다
-        mort: { GRAVITY: 0.47, JUMP_SPEED: 10.6, BIG_WALL_CHARGE_TICKS: 15, SMALL_WALL_COST: 29, FIRE_COST: 22 },
+        mort: { GRAVITY: 0.49, JUMP_SPEED: 10.8, REGEN_PER_TICK: 0.62, BIG_WALL_CHARGE_TICKS: 17, SMALL_WALL_COST: 29, FIRE_COST: 22 },
         // 얼음: 공중에 오래 떠 있고 얼음을 싸게 쏜다. 작은 벽은 기력이 조금 더 든다
         doux: { GRAVITY: 0.33, JUMP_SPEED: 9.5, FIRE_COST: 17, SMALL_WALL_COST: 31 },
         // 번개: 아래 키로 순식간에 내려오고 기력이 빨리 찬다. 담아 둘 수 있는 기력은 적다
@@ -99,7 +99,7 @@
      * 고칠 때는 tools/simulate-attacks.js로 못 피하는 연속 공격이 없는지, tools/try-traits.js로 승률을 다시 재야 합니다.
      */
     const SPECIALS = Object.freeze({
-        bounce: { cost: 30, extraSpeed: 1, afterWall: 75, afterBigWall: 75, wallWait: 40, fireWait: 0 },
+        bounce: { cost: 30, extraSpeed: 2, afterWall: 75, afterBigWall: 75, wallWait: 40, fireWait: 0 },
         feint: { cost: 40, extraSpeed: RULES.FIRE_EXTRA_SPEED, afterWall: 80, afterBigWall: 95, wallWait: 70, fireWait: 40 },
         swoop: { cost: 30, extraSpeed: 2, afterWall: 30, afterBigWall: 30, wallWait: 0, fireWait: 0 },
         puddle: { cost: 45, extraSpeed: -.5, afterWall: 60, afterBigWall: 70, wallWait: 130, fireWait: 120 }

@@ -6,7 +6,7 @@ const GameSession = require('../server/multiplayer/gameSession.js');
 const TICK = 1000 / 60;
 
 /** 왕복 지연과 흔들림이 있는 통신을 흉내 내 경기를 돌립니다. script(시각ms) → [player, action] 목록 */
-function simulate({ rtt, otherRtt = rtt, jitter = 0, ms, script }) {
+function simulate({ rtt, otherRtt = rtt, jitter = 0, ms, script, chars }) {
     let seed = 3;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const delay = id => (id === 'p1' ? rtt : otherRtt) / 2 + random() * jitter;
@@ -20,6 +20,7 @@ function simulate({ rtt, otherRtt = rtt, jitter = 0, ms, script }) {
     const clients = {}, up = { p1: {}, p2: {} }, downLine = { p1: {}, p2: {} };
     const history = {};
     const session = new GameSession({
+        chars,
         onSnapshot(s) {
             const copy = JSON.stringify(s);
             for (const id of ['p1', 'p2']) post(now + delay(id), () => clients[id].receive(JSON.parse(copy), now), downLine[id]);
@@ -125,4 +126,27 @@ test('서버 소식이 끊기면 틱 사이에서도 멈춘다', () => {
     const stopped = net.view(3000).tick;
     assert.equal(net.part(), 0);
     assert.equal(net.view(3010).tick, stopped);
+});
+
+test('도망자의 동작은 늦은 통신에서도 누른 사람의 화면과 서버가 똑같다', () => {
+    const CHORD = ['down', 'up', 'release'];
+    for (const p1 of Object.keys(G.MOVE_BY_CHAR)) for (const rtt of [0, 150]) {
+        const { shown, history } = simulate({ rtt, jitter: rtt / 10, ms: 14000, chars: { p1, p2: 'mort' }, script: step => {
+            const t = step - 200, out = [];
+            if (t < 0) return out;
+            if (p1 === 'tard') { if ([0, 20, 40].includes(t % 200)) out.push(['p1', 'up']); }
+            else if (t % 230 === 120) CHORD.forEach(action => out.push(['p1', action]));
+            if (t % 230 === 60 && p1 !== 'mort') out.push(['p2', 'up']);
+            return out;
+        } });
+        let acted = 0;
+        for (const v of shown.p1) {
+            const real = history[v.tick];
+            if (!real || real.phase !== 'playing' || v.phase !== 'playing') continue;
+            if (v.act && v.act.t === 0) continue; // 누른 바로 그 틱은 서버의 기록이 누르기 전에 적힌 것입니다
+            if (real.act) acted++;
+            assert.deepEqual([v.act && [v.act.kind, v.act.t, v.act.done], v.moveWait], [real.act && [real.act.kind, real.act.t, real.act.done], real.moveWait], `${p1} ${rtt}ms ${v.tick}틱`);
+        }
+        assert.ok(acted > 10, `${p1} ${acted}`);
+    }
 });
