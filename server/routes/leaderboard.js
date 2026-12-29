@@ -7,6 +7,12 @@ const { resolveLook, titleLabel } = require('../looks');
 
 const readLimit = (req, usual) => Math.min(Math.max(parseInt(req.query.limit) || usual, 1), 100);
 
+function describe({ username, mmr, look: saved }, rank) {
+    // 경기 수와 승수는 줄지 않으므로 저장할 때 확인한 것으로 충분합니다.
+    const look = resolveLook(username, saved, { mmr, rank, matches: Infinity, wins: Infinity });
+    return { username, mmr, look, title: titleLabel(look.title) };
+}
+
 // Get leaderboard
 router.get('/', async (req, res) => {
     try {
@@ -26,15 +32,21 @@ router.get('/mmr', async (req, res) => {
     try {
         const limit = readLimit(req, 10);
         const users = await User.getTopMMR(limit);
-        const leaderboard = users.map(({ username, mmr, look: saved }, i) => {
-            // 경기 수와 승수는 줄지 않으므로 저장할 때 확인한 것으로 충분합니다.
-            const look = resolveLook(username, saved, { mmr, rank: i + 1, matches: Infinity, wins: Infinity });
-            return { username, mmr, look, title: titleLabel(look.title) };
-        });
-        res.json({ leaderboard });
+        res.json({ leaderboard: users.map((user, i) => describe(user, i + 1)) });
     } catch (error) {
         console.error('MMR Leaderboard error:', error);
         res.status(500).json({ error: 'Server error fetching MMR leaderboard' });
+    }
+});
+
+// 순위표에서 내 줄. 순위표에 나오지 않는 사람이면 me는 null
+router.get('/mmr/me', authMiddleware, async (req, res) => {
+    try {
+        const user = await User.getStanding(req.userId);
+        res.json({ me: user && { rank: user.rank, ...describe(user, user.rank) } });
+    } catch (error) {
+        console.error('My rank error:', error);
+        res.status(500).json({ error: 'Server error fetching my rank' });
     }
 });
 

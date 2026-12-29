@@ -358,3 +358,27 @@ test('한 경기의 고기는 두 사람 모두에게 같다', async t => {
     assert.ok(['steak', 'fish'].includes(skins.p1.meat));
     assert.deepStrictEqual(guest.last('start').skins, skins);
 });
+
+test('랭크 결과에는 저장할 때 구한 순위를 각자에게 보내고, 친구 방에는 보내지 않는다', async t => {
+    const saveResult = async () => ({ p1: { mmr: 1010, games: 20, standing: { after: 1 } }, p2: { mmr: 990, games: 20, standing: { after: 2 } } });
+    for (const friendly of [true, false]) {
+        const { connect } = await lobby(t, { saveResult });
+        const a = await connect('a'), b = await connect('b');
+        if (friendly) {
+            a.say('host');
+            b.say('join', a.last('hosting').code);
+        } else {
+            a.say('find');
+            b.say('find');
+            await until(() => a.last('found'));
+        }
+        a.say('pick', 'mort');
+        b.say('pick', 'doux');
+        b.say('leave');
+        await until(() => a.last('over') && b.last('over'));
+        for (const player of [a, b]) {
+            const expected = friendly ? null : { after: player.last('found').you === 'p1' ? 1 : 2 };
+            assert.deepStrictEqual(player.last('over').standing, expected);
+        }
+    }
+});

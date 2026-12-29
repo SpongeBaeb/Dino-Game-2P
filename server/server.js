@@ -18,6 +18,7 @@ const attachLobby = require('./multiplayer/lobby');
 const { createGuest } = require('./multiplayer/guest');
 const { openAdminChannel } = require('./admin/channel');
 const { nextRatings } = require('./multiplayer/mmr');
+const { standing } = require('./multiplayer/standing');
 
 const app = express();
 // 화면에 쓰는 파일만 내보냅니다. 저장소의 나머지(.git, server, tools)는 보이지 않습니다
@@ -75,13 +76,20 @@ const lobby = attachLobby(io, {
     },
 
     async saveResult({ p1, p2, winner, seconds }) {
-        const load = async ({ userId }) => ({ mmr: (await User.findById(userId)).mmr, games: await Match.countAll(userId) });
+        // 순위는 보여 주기만 하는 것이라, 못 구해도 결과는 저장합니다
+        const rankOf = ({ userId }) => User.getStanding(userId).then(row => row && row.rank).catch(() => null);
+        const load = async player => ({ mmr: (await User.findById(player.userId)).mmr, games: await Match.countAll(player.userId), rank: await rankOf(player) });
         const [a, b] = await Promise.all([load(p1), load(p2)]);
         const [mmr1, mmr2] = nextRatings(a, b, { p1: 1, draw: .5, p2: 0 }[winner]);
         await User.updateMMR(p1.userId, mmr1);
         await User.updateMMR(p2.userId, mmr2);
         await Match.create(p1.userId, p2.userId, winner === 'draw' ? null : { p1, p2 }[winner].userId, seconds);
-        return { p1: { mmr: mmr1, games: a.games + 1 }, p2: { mmr: mmr2, games: b.games + 1 } };
+        const place = async (player, before) => standing({
+            username: player.username, before, after: await rankOf(player),
+            listFrom: (offset, limit) => User.getTopMMR(limit, offset)
+        }).catch(error => { console.error('순위 불러오기 실패:', error); return null; });
+        const [place1, place2] = await Promise.all([place(p1, a.rank), place(p2, b.rank)]);
+        return { p1: { mmr: mmr1, games: a.games + 1, standing: place1 }, p2: { mmr: mmr2, games: b.games + 1, standing: place2 } };
     }
 });
 
