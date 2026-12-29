@@ -233,4 +233,4 @@ if (require.main === module) {
         }
     }
 }
-module.exports = { createLearner, record, busyPart, stuckAt, pairs, storms, survival, STRATEGIES };
+module.exports = { random, hand, createLearner, record, busyPart, stuckAt, pairs, storms, survival, STRATEGIES };

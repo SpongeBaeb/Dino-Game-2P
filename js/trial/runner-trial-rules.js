@@ -1,0 +1,155 @@
+/**
+ * 도망자 새 동작 체험판의 규칙. runner-trial.html에서만 씁니다. 실제 경기와 온라인 서버는 바뀌지 않습니다.
+ *
+ * attack-trial-rules.js(공룡마다 다른 특수 공격)를 겉에서 감싸 주자의 동작 하나를 더합니다. 어떤 동작인지는 match.runnerMove에 적습니다.
+ *   kick   발차기  날아오는 공격을 걷어차 되돌립니다. 되돌아간 공격에 맞은 공격자는 스태미나를 잃고 잠깐 어지럽습니다
+ *   butt   박치기  벽을 땅에 선 채로 부숩니다. 불덩이에는 그대로 맞습니다
+ *   glide  활공    2단 점프 뒤에 천천히 내려와 내려앉을 때를 고릅니다
+ *
+ * 조작은 지금 있는 두 버튼(up, down, release)뿐이라 휴대폰과 온라인의 입력 방식도 그대로입니다.
+ *   kick, butt  숙이는 키를 누른 채 점프 키 (공격자의 특수 공격과 같은 손동작)
+ *   glide       공중에서 점프 키를 한 번 더. 숙이는 키를 누르면 바로 내려옵니다
+ * 가장 먼저 닿을 것이 그 동작으로 막을 수 없는 공격이면 지금처럼 그냥 뜁니다.
+ * 상태는 모두 match 안의 숫자와 문자열이라 JSON으로 복사해도 이어집니다. runnerMove가 없으면 원래와 똑같습니다.
+ */
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./attack-trial-rules.js'));
+    else root.GameRules = factory(root.GameRules);
+})(typeof self !== 'undefined' ? self : this, function (Base) {
+    'use strict';
+
+    const R = Base.RULES;
+    // active: 막아 내는 틱   miss, done: 헛쳤을 때와 해냈을 때 그 뒤로 못 움직이는 틱   wait: 다시 쓸 수 있을 때까지의 틱
+    const MOVES = Object.freeze({
+        kick: { name: '발차기', active: 9, miss: 22, done: 5, wait: 300 },
+        butt: { name: '박치기', active: 11, miss: 22, done: 14, wait: 300 },
+        glide: { name: '활공', active: 55, miss: 0, done: 0, wait: 240 }
+    });
+    const REACH = 24, REACH_UP = 14;            // 몸 앞과 위로 발이나 머리가 닿는 거리
+    const REACH_SWOOP = 60;                     // 익룡은 코앞에서 가파르게 내려오므로 더 높이까지 걷어찹니다
+    const RETURN_SPEED = 16, STEAL = 30, DIZZY_TICKS = 50;
+    const GLIDE_FALL = 1.5, GLIDE_MIN_Y = R.GROUND_Y + 30; // 땅에 가까우면 활공 대신 '조금 일찍 누른 점프'로 봅니다
+    const LOOK_AHEAD = 45;                      // 몇 틱 안에 닿을 것까지 보고 동작할지 뛸지 정하는지
+    const SHOW_TICKS = 40;                      // 부서진 벽을 보여 주는 틱
+
+    const clear = () => ({ act: null, moveWait: 0, returned: null, broken: null, dizzy: 0 });
+    function createMatch(...args) { return Object.assign(Base.createMatch(...args), clear()); }
+
+    const canStop = (kind, o) => kind === 'butt' ? o.type === 'wall' : o.type === 'bullet' && o.kind !== 'puddle';
+
+    /** 가장 먼저 주자에게 닿을 장애물 */
+    function nearest(match) {
+        let best = null, soonest = LOOK_AHEAD;
+        for (const o of match.obstacles) {
+            if (o.fizzled || o.x + o.w < R.RUNNER_X) continue;
+            const ticks = (o.x - R.RUNNER_X - R.BODY) / Base.obstacleSpeed(match, o);
+            if (ticks < soonest) { soonest = ticks; best = o; }
+        }
+        return best;
+    }
+
+    /** 지금 점프 키를 누르면 새 동작이 나가는지. 숙이는 키를 누르고 있는지는 held로 받습니다 */
+    function canMove(match, held) {
+        const kind = match.runnerMove, r = match.runner;
+        if (!kind || match.phase !== 'playing' || match.act || match.moveWait > 0) return false;
+        if (kind === 'glide') return r.jumps >= R.MAX_JUMPS && r.y > GLIDE_MIN_Y;
+        if (!held || r.y > R.GROUND_Y || r.vy !== 0) return false;
+        const first = nearest(match);
+        return !first || canStop(kind, first);
+    }
+
+    const busy = match => Boolean(match.act && match.act.kind !== 'glide');
+
+    function input(match, player, action) {
+        if (!match.runnerMove || match.phase !== 'playing' || (player !== 'p1' && player !== 'p2')) return Base.input(match, player, action);
+        if (Base.roleOf(match, player) === 'attacker') {
+            if (match.dizzy <= 0) return Base.input(match, player, action);
+            if (action !== 'up') match.held[player] = match.attacker.wallWaiting = action === 'down'; // 어지러운 동안은 누른 것만 기억합니다
+            return false;
+        }
+        if (busy(match)) { // 동작이 끝날 때까지는 못 뛰고 못 숙입니다
+            if (action === 'up') match.act.early = R.EARLY_PRESS_TICKS;
+            else match.held[player] = action === 'down';
+            return false;
+        }
+        if (action === 'up' && canMove(match, match.held[player])) {
+            match.act = { kind: match.runnerMove, t: 0, done: 0, early: 0 };
+            match.moveWait = MOVES[match.runnerMove].wait;
+            match.runner.earlyJump = 0;
+            if (match.runnerMove !== 'glide') match.runner.sliding = false;
+            return true;
+        }
+        if (action === 'down' && match.act) match.act = null; // 활공을 접고 떨어집니다
+        return Base.input(match, player, action);
+    }
+
+    /** 이번 틱에 발이나 머리에 닿을 장애물을 막아 냅니다. 몸에 닿기 전에 봅니다 */
+    function strike(match) {
+        const r = match.runner, { kind } = match.act;
+        for (const o of match.obstacles) {
+            if (!canStop(kind, o) || o.fizzled || o.kind === 'feint') continue;
+            const next = { ...o }, speed = Base.obstacleSpeed(match, o);
+            if (o.kind) Base.moveSpecial(next, speed); else next.x -= speed;
+            const reach = { x: r.x, y: r.y, w: R.BODY + REACH, h: R.BODY + (o.kind === 'swoop' ? REACH_SWOOP : REACH_UP) };
+            if (!Base.overlaps(reach, next)) continue;
+            match.obstacles = match.obstacles.filter(other => other !== o);
+            match.dodged++;
+            match.act.done = match.act.t;
+            if (kind === 'kick') match.returned = { x: next.x, y: next.y, from: next.y, w: o.w, h: o.h, kind: o.kind || '', id: o.id, t: 0 };
+            else match.broken = { x: next.x, y: o.y, w: o.w, h: o.h, t: 0 };
+            return;
+        }
+    }
+
+    function stepAct(match) {
+        const act = match.act, move = MOVES[act.kind], r = match.runner;
+        act.t++;
+        if (act.kind === 'glide') {
+            if (act.t > move.active) match.act = null;
+            else r.vy = Math.max(r.vy, R.GRAVITY - GLIDE_FALL);
+            return;
+        }
+        if (!act.done && act.t <= move.active) strike(match);
+        if (act.t < (act.done ? act.done + move.done : move.active + move.miss)) {
+            if (act.early > 0) act.early--;
+            return;
+        }
+        match.act = null;
+        r.sliding = match.held[Base.runnerId(match)];
+        if (act.early > 0) Base.input(match, Base.runnerId(match), 'up');
+    }
+
+    function stepReturned(match) {
+        const back = match.returned, a = match.attacker;
+        back.t++;
+        back.x += RETURN_SPEED;
+        back.y += (a.y + 10 - back.y) * .06;
+        if (back.x + back.w < a.x) return;
+        match.returned = null;
+        match.dizzy = DIZZY_TICKS;
+        a.stamina = Math.max(0, a.stamina - STEAL);
+        a.charging = a.released = false;
+        a.chargeTicks = a.earlyFire = a.recoil = 0;
+        a.fireCooldown = Math.max(a.fireCooldown, DIZZY_TICKS);
+        a.wallCooldown = Math.max(a.wallCooldown, DIZZY_TICKS);
+        match.earlySpecial = 0;
+    }
+
+    function step(match, options) {
+        if (!match.runnerMove) return Base.step(match, options);
+        if (match.phase !== 'playing') {
+            if (match.phase === 'countdown') Object.assign(match, clear());
+            return Base.step(match, options);
+        }
+        if (match.moveWait > 0) match.moveWait--;
+        if (match.dizzy > 0) match.dizzy--;
+        if (match.broken && ++match.broken.t > SHOW_TICKS) match.broken = null;
+        if (match.returned) stepReturned(match);
+        if (match.act) stepAct(match);
+        Base.step(match, options);
+        if (match.act && match.act.kind === 'glide' && match.runner.y <= R.GROUND_Y) match.act = null;
+        return match;
+    }
+
+    return { ...Base, createMatch, input, step, MOVES, canMove, canStop, DIZZY_TICKS, SHOW_TICKS };
+});

@@ -1,0 +1,67 @@
+/**
+ * 도망자 새 동작을 쓰는 가상 주자. 체험판의 AI와 tools/simulate-runner.js가 함께 씁니다.
+ * 원래 주자(mind)의 판단에, 알아차린 공격을 새 동작으로 막을지를 더합니다. 늦게 알아차리고 거리를 잘못 재는 것은 똑같습니다.
+ */
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./runner-trial-rules.js'), require('./attack-trial-ai.js'), require('../single-ai.js'));
+    else root.RunnerAI = factory(root.GameRules, root.TrialAI, root.SingleAI);
+})(typeof self !== 'undefined' ? self : this, function (G, TrialAI, SingleAI) {
+    'use strict';
+
+    const R = G.RULES;
+    const PRESS_AT = { kick: 4, butt: 6 }; // 닿기 몇 틱 전에 누르는지
+    const USE = .85;                       // 쓸 수 있을 때 쓰는 비율
+    const CHORD = ['down', 'up', 'release'];
+
+    /** 활공을 하거나 하지 않으면 몇 틱 뒤에 맞는지 */
+    function fallsInto(match, path, gliding) {
+        let { y, vy } = match.runner;
+        for (let t = 1; t <= path.length; t++) {
+            if (gliding && t <= G.MOVES.glide.active) vy = Math.max(vy, R.GRAVITY - 1.5);
+            if (y > R.GROUND_Y || vy !== 0) { vy -= R.GRAVITY; y += vy; if (y <= R.GROUND_Y) { y = R.GROUND_Y; vy = 0; } }
+            if (path[t - 1].some(o => G.overlaps({ x: R.RUNNER_X, y, w: R.BODY, h: R.BODY }, o))) return t;
+            if (y <= R.GROUND_Y) return Infinity;
+        }
+        return Infinity;
+    }
+
+    function createRunner(level, rng, mind = TrialAI.createRunner(level, rng)) {
+        const memory = new Map();
+        const gauss = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
+        let tick = 0;
+        return match => {
+            tick++;
+            const actions = mind(match), move = match.runnerMove, r = match.runner;
+            if (!move) return actions;
+            const seen = [];
+            for (const o of match.obstacles) {
+                if (o.fizzled || o.x + o.w < R.RUNNER_X) continue;
+                if (!memory.has(o.id)) memory.set(o.id, { at: tick + level.reaction * (.8 + rng() * .4) + (rng() < level.lapse ? 25 + rng() * 25 : 0), error: gauss() * level.timingError, use: rng() < USE });
+                const m = memory.get(o.id);
+                if (tick < m.at) continue;
+                seen.push({ o, error: m.error, use: m.use, eta: (o.x - R.RUNNER_X - R.BODY) / G.obstacleSpeed(match, o) + m.error });
+            }
+            if (match.act && move !== 'glide') return [];
+            if (move === 'glide') {
+                if (r.vy > 0 || !G.canMove(match, false)) return actions;
+                const path = TrialAI.foresee(match, seen);
+                return fallsInto(match, path, false) < Infinity && fallsInto(match, path, true) === Infinity ? ['up'] : actions;
+            }
+            if (match.moveWait > 0 || r.y > R.GROUND_Y) return actions;
+            seen.sort((a, b) => a.eta - b.eta);
+            const [first, second] = seen;
+            if (!first || !first.use || first.eta > 24 || first.eta < -2 || !G.canStop(move, first.o)) return actions;
+            if (first.o.kind === 'bounce' && G.bounceY({ id: first.o.id, x: R.RUNNER_X + R.BODY }) > 75) return actions; // 머리 위로 지나갈 공
+            if (second && second.eta < first.eta + 16) return actions;
+            if (first.eta > PRESS_AT[move]) return r.sliding ? ['release'] : [];
+            return CHORD;
+        };
+    }
+
+    function create(levelName, { player, rng = Math.random } = {}) {
+        const runner = createRunner(SingleAI.LEVELS[levelName], rng), other = TrialAI.create(levelName, { player, rng });
+        return { think: match => match.phase !== 'playing' ? [] : G.roleOf(match, player) === 'runner' ? runner(match) : other.think(match) };
+    }
+
+    return { create, createRunner };
+});
