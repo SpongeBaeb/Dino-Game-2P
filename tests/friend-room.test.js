@@ -4,7 +4,6 @@ const { EventEmitter } = require('node:events');
 const attachLobby = require('../server/multiplayer/lobby.js');
 const { createGuest } = require('../server/multiplayer/guest.js');
 const GameRules = require('../js/game-rules.js');
-const { RATED_PER_DAY } = require('../server/multiplayer/mmr.js');
 
 const KEY = '0123456789abcdef'.repeat(2);
 
@@ -16,7 +15,6 @@ async function lobby(t, options = {}) {
     const saved = [];
     const attached = attachLobby(io, {
         authenticate: async ({ token, guest, key }) => (token ? { userId: token, username: token, mmr: 1000 } : createGuest(guest, key)),
-        playedToday: async () => 0,
         saveResult: async result => { saved.push(result); return { p1: { mmr: 990, games: 3 }, p2: { mmr: 990, games: 30 }, [result.winner]: { mmr: 1010, games: 10 } }; },
         ...options
     });
@@ -207,29 +205,30 @@ for (const [how, go] of [['로비로 가면', p => p.say('leave')], ['접속이 
     });
 }
 
-test('같은 상대와는 정한 판 수까지만 저장하고, 두 사람에게 미리 알린다', async t => {
-    let played = RATED_PER_DAY - 1;
-    const { connect, saved } = await lobby(t, { playedToday: async () => played, rematchWaitSeconds: 0 });
+test('같은 상대와 거듭해도 모든 판을 저장하고 MMR에 반영한다', async t => {
+    const saved = [];
+    const saveResult = async result => {
+        saved.push(result);
+        const next = player => ({ mmr: result[player].mmr + (result.winner === player ? 10 : -10), games: saved.length });
+        return { p1: next('p1'), p2: next('p2') };
+    };
+    const { connect } = await lobby(t, { saveResult, rematchWaitSeconds: 0 });
     const a = await connect('a'), b = await connect('b');
-    for (const rated of [true, false]) {
+    for (let game = 0; game < 5; game++) {
         const before = b.all('found').length;
         a.say('find');
         b.say('find');
         await until(() => b.all('found').length > before);
-        assert.strictEqual(a.last('found').rated, rated);
-        assert.strictEqual(b.last('found').rated, rated);
         a.say('pick', 'mort');
         b.say('pick', 'doux');
         const overs = a.all('over').length;
         b.say('leave');
         await until(() => a.all('over').length > overs);
-        assert.strictEqual(a.last('over').rated, rated);
         assert.strictEqual(a.last('over').again, false);
         const { before: from, after } = a.last('over').mmr;
-        assert.strictEqual(after - from, rated ? 10 : 0);
-        played++;
+        assert.strictEqual(after - from, 10);
     }
-    assert.strictEqual(saved.length, 1);
+    assert.strictEqual(saved.length, 5);
 });
 
 test('방금 만난 상대보다 다른 사람을 먼저 만나고, 아무도 없으면 기다린 뒤 다시 만난다', async t => {
