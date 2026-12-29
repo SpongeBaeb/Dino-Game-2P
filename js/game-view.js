@@ -383,6 +383,42 @@ const GameView = (() => {
             ctx.restore();
         }
 
+        /** 공룡의 실루엣을 두 도트 넓힌 테두리. 바깥은 노랑, 안쪽은 크림색 */
+        const edges = new Map();
+        function edged(img, frame) {
+            const key = `${img.src || img.id}:${frame}`;
+            if (edges.has(key)) return edges.get(key);
+            const shape = el('canvas'), out = el('canvas');
+            shape.width = shape.height = out.width = out.height = 30;
+            const s = shape.getContext('2d'), o = out.getContext('2d');
+            const cell = img.naturalHeight;
+            for (const [reach, color] of [[2, YELLOW], [1, '#ffffff']]) {
+                s.globalCompositeOperation = 'source-over';
+                s.clearRect(0, 0, 30, 30);
+                for (let x = -reach; x <= reach; x++) for (let y = -reach; y <= reach; y++) {
+                    if (Math.abs(x) + Math.abs(y) <= reach + (reach > 1 ? 1 : 0)) s.drawImage(img, frame * cell, 0, cell, cell, 3 + x, 3 + y, 24, 24);
+                }
+                s.globalCompositeOperation = 'source-in';
+                s.fillStyle = color;
+                s.fillRect(0, 0, 30, 30);
+                o.drawImage(shape, 0, 0);
+            }
+            edges.set(key, out);
+            return out;
+        }
+        function spriteEdge(img, frame, size, cx, bottom, flip, angle = 0, squash = 1, stretch = 1) {
+            if (!ready(img)) return;
+            const wide = size * 30 / 24;
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.translate(cx, H - bottom - size * squash / 2);
+            ctx.scale(flip ? -stretch : stretch, squash);
+            ctx.rotate(angle);
+            ctx.drawImage(edged(img, frame), -wide / 2, -wide / 2, wide, wide);
+            ctx.restore();
+        }
+        const edgeAlpha = match => match.phase === 'countdown' ? 1 : match.phase === 'playing' ? Math.max(0, Math.min(1, (MARK_TICKS - match.phaseTick) / 20)) : 0;
+
         function sprite(img, frame, size, cx, bottom, flip, angle, squash = 1, stretch = 1) {
             if (!ready(img)) return;
             const cell = img.naturalHeight;
@@ -562,6 +598,9 @@ const GameView = (() => {
             ctx.restore();
         }
 
+        /** 대결 화면에서 뛰어내리는 내 공룡은 versus.js가 그립니다 */
+        const landing = (info, match, role) => info.markStyle === 'c' && match.phase === 'countdown' && info.you && GameRules.roleOf(match, info.you) === role;
+
         /** light([빛 이름, 세기, 광원])를 주면 공룡 대신 그 자리의 후광만 그립니다 */
         function drawDinos(match, info, light = null) {
             const mirrored = match.round === 2;
@@ -623,7 +662,14 @@ const GameView = (() => {
                 if (scene && scene.runner) actorGlow(runnerId, scene.runner, frame, runnerX, runnerY - 10, runnerFlip, light, runnerImg);
                 else spriteGlow(runnerImg, frame, 64, runnerX, runnerY - (flat ? 8 : 10), runnerFlip, angle, runnerSquash, light, runnerStretch);
             } else if (scene && scene.runner) actor(runnerId, scene.runner, frame, runnerX, runnerY - 10, runnerFlip, runnerImg);
-            else sprite(runnerImg, frame, 64, runnerX, runnerY - (flat ? 8 : 10), runnerFlip, angle, runnerSquash, runnerStretch);
+            else if (!landing(info, match, 'runner')) {
+                if (info.markStyle === 'b' && info.marks[GameRules.runnerId(match)] && edgeAlpha(match)) {
+                    ctx.globalAlpha = edgeAlpha(match);
+                    spriteEdge(images[runnerId], frame, 64, runnerX, runnerY - (flat ? 8 : 10), runnerFlip, angle, runnerSquash, runnerStretch);
+                    ctx.globalAlpha = 1;
+                }
+                sprite(runnerImg, frame, 64, runnerX, runnerY - (flat ? 8 : 10), runnerFlip, angle, runnerSquash, runnerStretch);
+            }
 
             // 공격자는 앞서 달리다가, 공격할 때만 주자를 돌아봅니다
             const a = match.attacker;
@@ -645,7 +691,15 @@ const GameView = (() => {
                 return;
             }
             if (act) actor(attackerId, act, attackerFrame, attackerX, attackerY - 10, attackerFlip, attackerImg);
-            else sprite(attackerImg, attackerFrame, 64, attackerX, attackerY - 10, attackerFlip, attackerAngle, attackerSquash, attackerStretch);
+            else if (landing(info, match, 'attacker')) return;
+            else {
+                if (info.markStyle === 'b' && info.marks[GameRules.attackerId(match)] && edgeAlpha(match)) {
+                    ctx.globalAlpha = edgeAlpha(match);
+                    spriteEdge(images[attackerId], attackerFrame, 64, attackerX, attackerY - 10, attackerFlip, attackerAngle, attackerSquash, attackerStretch);
+                    ctx.globalAlpha = 1;
+                }
+                sprite(attackerImg, attackerFrame, 64, attackerX, attackerY - 10, attackerFlip, attackerAngle, attackerSquash, attackerStretch);
+            }
 
             // 빼앗은 고기는 라운드가 끝날 때까지 빼앗긴 쪽의 고기 그대로입니다
             const meat = skinsOf(info, GameRules.attackerId(match)).meat;
@@ -1026,11 +1080,36 @@ const GameView = (() => {
             if (!info.marks || t >= MARK_TICKS) return;
             ctx.save();
             ctx.globalAlpha = Math.min(1, (MARK_TICKS - t) / 20);
+            const style = info.markStyle;
             for (const id in info.marks) {
                 const role = GameRules.roleOf(match, id), body = match[role];
-                const above = role === 'runner' ? 52 : body.charging ? 92 : 68; // 공격자는 기력 막대와 충전 글자의 위
-                const bob = calm.matches ? 0 : Math.round(2 + 2 * Math.sin(match.tick / 6)) * 2;
-                Versus.mark(ctx, id, info.marks[id], GameRules.screenX(match, body.x, R.BODY) + R.BODY / 2, H - body.y - above - bob, 'up');
+                const x = GameRules.screenX(match, body.x, R.BODY) + R.BODY / 2, floor = H - R.GROUND_Y;
+                if (style === 'b') {
+                    const above = role === 'runner' ? 66 : body.charging ? 104 : 84;
+                    text(info.marks[id], x, H - body.y - above, 30, { font: PIXEL_TITLE, color: YELLOW, outline: COLORS.ink, outlineWidth: 9 });
+                } else if (style === 'a') {
+                    const dim = Math.min(1, (70 - t) / 30);
+                    if (dim <= 0) continue;
+                    ctx.globalAlpha = dim;
+                    ctx.fillStyle = 'rgba(8,16,34,.6)';
+                    ctx.beginPath();
+                    ctx.rect(-W, -H, W * 3, H * 3);
+                    ctx.moveTo(x - 17, -H);
+                    ctx.lineTo(x + 17, -H);
+                    ctx.lineTo(x + 58, floor);
+                    ctx.ellipse(x, floor, 58, 10, 0, 0, Math.PI);
+                    ctx.closePath();
+                    ctx.fill('evenodd');
+                    Versus.beam(ctx, x, floor, 58, .45);
+                } else if (style === 'c' && match.phase === 'playing' && t < 26) {
+                    const p = t / 26, far = 20 + 46 * (1 - (1 - p) * (1 - p)); // 착지하며 튀는 흙
+                    ctx.globalAlpha = 1 - p * p;
+                    for (let i = 0; i < 9; i++) {
+                        const turn = Math.PI * (i / 8), size = DOT * (i % 2 ? 2 : 3);
+                        ctx.fillStyle = i % 2 ? CREAM : YELLOW;
+                        ctx.fillRect(x + Math.cos(turn) * far - size / 2, floor - Math.sin(turn) * far * .7 - size / 2, size, size);
+                    }
+                }
             }
             ctx.restore();
         }
@@ -1089,10 +1168,12 @@ const GameView = (() => {
             };
             Versus.draw(ctx, match, info, {
                 dino: (id, x, floor, scale, frame, bite) => scaled(x, floor, scale, () => {
+                    if (info.markStyle === 'b' && info.marks[id]) spriteEdge(image(id), frame, 64, 0, H - 10, flip(id));
                     sprite(bite ? openMouth(info.chars[id]) : image(id), frame, 64, 0, H - 10, flip(id));
                     if (bite) drawBite({ x: 0, y: H, frame, flip: flip(id), meat: meat(id) });
                 }),
                 meat: (id, x, y, scale, angle) => scaled(x, y, scale, () => Meats.draw(ctx, meat(id), 0, 0, angle)),
+                spot: id => ({ x: GameRules.screenX(match, match[GameRules.roleOf(match, id)].x, R.BODY) + R.BODY / 2, y: H - R.GROUND_Y }),
                 mouth(id, frame) {
                     const at = mouth({ x: 0, y: H, frame, flip: flip(id) });
                     return { x: at.x, y: H - at.y };
@@ -1142,7 +1223,10 @@ const GameView = (() => {
                 { color: '#fff', font: DISPLAY, outline: moving ? COLORS.ink : null, outlineWidth: 8 });
         }
 
+        const STYLE = new URLSearchParams(location.search).get('mark') || 'a'; // 시안 고르기: ?mark=a, b, c
         function draw(match, info, part = 0) {
+            info.markStyle = info.markStyle || STYLE;
+            info.marks = info.marks || {};
             MatchSound.follow(match, { owner: meatOwner(match), boom: BOOM_AT, drop: DROP_AT, snatch: SNATCH_AT });
             sharpness.measure(performance.now(), canvas.width);
             match = between(match, part);
