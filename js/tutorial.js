@@ -22,7 +22,7 @@
      * keys   안내판에 보여 줄 동작
      * goal   성공해야 하는 횟수
      * script 연습 상대의 공격. [틱, 입력]의 목록이고, 다 지나가면 처음부터 되풀이합니다
-     * twice  두 번 누르는 시범,  chord  벽 키를 누른 채 불덩이 키를 누르는 시범
+     * twice  두 번 누르는 시범,  chord  아래 키를 누른 채 위 키를 누르는 시범
      * made   맞히기 수업에서 성공으로 치는 공격
      */
     const SMALL_WALL = [[0, 'down'], [10, 'release']];
@@ -42,7 +42,14 @@
     const SPECIAL = [[0, 'down'], [1, 'up'], [2, 'release']];
     /** 상대 공룡 foe의 특수 공격을 피하는 수업. firstId는 튀는 마그마가 처음에 낮게, 다음에 높게 오게 합니다 */
     const dodge = (foe, how, more) => ({ id: `dodge-${foe}`, role: 'runner', foe, word: GameRules.OWN[foe].name, how, goal: 1, script: SPECIAL, ...more });
-    /** char가 배우는 수업. 네 공룡의 특수 공격을 피하고, 자기 특수 공격을 쏘아 봅니다 */
+    /** 공룡마다 다른 도망자의 동작을 써 보는 수업 */
+    const MOVE_LESSONS = {
+        butt: { chord: true, how: '숙이기 키를 누른 채 점프 키', script: SMALL_WALL },
+        kick: { chord: true, how: '숙이기 키를 누른 채 점프 키', script: [[0, 'up']] },
+        mist: { chord: true, how: '숙이기 키를 누른 채 점프 키', script: [[0, 'up']] },
+        glide: { twice: true, how: '2단 점프 뒤 한 번 더', script: SMALL_WALL }
+    };
+    /** char가 배우는 수업. 네 공룡의 특수 공격을 피하고, 자기 동작과 자기 특수 공격을 써 봅니다 */
     const lessonsOf = char => {
         const own = { id: 'special', role: 'attacker', keys: ['up'], chord: true, word: GameRules.OWN[char].name, how: '벽 키를 누른 채 불덩이 키', goal: 2, made: o => o.kind === GameRules.BY_CHAR[char] && !o.broken };
         return LESSONS.flatMap(lesson => lesson.id === 'drop' ? [
@@ -50,7 +57,8 @@
             dodge('tard', '꾹 숙이기', { keys: ['down'], hold: true }),
             dodge('vita', '뛰고, 공중에서 한 번 더', { keys: ['up'], twice: true }),
             dodge('mort', '낮으면 점프, 높으면 가만히', { keys: ['up'], goal: 2, firstId: 4 }),
-            dodge('doux', '기다렸다가, 깨지면 점프', { keys: ['up'] })
+            dodge('doux', '기다렸다가, 깨지면 점프', { keys: ['up'] }),
+            { id: 'move', role: 'runner', keys: ['up'], word: GameRules.OWN_MOVE[char].name, goal: 2, ...MOVE_LESSONS[GameRules.MOVE_BY_CHAR[char]] }
         ] : lesson.id === 'big' ? [lesson, own] : [lesson]);
     };
 
@@ -67,6 +75,7 @@
         let at = 0;              // 이번 공격이 시작된 뒤의 틱. 음수면 쉬는 중
         let clean = true;        // 이번 공격을 가르친 방법으로 피하고 있는지
         let dropped = false;     // 이번 공격 중에 빨리 낙하를 썼는지
+        let moved = false;       // 이번 공격을 자기 동작으로 막았는지
         let cheer = 0, wipe = 0, prompt = null, frozen = false, bot = null, seen = 0;
 
         const lesson = () => lessons[index];
@@ -90,7 +99,8 @@
         function rest() {
             at = -GAP_TICKS;
             clean = true;
-            dropped = false;
+            dropped = moved = false;
+            if (lesson().id === 'move') match.moveWait = 0; // 연습에서는 기다리지 않고 바로 다시 씁니다
         }
 
         function succeed() {
@@ -110,6 +120,12 @@
             const over = (next.x + next.w / 2 - runner.x - R.BODY / 2) / speed; // 머리 위를 지날 때까지의 틱
             const front = (next.x - runner.x - R.BODY) / speed;                 // 몸에 닿을 때까지의 틱
             const grounded = runner.y <= R.GROUND_Y && runner.jumps === 0;
+            if (id === 'move' && lesson().chord) {
+                const from = GameRules.moveKind(match) === 'mist' ? 4 : 8; // 안개는 짧아서 더 가까이 왔을 때 씁니다
+                if (match.act || !grounded || front > from || front <= 0) return null;
+                return match.held.p1 ? 'up' : 'down';
+            }
+            if (id === 'move' && !grounded) return !match.act && (runner.jumps === 1 && runner.vy <= 2 || runner.jumps === 2 && runner.vy <= -1) ? 'up' : null;
             if (next.kind === 'puddle') {
                 if (grounded) return front <= 8 && front > 2 ? 'up' : null;
                 return runner.jumps === 1 && runner.vy <= -2 ? 'up' : null;
@@ -207,10 +223,11 @@
                 return;
             }
             const { runner, obstacles } = match;
+            if (match.act && (match.act.done || !['kick', 'butt'].includes(match.act.kind))) moved = true;
             const above = o => o.type === 'bullet' && (!o.kind || o.kind === 'swoop') && o.x < runner.x + R.BODY && o.x + o.w > runner.x;
-            if (obstacles.some(above) && !runner.sliding) clean = false; // 뛰어넘은 불덩이는 치지 않습니다
+            if (id !== 'move' && obstacles.some(above) && !runner.sliding) clean = false; // 뛰어넘은 불덩이는 치지 않습니다
             if (cheer || at <= script[script.length - 1][0] || obstacles.some(o => !o.passed)) return;
-            if (clean && (id !== 'drop' || dropped)) succeed();
+            if (clean && (id !== 'drop' || dropped) && (id !== 'move' || moved)) succeed();
             else assisted = true;
             rest();
         }

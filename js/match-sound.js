@@ -25,6 +25,7 @@
             return {
                 tick: match.tick, round: match.round, phase: match.phase, phaseTick: match.phaseTick,
                 vy: runner.vy, flying: runner.y > R.GROUND_Y, sliding: runner.sliding,
+                move: match.act ? match.act.kind : null, back: Boolean(match.returned), broken: match.broken ? match.broken.t : Infinity, dizzy: match.dizzy,
                 charging: attacker.charging, ready: GameRules.bigWallReady(match),
                 newest: obstacles.reduce((id, o) => Math.max(id, o.id), 0),
                 seconds: GameRules.secondsLeft(match)
@@ -81,6 +82,9 @@
             if (jumped) player.play(match.runner.jumps > 1 ? 'jump2' : 'jump', { pan });
             else if (before.flying && !now.flying) player.play('land', { pan });
             if (now.sliding && !before.sliding) player.play('slide', { pan });
+            if (now.move && !before.move) player.play({ glide: 'glide', mist: 'mist' }[now.move] || 'swing', { pan });
+            if (now.back && !before.back) player.play('kickBack', { pan });
+            if (now.broken < before.broken) player.play('smash', { pan });
         }
 
         function attackerSounds(match, before, now, pan) {
@@ -91,6 +95,7 @@
             if (!now.charging) endCharge();
             else if (!before.charging) charging = player.play('charge', { pan });
             if (now.ready && !before.ready) player.play('ready', { pan });
+            if (now.dizzy > before.dizzy) player.play('dizzy', { pan });
         }
 
         function roundOverSounds(match, { owner, boom, drop, snatch }, reached, pan) {

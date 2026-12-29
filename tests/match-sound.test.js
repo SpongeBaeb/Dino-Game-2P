@@ -154,3 +154,17 @@ test('모든 효과음은 찢어지지 않고, 처음과 끝이 조용하고, �
         assert.ok(ratio > .7 && ratio < 1.05, `${name} 크기 ${ratio}`);
     }
 });
+
+test('도망자의 동작마다 소리가 나고, 걷어찬 공격이 돌아가면 공격자가 어지러운 소리가 난다', () => {
+    for (const [char, attack, names] of [['doux', ['up'], ['swing', 'kickBack', 'dizzy']], ['mort', ['down', 'release'], ['swing', 'smash']], ['vita', ['up'], ['mist']]]) {
+        const match = GameRules.createMatch({ p1: char, p2: 'mort' }), ear = listen();
+        ear.look(match);
+        run(match, ear, R.COUNTDOWN_TICKS);
+        ear.take();
+        for (const action of attack) GameRules.input(match, 'p2', action);
+        while (GameRules.ticksAway(match, match.obstacles[0]) > 5) run(match, ear, 1);
+        for (const action of ['down', 'up', 'release']) GameRules.input(match, 'p1', action);
+        run(match, ear, 70);
+        assert.deepStrictEqual(ear.heard.filter(name => !['fire', 'charge', 'wallSmall'].includes(name)), names, char);
+    }
+});

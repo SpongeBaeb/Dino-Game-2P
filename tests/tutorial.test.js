@@ -25,6 +25,7 @@ function obedient() {
         if (stopped === 30) {
             course.input(look.prompt);
             down = down || look.prompt === 'down';
+            stopped = 0; // 두 키를 차례로 눌러야 하는 수업도 있습니다
         } else if (down && !look.frozen && !look.holding) {
             course.input('release');
             down = false;
@@ -86,7 +87,7 @@ test('맞히기 수업까지 마치면 끝난다', () => {
 test('특수 공격 수업: 시키는 대로만 하면 네 공룡의 특수 공격을 모두 피한다', () => {
     const chars = { p1: 'mort', p2: 'doux' }, foes = [];
     const course = Tutorial.create({ chars, from: 'dodge-tard' }), press = obedient();
-    while (course.look().lesson.role === 'runner') {
+    while (course.look().lesson.id !== 'move') {
         const { id, foe } = course.look().lesson;
         assert.strictEqual(chars.p2, foe);
         foes.push(foe);
@@ -101,6 +102,13 @@ test('특수 공격 수업: 내 공룡의 특수 공격을 쏘면 넘어간다',
     for (const char of ['mort', 'doux', 'tard', 'vita']) {
         const course = Tutorial.create({ chars: { p1: char, p2: 'doux' }, from: 'dodge-doux' });
         run(course, 'dodge-doux', obedient(), 20);
+        assert.strictEqual(course.look().lesson.word, GameRules.OWN_MOVE[char].name);
+        if (char !== 'tard') { // 활공은 점프 키만으로 나갑니다
+            run(course, 'move', every(90, [0, 'up'], [20, 'up']), 6);
+            assert.strictEqual(course.look().done, 0, `${char}: 자기 동작 없이 넘어갔습니다`);
+        }
+        assert.strictEqual(course.look().lesson.id, 'move');
+        run(course, 'move', obedient(), 60);
         assert.strictEqual(course.look().lesson.id, 'fire');
         run(course, 'fire', every(60, [0, 'up']));
         run(course, 'wall', every(90, [0, 'down'], [8, 'release']));

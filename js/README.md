@@ -3,7 +3,7 @@
 | 파일 | 하는 일 |
 | --- | --- |
 | `game-rules.js` | 모든 모드가 함께 쓰는 경기 규칙. 화면과 시계를 쓰지 않는다 |
-| (공룡별 능력치) | `game-rules.js`의 `TRAITS`. 고치면 `tools/try-traits.js`로 승률을 다시 재고, 선택 화면의 `TRAIT_WORDS`(`game-view.js`)도 맞춘다 |
+| (공룡별 능력치) | `game-rules.js`의 `TRAITS`. 고치면 `tools/simulate-chars.js`(특수 공격과 도망자 동작까지)로 승률을 다시 재고, 선택 화면의 `TRAIT_WORDS`(`game-view.js`)도 맞춘다 |
 | `game-view.js` | 모든 모드가 함께 쓰는 경기 화면, 캐릭터 선택, 일시정지, 결과 창, 안내 창 |
 | `fireball.js` | 불덩이 도트 애니메이션(날아갈 때, 쏠 때, 맞을 때). 그림 파일 없이 코드로 그린다 |
 | `pixels.js` | 맞붙은 그림 사이에 선이 비치지 않게 화면 픽셀에 맞춰 그리는 도구 |
@@ -29,6 +29,7 @@
 | `match-sound.js` | 경기 장면을 보고 점프, 발사, 화산 같은 소리와 음악을 때맞춰 낸다 |
 | `net-match.js` | 온라인 대전 화면이 서버와 경기를 맞추는 코드 |
 | `single-ai.js` | 싱글 플레이의 AI 상대와 난이도. 규칙의 숫자가 바뀌면 `tools/measure-single-ai.js`로 다시 잰다 |
+| `runner-art.js` | 공룡마다 다른 도망자 동작(박치기, 발차기, 활공, 독 안개)의 그림. 규칙은 `game-rules.js`의 `MOVES`, 공격과 도망을 합친 승률은 `node tools/simulate-chars.js` |
 | `special-art.js` | 공룡마다 다른 특수 공격(튀는 마그마, 깨지는 얼음, 번개 익룡, 독 웅덩이)의 그림. 규칙은 `game-rules.js`의 `SPECIALS`, 공정성 계산은 `node tools/simulate-attacks.js` |
 | `tutorial.js` | 랭크 튜토리얼의 수업과 시간을 멈추는 때. 네 공룡의 특수 공격을 피하고 자기 특수 공격을 쏘는 수업도 있다. 화면은 `game-view.js`의 `play({ course })`가 그린다 |
 | `tutorial-record.js` | 튜토리얼을 마친 기록을 계정에 저장한다. 서버는 이 기록이 있어야 랭크를 열어 준다 |

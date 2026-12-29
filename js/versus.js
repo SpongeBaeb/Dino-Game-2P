@@ -37,7 +37,7 @@ const Versus = (() => {
     const ACTIONS = {
         runner: [
             { key: 'up', word: '점프', more: '두 번: 2단', pressed: [[8, 16], [30, 38]] },
-            { key: 'down', word: '슬라이드', more: '꾹 누르기', extra: '공중에서: 빨리 낙하', pressed: [[14, 70]] }
+            { key: 'down', word: '슬라이드', more: '꾹. 공중: 빨리 낙하', pressed: [[14, 70]] }
         ],
         attacker: [
             { key: 'up', names: Fireball.NAMES, more: '톡 누르기', pressed: [[10, 20]] },
@@ -112,19 +112,24 @@ const Versus = (() => {
     /** 키가 두 벌이면(W·S와 화살표) 한 손으로 누를 수 있게 마지막 벌만 보여 줍니다 */
     const chord = keys => [keys.down[keys.down.length - 1], PLUS, keys.up[keys.up.length - 1]];
 
-    /** 새 공격 체험판에서만: 공격자에게는 자기 특수 공격을 쓰는 키, 주자에게는 상대의 특수 공격을 피하는 법 */
+    /** 공격자에게는 자기 특수 공격, 주자에게는 자기 동작의 키와 상대의 특수 공격을 피하는 법 */
     function special(ctx, match, info, id, cx, tick) {
         const attacker = GameRules.attackerId(match), { name, dodge } = GameRules.OWN[info.chars[attacker]];
         const y = 252;
         if (id !== attacker) {
-            text(ctx, `상대의 ${name}`, cx, y + 24, 18, YELLOW, { maxWidth: 250 });
-            text(ctx, dodge, cx, y + 46, 16, '#fff', { maxWidth: 250 });
+            const glide = GameRules.moveKind(match) === 'glide', up = info.keys[id].up;
+            combo(glide ? up.slice(-1) : chord(info.keys[id]), GameRules.OWN_MOVE[info.chars[id]].name, glide ? '2단 점프 뒤 한 번 더' : '누른 채 누르기', glide && [[8, 16, 28, 36, 48, 56].findIndex(t => tick < t) % 2 === 1]);
+            text(ctx, `상대 ${name}: ${dodge}`, cx, y + 62, 15, '#fff', { maxWidth: 290 });
             return;
         }
-        const labels = chord(info.keys[id]), width = rowWidth(labels), left = cx - (width + 110) / 2;
-        keyRow(ctx, labels, left, y, calm.matches ? false : [tick >= 10 && tick < 70, false, tick >= 34 && tick < 54]);
-        text(ctx, name, left + width + 2, y + 14, 20, YELLOW, { align: 'left', maxWidth: 125 });
-        text(ctx, '누른 채 누르기', left + width + 2, y + 37, 15, CREAM, { align: 'left' });
+        combo(chord(info.keys[id]), name, '누른 채 누르기');
+
+        function combo(labels, title, more, down) {
+            const width = rowWidth(labels), left = cx - (width + 110) / 2;
+            keyRow(ctx, labels, left, y, calm.matches ? false : down || [tick >= 10 && tick < 70, false, tick >= 34 && tick < 54]);
+            text(ctx, title, left + width + 2, y + 14, 20, YELLOW, { align: 'left', maxWidth: 125 });
+            text(ctx, more, left + width + 2, y + 37, 15, CREAM, { align: 'left' });
+        }
     }
 
     function actions(ctx, list, char, keys, cx, tick) {
@@ -137,7 +142,6 @@ const Versus = (() => {
             keyRow(ctx, labels[i], left + capsWidth - rowWidth(labels[i]), y, down); // 설명과 떨어지지 않게 오른쪽을 맞춥니다
             text(ctx, action.word || action.names[char], left + capsWidth + 8, y + 14, 22, '#fff', { align: 'left' });
             text(ctx, action.more, left + capsWidth + 8, y + 37, 15, CREAM, { align: 'left' });
-            if (action.extra) text(ctx, action.extra, left + capsWidth + 8, y + 56, 15, YELLOW, { align: 'left' });
         });
     }
 
@@ -261,7 +265,7 @@ const Versus = (() => {
         const touch = info.keys && Object.values(info.keys).some(keys => keys.up.some(isPhone));
         const floor = touch ? 412 : 432; // 터치 버튼이 발을 가리지 않는 높이
         // 상대만 크면 그쪽이 내 공룡처럼 보이므로 둘은 늘 같은 크기입니다. 특수 공격 안내가 한 줄 더 있으면 둘 다 조금 작게
-        const place = id => ({ x: id === 'p1' ? 150 : W - 150, floor, scale: GameRules.kindNow(match) ? 2.4 : 3 });
+        const place = id => ({ x: id === 'p1' ? 150 : W - 150, floor, scale: !GameRules.kindNow(match) ? 3 : touch ? 2 : 2.4 });
 
         for (const id of ['p1', 'p2']) {
             const cx = id === 'p1' ? 186 : W - 186;

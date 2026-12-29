@@ -59,8 +59,14 @@
         },
         land: { vol: .4, layers: [{ wave: 'tri', f: [190, 70], dur: .08, fade: 1.4 }, { wave: 'noise', f: 3200, dur: .05, vol: .45, fade: 2 }] },
         slide: { vol: .4, layers: [{ wave: 'noise', f: [9000, 3500], dur: .2, attack: .02, fade: 1.3 }] },
+        swing: { vol: .5, layers: [{ wave: 'noise', f: [2500, 9000], dur: .12, attack: .03, fade: 1.2 }, { wave: 'square', duty: .25, f: [180, 420], dur: .09, vol: .5, fade: 1.2 }] },
+        glide: { vol: .5, layers: [{ wave: 'tri', notes: [76, 79, 83], step: .06, dur: .3, fade: 1.1 }, { wave: 'noise', f: [7000, 3000], dur: .3, vol: .4, attack: .08, fade: 1.2 }] },
+        mist: { vol: .55, layers: [{ wave: 'noise', f: [1500, 7000], dur: .34, attack: .08, fade: 1 }, { wave: 'tri', f: [700, 260], dur: .3, vol: .6, fade: 1.1, vibrato: [40, .05] }] },
+        kickBack: { vol: .9, layers: [{ wave: 'square', duty: .25, f: [300, 1300], dur: .18, fade: 1 }, { wave: 'noise', f: [12000, 4000], dur: .1, vol: .9, fade: 1.6 }] },
+        smash: { vol: 1, layers: [{ wave: 'square', f: [260, 70], dur: .16, fade: 1.2 }, { wave: 'noise', f: [6000, 1500], dur: .16, vol: .9, fade: 1.4 }, { wave: 'noise', f: [3000, 900], at: .12, dur: .14, vol: .5, fade: 1.6 }] },
 
         // 공격자
+        dizzy: { vol: .7, layers: [{ wave: 'square', duty: .25, notes: [84, 79, 82, 77, 80, 75], step: .06, dur: .42, fade: 1 }] },
         fire: {
             vol: .75, layers: [
                 { wave: 'noise', f: [12000, 1800], dur: .26, fade: 1.6 },
