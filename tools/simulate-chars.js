@@ -54,10 +54,11 @@ else if (require.main === module) (async () => {
     const run = job => new Promise(done => { queue.push({ job, done }); next(); });
     const many = async job => (await Promise.all(Array.from({ length: Math.ceil(rounds / 50) }, (_, i) => run({ ...job, rounds: 50, from: i * 50 })))).flat();
     const plain = {}, strong = {};
+    // 40판으로 고르면 우연히 짧게 나온 방식이 뽑혀 한쪽이 유리해 보입니다
     await Promise.all(LEVELS.flatMap(level => DINOS.flatMap(runner => DINOS.filter(d => d !== runner).map(async attacker => {
         const pair = { level, runner, attacker, move }, key = level + runner + attacker;
         if (quick) { plain[key] = await many({ ...pair, style: 0 }); return; }
-        const tries = (await Promise.all(STYLES.map((_, style) => run({ ...pair, style, rounds: 40, from: 1e6 })))).map(mean);
+        const tries = (await Promise.all(STYLES.map((_, style) => run({ ...pair, style, rounds: 200, from: 1e6 })))).map(mean);
         [plain[key], strong[key]] = await Promise.all([0, tries.indexOf(Math.min(...tries))].map(style => many({ ...pair, style })));
     }))));
     workers.forEach(w => w.terminate());
