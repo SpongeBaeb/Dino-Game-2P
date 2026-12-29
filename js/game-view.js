@@ -622,7 +622,12 @@ const GameView = (() => {
                 if (scene && scene.runner) actorGlow(runnerId, scene.runner, frame, runnerX, runnerY - 10, runnerFlip, light, runnerImg);
                 else spriteGlow(runnerImg, frame, 64, runnerX, runnerY - (flat ? 8 : 10), runnerFlip, angle, runnerSquash, light, runnerStretch);
             } else if (scene && scene.runner) actor(runnerId, scene.runner, frame, runnerX, runnerY - 10, runnerFlip, runnerImg);
-            else sprite(runnerImg, frame, 64, runnerX, runnerY - (flat ? 8 : 10), runnerFlip, angle, runnerSquash, runnerStretch);
+            else {
+                ctx.save();
+                if (move && move.alpha !== undefined) ctx.globalAlpha *= move.alpha; // 독 안개
+                sprite(runnerImg, frame, 64, runnerX, runnerY - (flat ? 8 : 10), runnerFlip, angle, runnerSquash, runnerStretch);
+                ctx.restore();
+            }
 
             // 공격자는 앞서 달리다가, 공격할 때만 주자를 돌아봅니다
             const a = match.attacker;
@@ -1031,7 +1036,8 @@ const GameView = (() => {
             const { act, returned: back, broken, dizzy, moveWait } = match;
             if (act && act.kind === 'kick') RunnerArt.kick(ctx, act, x, y, flip);
             if (act && act.kind === 'butt') RunnerArt.butt(ctx, act, x, y, flip);
-            if (act && act.kind === 'glide') RunnerArt.leaf(ctx, match.tick, x, y, flip, Math.min(1, act.t / 6));
+            if (act && act.kind === 'glide') RunnerArt.leaf(ctx, match.tick, x, y, flip, act.landed ? Math.max(0, 1 - (act.t - act.landed) / 12) : Math.min(1, act.t / 6));
+            if (act && act.kind === 'mist') RunnerArt.mist(ctx, act, x, y, flip, GameRules.MOVES.mist.active);
             if (broken) Walls.shatter(ctx, char, { x: GameRules.screenX(match, broken.x, broken.w), base: H - broken.y, w: broken.w, h: broken.h, flip }, broken.t, flip ? -1 : 1, Math.min(1, (GameRules.SHOW_TICKS - broken.t) / 14));
             if (back) {
                 const left = GameRules.screenX(match, back.x, back.w), top = H - back.y - back.h / 2;
@@ -1052,7 +1058,7 @@ const GameView = (() => {
                 Fireball.burst(ctx, (GameRules.DIZZY_TICKS - dizzy) * 1.2, ax, H - a.y - 26, char);
                 RunnerArt.stars(ctx, match.tick, ax, H - a.y - 74);
             }
-            const wait = GameRules.MOVES[match.runnerMove].wait;
+            const wait = GameRules.MOVES[GameRules.moveKind(match)].wait;
             if (moveWait > 0) RunnerArt.recharge(ctx, x, y + 14, 1 - moveWait / wait, null);
         }
 

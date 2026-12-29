@@ -15,12 +15,12 @@
 
     /** 활공을 하거나 하지 않으면 몇 틱 뒤에 맞는지 */
     function fallsInto(match, path, gliding) {
-        let { y, vy } = match.runner;
+        let { y, vy } = match.runner, landed = 0;
         for (let t = 1; t <= path.length; t++) {
-            if (gliding && t <= G.MOVES.glide.active) vy = Math.max(vy, R.GRAVITY - 1.5);
+            if (gliding && t <= G.MOVES.glide.active) vy = Math.max(vy, R.GRAVITY - G.GLIDE_FALL);
             if (y > R.GROUND_Y || vy !== 0) { vy -= R.GRAVITY; y += vy; if (y <= R.GROUND_Y) { y = R.GROUND_Y; vy = 0; } }
             if (path[t - 1].some(o => G.overlaps({ x: R.RUNNER_X, y, w: R.BODY, h: R.BODY }, o))) return t;
-            if (y <= R.GROUND_Y) return Infinity;
+            if (y <= R.GROUND_Y && (!gliding || ++landed > G.MOVES.glide.land)) return Infinity;
         }
         return Infinity;
     }
@@ -31,7 +31,7 @@
         let tick = 0;
         return match => {
             tick++;
-            const actions = mind(match), move = match.runnerMove, r = match.runner;
+            const actions = mind(match), move = G.moveKind(match), r = match.runner;
             if (!move) return actions;
             const seen = [];
             for (const o of match.obstacles) {
@@ -41,11 +41,17 @@
                 if (tick < m.at) continue;
                 seen.push({ o, error: m.error, use: m.use, eta: (o.x - R.RUNNER_X - R.BODY) / G.obstacleSpeed(match, o) + m.error });
             }
-            if (match.act && move !== 'glide') return [];
+            if (match.act && (move !== 'glide' || match.act.landed)) return [];
             if (move === 'glide') {
                 if (r.vy > 0 || !G.canMove(match, false)) return actions;
                 const path = TrialAI.foresee(match, seen);
+                if (seen.some(({ o, use }) => !use && o.x > R.RUNNER_X)) return actions; // 다른 동작처럼 가끔은 놓칩니다
                 return fallsInto(match, path, false) < Infinity && fallsInto(match, path, true) === Infinity ? ['up'] : actions;
+            }
+            if (move === 'mist') { // 이대로면 곧 맞을 때만 쓰는 비상구
+                if (!G.canMove(match, true)) return actions;
+                const body = { x: r.x, y: r.y, w: R.BODY, h: R.BODY - (r.sliding ? R.SLIDE_SHRINK : 0) };
+                return TrialAI.foresee(match, seen, 4).some(list => list.some(o => o.kind !== 'puddle' && G.overlaps(body, o))) && !actions.includes('up') ? CHORD : actions;
             }
             if (match.moveWait > 0 || r.y > R.GROUND_Y) return actions;
             seen.sort((a, b) => a.eta - b.eta);

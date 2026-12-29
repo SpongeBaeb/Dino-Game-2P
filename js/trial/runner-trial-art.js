@@ -6,6 +6,7 @@
  *   RunnerArt.kick(ctx, act, x, y, flip)       발끝이 그리는 궤적과 맞힌 순간의 번쩍임. (x, y)는 주자의 발 가운데
  *   RunnerArt.butt(ctx, act, x, y, flip)       머리 앞의 바람과 맞힌 순간의 번쩍임
  *   RunnerArt.leaf(ctx, tick, x, y, flip, open)  활공할 때 머리 위의 큰 잎. open = 펼친 정도(0~1)
+ *   RunnerArt.mist(ctx, act, x, y, flip, active)  흩어지는 독 안개. active = 통과하는 틱
  *   RunnerArt.stars(ctx, tick, x, y)           어지러운 공격자의 머리 위를 도는 별
  *   RunnerArt.recharge(ctx, x, y, part, flash) 다시 쓸 수 있을 때까지의 막대. flash = 다 찬 뒤 지난 비율(0~1)
  */
@@ -27,6 +28,11 @@ const RunnerArt = (() => {
             const out = clamp(t / 3) * (1 - clamp((t - 10) / 10));
             return { frame: 18 + Math.floor(t / 2) % 6, angle: .16 * out, squash: 1 - .08 * out, stretch: 1 + .16 * out, lunge: 16 * out };
         }
+        if (act.kind === 'mist') {
+            const fade = clamp(t / 4) * (1 - clamp((t - 14) / 5));
+            return { frame: 18 + Math.floor(t / 3) % 6, angle: 0, squash: 1 - .12 * fade, stretch: 1 + .12 * fade, lunge: 0, alpha: 1 - .78 * fade };
+        }
+        if (act.landed) return { frame: Math.floor(t / 6) % 4, angle: .12, squash: .9, stretch: 1.05, lunge: 0 }; // 잎을 접는 중
         return { frame: Math.floor(t / 8) % 2 ? 8 : 5, angle: -.08 + Math.sin(t * .12) * .12, squash: 1, stretch: 1, lunge: 0 };
     }
 
@@ -109,6 +115,33 @@ const RunnerArt = (() => {
         }
     }
 
+    const MIST = { edge: '#35104f', dark: '#7a2bb8', base: '#a644e0', light: '#cf7bff', shine: '#e9ff7a' };
+    /** 독 안개: 공룡 둘레에서 부풀었다 뒤로 흩어지는 뭉게구름. active가 지나면 사라집니다 */
+    function mist(ctx, act, x, y, flip, active) {
+        const side = flip ? -1 : 1, t = act.t, gone = clamp((t - active + 2) / 12);
+        if (gone >= 1) return;
+        const puffs = [[-20, 12, 7], [16, 10, 6], [-4, 34, 7], [-30, 28, 5], [14, 32, 5], [-2, 14, 8]];
+        const cells = new Map();
+        puffs.forEach(([px, py, size], i) => {
+            const r = size * clamp(t / (4 + i * .6)) * (1 - gone * .8) + Math.sin(t * .4 + i * 2) * .5;
+            const cx = Math.round((px - gone * 34 - t * .4) / DOT), cy = Math.round((py + gone * 14) / DOT);
+            for (let v = -9; v <= 9; v++) for (let u = -9; u <= 9; u++) {
+                const d = Math.hypot(u, v);
+                if (d > r || (gone > .3 && (u * 3 + v * 5 + i) % 4 === 0)) continue;
+                cells.set(`${cx + u},${cy + v}`, d > r - 1 ? 'edge' : v > r * .45 ? 'light' : v < -r * .4 ? 'dark' : 'base');
+            }
+        });
+        ctx.save();
+        ctx.globalAlpha *= .82 * (1 - gone * .6);
+        for (const [key, tone] of cells) {
+            const [u, v] = key.split(',').map(Number);
+            if (v >= -1) dot(ctx, x + side * u * DOT, y - v * DOT, MIST[tone]);
+        }
+        ctx.globalAlpha = 1 - gone;
+        for (let i = 0; i < 6; i++) dot(ctx, x + side * (Math.cos(i * 2.4) * 34 - t * 1.2), y - 22 - Math.sin(i * 1.7) * 20 - t * .8, MIST.shine, i % 2 + 1, i % 2 + 1);
+        ctx.restore();
+    }
+
     const STAR = ['..o..', '.oyo.', 'oywyo', '.oyo.', '..o..'];
     function stars(ctx, tick, x, y) {
         const all = [0, 1, 2].map(n => tick * .13 + n / 3 * TAU).sort((a, b) => Math.sin(a) - Math.sin(b));
@@ -127,5 +160,5 @@ const RunnerArt = (() => {
         ctx.globalAlpha = 1;
     }
 
-    return { pose, kick, butt, leaf, stars, recharge };
+    return { pose, kick, butt, leaf, mist, stars, recharge };
 })();

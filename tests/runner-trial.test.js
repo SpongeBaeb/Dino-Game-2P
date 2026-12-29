@@ -95,12 +95,12 @@ test('활공은 더 오래 떠 있고, 숙이는 키로 바로 내려온다', ()
         return t;
     };
     const plain = air(), glide = air([48, 'up']), cut = air([48, 'up'], [55, 'down']);
-    assert.ok(glide > plain + 20, `${plain} ${glide}`);
-    assert.ok(cut < glide - 20, `${cut} ${glide}`);
+    assert.ok(glide > plain + 8, `${plain} ${glide}`);
+    assert.ok(cut < glide - 8, `${cut} ${glide}`);
 });
 
 test('경기를 JSON으로 옮겨도 이어서 똑같이 진행된다 (온라인의 장면 전송과 미리 그리기)', () => {
-    for (const move of ['kick', 'butt', 'glide']) {
+    for (const move of ['kick', 'butt', 'glide', 'mist', 'chars']) {
         let a = playing(move), b = playing(move);
         for (let t = 0; t < 500; t++) {
             for (const m of [a, b]) {
@@ -113,5 +113,38 @@ test('경기를 JSON으로 옮겨도 이어서 똑같이 진행된다 (온라인
             b = JSON.parse(JSON.stringify(b));
             assert.deepEqual(b, a);
         }
+    }
+});
+
+test('활공으로 내려앉으면 잠깐 못 뛰고, 먼저 접고 내려오면 바로 뛸 수 있다', () => {
+    const land = cut => {
+        const m = playing('glide');
+        for (let t = 0; t === 0 || m.runner.y > R.GROUND_Y; t++) {
+            if (t === 0 || t === 20 || t === 48) press(m, 'p1', 'up');
+            if (cut && t === 55) press(m, 'p1', 'down', 'release');
+            G.step(m);
+        }
+        return G.input(m, 'p1', 'up');
+    };
+    assert.equal(land(false), false);
+    assert.equal(land(true), true);
+});
+
+test('독 안개는 때를 맞추면 벽과 투사체를 통과하지만 웅덩이는 못 건넌다', () => {
+    const passes = (attack, char) => ANY.filter(t => { let used = false; const m = run(playing('mist', char), attack, (now, n) => { at(t, ...CHORD)(now, n); used = used || !!now.act; }); return used && m.phase === 'playing'; }).length;
+    for (const [attack, char] of [[fire, 'mort'], [wall(2), 'mort'], [wall(R.BIG_WALL_CHARGE_TICKS + 1), 'mort'], [special, 'tard']]) {
+        const n = passes(attack, char);
+        assert.ok(n >= 3 && n <= 12, `${char} ${n}`);
+    }
+    assert.equal(passes(special, 'vita'), 0);
+});
+
+test('공룡마다 자기 동작 하나만 나간다', () => {
+    for (const [char, kind] of Object.entries(G.MOVE_BY_CHAR)) {
+        const m = playing('chars');
+        m.chars = { p1: char, p2: 'mort' };
+        press(m, 'p1', ...(kind === 'glide' ? ['up', 'up', 'up'] : CHORD));
+        for (let t = 0; t < 12 && !m.act; t++) { G.step(m); if (kind === 'glide') press(m, 'p1', 'up'); }
+        assert.equal(m.act.kind, kind);
     }
 });

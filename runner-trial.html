@@ -47,7 +47,7 @@
         .trial button[aria-pressed=true] { background: #1c6fd1; border-color: #ffd23f; }
         .trial .modes button { background: #ffd23f; color: #14283f; text-align: center; font-weight: 700; }
         .trial .kinds { grid-template-columns: repeat(4, 1fr); }
-        .trial .kinds button { display: grid; align-content: start; font-size: 15px; }
+        .trial .kinds button { display: grid; grid-template-columns: 56px 1fr; gap: 0 8px; align-items: center; align-content: start; font-size: 15px; }
         .trial .kinds small { display: block; font-size: 14px; }
         .trial .kinds .what { grid-column: 1 / -1; margin-top: 4px; }
         .trial .face { width: 56px; height: 56px; background-size: 2400% 100%; image-rendering: pixelated; }
@@ -75,9 +75,8 @@
     <div class="trial" id="menu">
         <div>
             <h1>도망자 새 동작 체험판</h1>
-            <p>도망자가 쓸 동작을 하나 골라 해 보세요. 한 번 쓰면 몇 초 뒤에 다시 쓸 수 있어요.</p>
-            <div class="kinds" id="moves"></div>
-            <div class="rivals" id="mine"><span>내 공룡</span></div>
+            <p>공룡마다 도망칠 때 쓰는 동작이 하나씩 있어요. 한 번 쓰면 몇 초 뒤에 다시 쓸 수 있어요.</p>
+            <div class="kinds" id="mine"></div>
             <div class="rivals" id="rival"><span>상대 공룡</span></div>
             <div class="modes">
                 <button type="button" data-mode="run">AI와: 도망부터</button>
@@ -85,19 +84,20 @@
                 <button type="button" data-mode="two">둘이서</button>
             </div>
             <table>
-                <tr><th>동작</th><th>좋은 점</th><th>위험한 점</th></tr>
-                <tr><td>발차기</td><td>맞은 공격자는 스태미나를 잃고 잠깐 어지러워요</td><td>헛차면 잠깐 못 움직여요. 벽과 웅덩이는 못 차요</td></tr>
-                <tr><td>박치기</td><td>뛰지 않고 벽을 부숴요</td><td>부순 뒤 잠깐 못 숙여서 불덩이에 약해요</td></tr>
-                <tr><td>활공</td><td>내려앉을 때를 골라요</td><td>천천히 내려와서 머리 높이 공격에 오래 노출돼요</td></tr>
+                <tr><th>동작</th><th>누르는 법</th><th>위험한 점</th></tr>
+                <tr><td>박치기</td><td data-how="butt"></td><td>부순 뒤 잠깐 못 숙여서 불덩이에 약해요</td></tr>
+                <tr><td>발차기</td><td data-how="kick"></td><td>헛차면 잠깐 못 움직여요. 벽과 웅덩이는 못 차요</td></tr>
+                <tr><td>활공</td><td data-how="glide"></td><td>내려앉으면 잎을 접느라 잠깐 못 움직여요</td></tr>
+                <tr><td>독 안개</td><td data-how="mist"></td><td>아주 잠깐이라 늦거나 이르면 맞아요. 긴 웅덩이는 못 지나가요</td></tr>
             </table>
         </div>
     </div>
     <script>
-        const HOW = {
-            kick: { icon: '되돌리기', what: '날아오는 공격을 걷어차 돌려보내요.', key: '숙이기를 누른 채 점프', touch: '오른쪽을 누른 채 왼쪽 톡' },
-            butt: { icon: '부수기', what: '작은 벽도 큰 벽도 머리로 부숴요.', key: '숙이기를 누른 채 점프', touch: '오른쪽을 누른 채 왼쪽 톡' },
-            glide: { icon: '천천히 내려오기', what: '큰 잎을 펴고 천천히 내려와요.', key: '2단 점프 뒤 점프 한 번 더', touch: '왼쪽을 톡톡톡' },
-            none: { icon: '비교용', what: '지금 게임 그대로 피해요.', key: '새 동작 없음', touch: '새 동작 없음' }
+        const WHAT = {
+            butt: '작은 벽도 큰 벽도 머리로 부숴요.',
+            kick: '날아오는 공격을 걷어차 돌려보내요. 맞은 공격자는 어지러워요.',
+            glide: '큰 잎을 펴고 천천히 내려와요.',
+            mist: '안개로 흩어져 벽도 불덩이도 통과해요.'
         };
         const CHARS = ['mort', 'doux', 'tard', 'vita'];
         const stage = document.getElementById('stage'), menu = document.getElementById('menu');
@@ -106,7 +106,7 @@
         hint.className = 'trial-hint';
         hint.hidden = true;
         stage.append(hint);
-        const picked = { move: 'kick', mine: 'vita', rival: 'mort' };
+        const picked = { mine: 'vita', rival: 'mort' };
 
         function add(parent, tag, text, className = '') {
             const node = document.createElement(tag);
@@ -123,14 +123,19 @@
             button.addEventListener('click', () => { picked[group] = value; mark(); });
             return button;
         }
-        for (const move in HOW) {
-            const button = choice(document.getElementById('moves'), 'move', move), { icon, what, key, touch } = HOW[move];
-            add(button, 'small', icon);
-            add(button, 'b', move === 'none' ? '없이' : GameRules.MOVES[move].name);
-            add(button, 'span', what, 'what');
-            add(button, 'span', view.touched() ? touch : key, 'what');
+        for (const char of CHARS) {
+            const button = choice(document.getElementById('mine'), 'mine', char), move = GameRules.MOVE_BY_CHAR[char];
+            add(button, 'span', '', 'face').style.backgroundImage = `url('assets/${char}.png')`;
+            const title = add(button, 'span', '');
+            add(title, 'small', char.toUpperCase());
+            add(title, 'b', GameRules.MOVES[move].name);
+            add(button, 'span', WHAT[move], 'what');
+            add(button, 'span', `공격: ${GameRules.OWN[char].name}`, 'what');
+            choice(document.getElementById('rival'), 'rival', char).textContent = char.toUpperCase();
         }
-        for (const seat of ['mine', 'rival']) for (const char of CHARS) choice(document.getElementById(seat), seat, char).textContent = char.toUpperCase();
+        for (const cell of document.querySelectorAll('[data-how]')) cell.textContent = cell.dataset.how === 'glide'
+            ? (view.touched() ? '왼쪽을 톡톡톡' : '2단 점프 뒤 점프 한 번 더')
+            : (view.touched() ? '오른쪽을 누른 채 왼쪽 톡' : '숙이기를 누른 채 점프');
         function mark() {
             for (const button of document.querySelectorAll('[data-group]')) button.setAttribute('aria-pressed', button.dataset.value === picked[button.dataset.group]);
         }
@@ -143,7 +148,7 @@
             mark();
         }
 
-        const other = { label: '동작 다시 고르기', onClick: openMenu };
+        const other = { label: '공룡 다시 고르기', onClick: openMenu };
 
         function start(mode) {
             menu.hidden = true;
@@ -156,7 +161,7 @@
             const game = view.play({
                 chars, skins, names, hands,
                 touchPlayers: two ? ['p1', 'p2'] : [me],
-                pauseButtons: [{ label: '동작 다시 고르기', onClick: () => { game.stop(); openMenu(); } }],
+                pauseButtons: [{ label: '공룡 다시 고르기', onClick: () => { game.stop(); openMenu(); } }],
                 beforeTick(match) {
                     if (brain) for (const action of brain.think(match)) GameRules.input(match, ai, action);
                     showHint(match);
@@ -173,7 +178,7 @@
             });
             game.match.special = 'chars';
             game.match.chars = chars;
-            game.match.runnerMove = picked.move === 'none' ? null : picked.move;
+            game.match.runnerMove = 'chars';
 
             let shown = '';
             /** 도망칠 때는 새 동작의 키와 상대 특수 공격의 해법, 공격할 때는 내 특수 공격의 키 */
@@ -186,7 +191,7 @@
                 const name = (player, action) => touch ? (action === 'up' ? '왼쪽' : '오른쪽')
                     : (two ? [player] : ['p1', 'p2']).map(p => Settings.keyName(Settings.key(p, action))).join('/');
                 const chord = player => `${name(player, 'down')} 누른 채 ${name(player, 'up')}`;
-                const own = GameRules.OWN[chars[attacker]], move = match.runnerMove;
+                const own = GameRules.OWN[chars[attacker]], move = GameRules.moveKind(match);
                 const lines = [];
                 if (move && (two || runner === me)) lines.push([GameRules.MOVES[move].name, move === 'glide' ? `공중에서 ${name(runner, 'up')} 세 번째` : chord(runner)]);
                 lines.push([own.name, two || attacker === me ? chord(attacker) : own.dodge]);
