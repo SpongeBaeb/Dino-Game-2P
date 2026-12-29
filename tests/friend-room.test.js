@@ -24,7 +24,7 @@ async function lobby(t, options = {}) {
         const incoming = new EventEmitter();
         const got = [];
         const socket = {
-            data: {}, handshake: { auth },
+            data: {}, handshake: { auth: { rules: GameRules.VERSION, ...auth } },
             on: (event, fn) => incoming.on(event, fn),
             emit: (event, data) => got.push({ event, data }),
             disconnect() { incoming.emit('disconnect'); }
@@ -381,4 +381,17 @@ test('랭크 결과에는 저장할 때 구한 순위를 각자에게 보내고,
             assert.deepStrictEqual(player.last('over').standing, expected);
         }
     }
+});
+
+test('업데이트 전에 열어 둔 화면은 들어오지 못하고, 새로 고치라는 안내를 받는다', async t => {
+    const { connect } = await lobby(t);
+    const now = await connect('철수');
+    const veryOld = await connect('철수', { token: '철수', rules: undefined });
+    const old = await connect('영희', { token: '영희', rules: GameRules.VERSION - 1 });
+    assert.equal(veryOld.all('replaced').length, 1);
+    assert.equal(old.all('outdated').length, 1);
+    for (const page of [veryOld, old]) assert.equal(page.last('me'), undefined);
+    assert.equal(now.all('replaced').length, 0); // 새 화면을 쓰던 사람은 끊기지 않습니다
+    now.say('host');
+    assert.ok(now.last('hosting').code);
 });

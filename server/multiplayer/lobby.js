@@ -6,7 +6,7 @@
  * 가입하지 않은 손님과 랭크 튜토리얼을 마치지 않은 사람은 친구 방만 쓸 수 있습니다.
  *
  * 받는 이벤트: find, host, join(code), again, cancel, pick(char), unpick, skins({ meat }), input({ action, tick, seq }), leave
- * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, unpick, pickRejected, start, snapshot, over, mustWait({ seconds }), againAsked, againGone, opponentLeft, replaced, banned
+ * 보내는 이벤트: rtt(응답 콜백), lag(ms), me, waiting, hosting, joinFailed, idle, found, pick, unpick, pickRejected, start, snapshot, over, mustWait({ seconds }), againAsked, againGone, opponentLeft, replaced, outdated, banned
  */
 const { performance } = require('perf_hooks');
 const { randomInt } = require('crypto');
@@ -67,6 +67,14 @@ function attachLobby(io, {
 
     io.on('connection', socket => {
         const { user } = socket.data;
+        // 서버를 업데이트하기 전에 열어 둔 화면은 규칙이 달라 장면이 어긋나므로, 새로 고친 뒤에 들어오게 합니다
+        const { rules } = socket.handshake.auth || {};
+        if (rules !== GameRules.VERSION) {
+            // 버전을 알리지 않는 옛 화면은 outdated를 모릅니다. 새로 고치는 버튼이 나오는 안내는 replaced뿐입니다
+            socket.emit(rules === undefined ? 'replaced' : 'outdated');
+            socket.disconnect(true);
+            return;
+        }
         const older = online.get(user.userId);
         online.set(user.userId, socket);
         if (older) { // 같은 계정은 한 창에서만 합니다. 자기 자신과 만나는 일도 막습니다
