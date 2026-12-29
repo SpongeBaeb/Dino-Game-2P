@@ -228,7 +228,7 @@
             const { you } = room;
             const keyLabels = Settings.labels({ [you]: ['p1', 'p2'] });
             const emblems = { p1: emblemImage(mmrs.p1), p2: emblemImage(mmrs.p2) };
-            const info = { chars, skins, names, emblems, you, marks: { [you]: '나' }, keys: keyLabels };
+            const info = { chars, skins, names, emblems, you, arrows: [you], keys: keyLabels };
             const net = NetMatch.create({ player: you, send: input => socket.emit('input', input) });
             const press = action => net.press(action, performance.now());
             room.net = net;
