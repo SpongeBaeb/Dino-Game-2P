@@ -30,9 +30,9 @@
      *  move        막을 수 있는 공격을 도망자의 동작으로 막을 확률 (없으면 0)
      */
     const LEVELS = {
-        easy: { reaction: 20, timingError: 3, lapse: 0.09, rest: [75, 130], hurry: 0.35, combo: 0, bigWall: 0, special: 0.25, move: 0.4 },
-        normal: { reaction: 16, timingError: 2, lapse: 0.04, rest: [50, 95], hurry: 0, combo: 0.35, bigWall: 0.2, special: 0.4, move: 0.7 },
-        hard: { reaction: 12, timingError: 1.2, lapse: 0.012, rest: [50, 85], hurry: 0, combo: 0.6, bigWall: 0.35, special: 0.5, move: 0.85 }
+        easy: { reaction: 20, timingError: 3, lapse: 0.09, rest: [84, 145], hurry: 0.35, combo: 0, bigWall: 0, special: 0.1, move: 0.15 },
+        normal: { reaction: 16, timingError: 2, lapse: 0.04, rest: [46, 88], hurry: 0, combo: 0.35, bigWall: 0.2, special: 0.4, move: 0.5 },
+        hard: { reaction: 12, timingError: 1.2, lapse: 0.012, rest: [46, 78], hurry: 0, combo: 0.6, bigWall: 0.35, special: 0.5, move: 0.7 }
     };
 
     const HORIZON = 70;             // 몇 칸 앞까지 내다볼지
