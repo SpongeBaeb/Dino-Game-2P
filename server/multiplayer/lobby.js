@@ -271,6 +271,7 @@ function attachLobby(io, {
         room.startedAt = performance.now();
         room.ticks = 0;
         room.session = new GameSession({
+            chars: room.chars,
             onSnapshot: snapshot => broadcast(room, 'snapshot', snapshot),
             onFinish: match => finishMatch(room, match)
         });

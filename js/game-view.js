@@ -16,6 +16,13 @@ const GameView = (() => {
     const H = 450;
     const TICK_MS = 1000 / R.TICKS_PER_SECOND;
     const CHARACTERS = ['mort', 'doux', 'tard', 'vita'];
+    /** 캐릭터 선택 화면에 보여 줄 능력치(GameRules.TRAITS). 앞의 둘은 장점, 마지막은 단점 */
+    const TRAIT_WORDS = {
+        mort: ['빨리 착지', '큰 벽 빨리', '불덩이 비쌈'],
+        doux: ['오래 떠 있기', '얼음 싸게', '작은 벽 비쌈'],
+        tard: ['순간 착지', '기력 빨리 참', '기력 통 작음'],
+        vita: ['높이 점프', '큰 벽 싸게', '독 비쌈']
+    };
     const PICK_SHOW_MS = 750; // 마지막 사람이 고른 뒤 움직임을 보여 주는 시간
     const KNOCK_BACK = 30; // 맞은 공룡이 밀려나는 거리
     const DOT = 64 / 24; // 공룡 그림의 도트 한 칸
@@ -228,8 +235,11 @@ const GameView = (() => {
     function between(match, part) {
         if (!(part > 0) || match.phase === 'finished') return match;
         const playing = match.phase === 'playing';
-        const float = body => body.y <= R.GROUND_Y && body.vy === 0 ? body
-            : { ...body, y: Math.max(R.GROUND_Y, body.y + (body.vy - R.GRAVITY) * part), vy: body.vy - R.GRAVITY * part };
+        const float = body => {
+            if (body.y <= R.GROUND_Y && body.vy === 0) return body;
+            const { GRAVITY } = GameRules.numbersOf(body);
+            return { ...body, y: Math.max(R.GROUND_Y, body.y + (body.vy - GRAVITY) * part), vy: body.vy - GRAVITY * part };
+        };
         return {
             ...match,
             tick: match.tick + part,
@@ -1028,13 +1038,14 @@ const GameView = (() => {
             if (match.phase !== 'playing') return;
             const a = match.attacker;
             const big = GameRules.bigWallReady(match);
-            const width = 72;
+            const { MAX_STAMINA, FIRE_COST } = GameRules.numbersOf(a);
+            const width = 72 * MAX_STAMINA / R.MAX_STAMINA; // 기력 통이 작은 공룡은 막대도 짧습니다
             const x = GameRules.screenX(match, a.x, R.BODY) + R.BODY / 2 - width / 2;
             const y = H - a.y - 62;
             plate(x, y, width, 8, COLORS.ink, COLORS.ink, 2);
-            const low = a.stamina < R.FIRE_COST;
+            const low = a.stamina < FIRE_COST;
             if (a.stamina > 0) {
-                const filled = Math.max(4, Math.round(width * a.stamina / R.MAX_STAMINA));
+                const filled = Math.max(4, Math.round(width * a.stamina / MAX_STAMINA));
                 ctx.fillStyle = big ? '#ffffff' : low ? '#ff6a4d' : YELLOW;
                 ctx.fillRect(x, y, filled, 8);
                 ctx.fillStyle = 'rgba(20,40,63,.28)';
@@ -1787,7 +1798,9 @@ const GameView = (() => {
                 attackWords.append(wallName, fireName);
                 attack.append(wall, fire, attackWords);
                 group.append(attack);
-                attacks[p.id] = { wall, fire, wallName, fireName, shown: null };
+                const traits = el('div', 'traits');
+                pad.append(traits);
+                attacks[p.id] = { wall, fire, wallName, fireName, traits, shown: null };
                 nextSkin[p.id] = {};
                 for (const kind in Skins.KINDS) {
                     const { label, art } = Skins.KINDS[kind];
@@ -1823,11 +1836,12 @@ const GameView = (() => {
 
             function showAttack(attack, char) {
                 if (attack.shown === char) return;
-                const { wall, fire, wallName, fireName } = attack;
+                const { wall, fire, wallName, fireName, traits } = attack;
                 Walls.paint(wall, char);
                 Fireball.paint(fire, char);
                 wallName.textContent = Walls.NAMES[char];
                 fireName.textContent = Fireball.NAMES[char];
+                traits.replaceChildren(...TRAIT_WORDS[char].map((words, i) => el('span', i < 2 ? 'good' : 'bad', words)));
                 if (attack.shown) [wall, fire].forEach(picture => bounce(picture, HOP, 420));
                 attack.shown = char;
             }
@@ -2061,7 +2075,7 @@ const GameView = (() => {
          * course: 튜토리얼의 수업(tutorial.js). 주면 새 경기 대신 이것이 p1의 입력을 받고 경기를 진행합니다
          */
         function play({ chars, skins, names, hands, beforeTick, onFinish, pauseButtons = [], touchPlayers = [], course }) {
-            const match = course ? course.match : GameRules.createMatch();
+            const match = course ? course.match : GameRules.createMatch(chars);
             const info = { chars, skins, names, course };
             let moving = true; // 수업이 시간을 멈춘 동안에는 틱 사이의 움직임도 그리지 않습니다
             previous = null;
