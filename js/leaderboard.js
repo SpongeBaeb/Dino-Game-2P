@@ -9,6 +9,13 @@
     const retry = notice.querySelector('button');
     const myName = localStorage.getItem('authToken') && localStorage.getItem('username');
 
+    if (new URLSearchParams(location.search).get('from') === 'online') { // 온라인 화면에서 왔으면 그리로 돌아갑니다
+        const back = document.querySelector('nav .to-menu');
+        back.href = 'online.html';
+        back.firstElementChild.textContent = 'Back';
+        document.querySelector('nav a[href="my-flag.html"]').search = '?from=online';
+    }
+
     function showNotice(text, canRetry = false) {
         noticeText.textContent = text;
         retry.hidden = !canRetry;

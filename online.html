@@ -65,6 +65,7 @@
                 connect({ guest: name, key: guestKey });
             },
             onPractice: () => { location.href = 'tutorial.html'; },
+            onBoard: () => { location.href = 'leaderboard.html?from=online'; },
             onCancel: () => socket.emit('cancel'),
             onMenu: toMenu.onClick,
             onLeave: exitRoom
