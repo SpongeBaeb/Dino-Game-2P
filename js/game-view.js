@@ -1020,6 +1020,21 @@ const GameView = (() => {
             }
         }
 
+        /** 대결 화면이 걷힐 때부터 첫 공격이 닿기 전까지, 누구의 공룡인지 머리 위에 표시합니다. 라운드마다 다시 나옵니다 */
+        function drawMarks(match, info) {
+            const t = match.phase === 'playing' ? match.phaseTick : match.phase === 'countdown' ? 0 : MARK_TICKS;
+            if (!info.marks || t >= MARK_TICKS) return;
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, (MARK_TICKS - t) / 20);
+            for (const id in info.marks) {
+                const role = GameRules.roleOf(match, id), body = match[role];
+                const above = role === 'runner' ? 52 : body.charging ? 92 : 68; // 공격자는 기력 막대와 충전 글자의 위
+                const bob = calm.matches ? 0 : Math.round(2 + 2 * Math.sin(match.tick / 6)) * 2;
+                Versus.mark(ctx, id, info.marks[id], GameRules.screenX(match, body.x, R.BODY) + R.BODY / 2, H - body.y - above - bob, 'up');
+            }
+            ctx.restore();
+        }
+
         function drawHud(match, info) {
             const running = GameRules.runnerId(match);
             for (const id of ['p1', 'p2']) {
@@ -1035,7 +1050,7 @@ const GameView = (() => {
                 portrait(info.chars[id], face, 17, 3, { flip: !left });
                 const size = nameSize(info.names[id], 16, 72);
                 text(shorten(info.names[id], size, 73), edge, 32, size, { color: '#fff', align });
-                text((running === id ? '피하기' : '맞히기') + (info.you === id ? ' (나)' : ''), edge, 51, 14, { color: CREAM, align });
+                text((running === id ? '피하기' : '맞히기') + (info.you === id && info.names[id] !== '나' ? ' (나)' : ''), edge, 51, 14, { color: CREAM, align });
                 if (!(running === id && scoreFlight(match) > 0)) text(String(match.scores[id]), other, 42, HUD_SCORE, { color: '#fff', font: DISPLAY, align: left ? 'right' : 'left' });
             }
             drawClock(match);
@@ -1085,6 +1100,7 @@ const GameView = (() => {
             });
         }
 
+        const MARK_TICKS = 100; // 시작한 뒤 누구의 공룡인지 보여 주는 시간
         const HUD_SCORE = 26, BOX_SCORE = 42, FLY_TICKS = 20; // 점수 글자의 크기와 점수가 오가는 시간
 
         /** 점수가 점수판(0)에서 안내 상자(1)로 내려왔다가 돌아가는 정도 */
@@ -1155,6 +1171,7 @@ const GameView = (() => {
             drawImpact(match, info);
             drawLaunch(match, info);
             drawStamina(match);
+            if (!info.course) drawMarks(match, info);
             ctx.restore();
             if (info.course) return drawLesson(match, info, info.course.look());
             drawHud(match, info);
@@ -2032,7 +2049,8 @@ const GameView = (() => {
          */
         function play({ chars, skins, names, hands, beforeTick, onFinish, pauseButtons = [], touchPlayers = [], course }) {
             const match = course ? course.match : GameRules.createMatch(chars);
-            const info = { chars, skins, names, course };
+            const people = Object.keys(hands), you = people.length === 1 ? people[0] : null;
+            const info = { chars, skins, names, course, you, marks: you ? { [you]: '나' } : { p1: 'P1', p2: 'P2' } };
             let moving = true; // 수업이 시간을 멈춘 동안에는 틱 사이의 움직임도 그리지 않습니다
             previous = null;
             effects = [];

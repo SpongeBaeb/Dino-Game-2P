@@ -3,11 +3,14 @@
  *
  *   Versus.draw(ctx, match, info, stage)   게임 좌표(800x450)로 화면 전체에 그립니다
  *     info   { chars, names, keys, you, emblems }. emblems는 { p1: Image, p2: Image }이고 등급이 없는 쪽은 비웁니다.
- *            keys가 없는 쪽(온라인 상대, AI)은 역할과 공룡만 크게 나옵니다.
+ *            keys가 없는 쪽(온라인 상대, AI)은 역할과 공룡만 나옵니다.
  *            { p1: { up: ['W', '↑'], down: ['S', '↓'] } }처럼 이름의 배열이고 Settings.labels()가 만듭니다
  *     stage  { dino(id, x, floor, scale, frame, bite), meat(id, x, y, scale, angle), mouth(id, frame) }
  *            공룡과 고기를 그리는 도구. mouth는 발밑에서 잰 입의 자리
  *
+ *            marks가 { p1: '나' }나 { p1: 'P1', p2: 'P2' }이면 그 공룡 옆에 누구 것인지 가리키는 꼬리표가 붙습니다
+ *
+ *   Versus.mark(ctx, id, label, x, y, side)   그 꼬리표. (x, y)는 화살표 끝이고 side는 끝에서 본 이름의 자리('up' | 'left' | 'right')
  *   Versus.keyRow(ctx, labels, x, y, down)   같은 키캡을 튜토리얼에서도 씁니다. 너비는 Versus.rowWidth(labels)
  *
  * 왼쪽은 항상 P1, 오른쪽은 항상 P2입니다. match만 보고 그리므로 온라인에서 장면이 건너뛰어도 이어집니다.
@@ -189,6 +192,31 @@ const Versus = (() => {
         return running ? `${record}점을 넘으면 승리` : `${record}점이 되기 전에 맞히면 승리`;
     }
 
+    /** 누구의 공룡인지 가리키는 꼬리표. "나"는 양쪽 판의 색과 구별되는 노란색, P1과 P2는 그 사람의 색입니다 */
+    function mark(ctx, id, label, x, y, side) {
+        const mine = label === '나', h = 34, w = mine ? 40 : 48, tip = 4;
+        const middle = { up: [0, -tip * 4 - h / 2], left: [-tip * 4 - w / 2, 0], right: [tip * 4 + w / 2, 0] }[side];
+        const color = mine ? YELLOW : SIDE[id];
+        const box = (cx, cy, bw, bh) => ctx.fillRect(cx - bw / 2, cy - bh / 2, bw, bh);
+        const shape = edge => { // 네모와, 끝으로 갈수록 좁아지는 도트 계단
+            box(...middle, w + edge * 2, h);
+            box(...middle, w, h + edge * 2);
+            for (let i = 0; i < 4; i++) {
+                const at = tip * (i + .5), wide = tip * (i * 2 + 1) + edge * 2, long = tip + edge * 2;
+                if (side === 'up') box(0, -at, wide, long);
+                else box(side === 'left' ? -at : at, 0, long, wide);
+            }
+        };
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = INK;
+        shape(3);
+        ctx.fillStyle = color;
+        shape(0);
+        text(ctx, label, middle[0], middle[1] + 1, mine ? 26 : 23, mine ? INK : '#fff');
+        ctx.restore();
+    }
+
     function draw(ctx, match, info, stage) {
         const tick = match.phaseTick;
         const away = calm.matches ? 0 : 1 - smooth(tick / ENTER) + smooth((tick - LEAVE) / LEAVE_TICKS);
@@ -197,7 +225,7 @@ const Versus = (() => {
         const frame = calm.matches ? 0 : 4 + Math.floor(tick / 6) % 6;
         const touch = info.keys && Object.values(info.keys).some(keys => keys.up.some(isPhone));
         const floor = touch ? 412 : 432; // 터치 버튼이 발을 가리지 않는 높이
-        const place = id => ({ x: id === 'p1' ? 150 : W - 150, floor, scale: info.keys && info.keys[id] ? 3 : 4.5 });
+        const place = id => ({ x: id === 'p1' ? 150 : W - 150, floor, scale: 3 }); // 상대만 크면 그쪽이 내 공룡처럼 보입니다
 
         for (const id of ['p1', 'p2']) {
             const cx = id === 'p1' ? 186 : W - 186;
@@ -206,7 +234,7 @@ const Versus = (() => {
             ctx.translate((id === 'p1' ? -520 : 520) * away, 0);
             panel(ctx, id);
             const emblem = info.emblems && info.emblems[id];
-            text(ctx, info.names[id] + (info.you === id ? ' (나)' : ''), cx, 36, 20, '#fff', { maxWidth: emblem ? 180 : 280 });
+            text(ctx, info.names[id] + (info.you === id && info.names[id] !== '나' ? ' (나)' : ''), cx, 36, 20, '#fff', { maxWidth: emblem ? 180 : 280 });
             if (emblem && emblem.complete && emblem.naturalWidth) {
                 ctx.save();
                 ctx.imageSmoothingEnabled = true; // 공룡과 달리 도트 그림이 아닙니다
@@ -218,6 +246,10 @@ const Versus = (() => {
             text(ctx, goal(match, id === chaser), cx, 121, 17, '#fff', { maxWidth: 270 });
             if (info.keys && info.keys[id]) actions(ctx, ACTIONS[GameRules.roleOf(match, id)], info.chars[id], info.keys[id], cx, tick % LOOP);
             stage.dino(id, at.x, at.floor, at.scale, frame, flight === 1 ? id === holder : flight === 0 && id === chaser);
+            if (info.marks && info.marks[id]) { // 등 뒤에 둡니다. 앞에는 입에 문 고기가, 위에는 조작 키 안내가 있습니다
+                const nudge = calm.matches ? 0 : Math.round(2 + 2 * Math.sin(tick / 6)) * 2, back = id === 'p1' ? -1 : 1;
+                mark(ctx, id, info.marks[id], at.x + back * (at.scale * 22.5 + nudge), at.floor - at.scale * 18, id === 'p1' ? 'left' : 'right');
+            }
             ctx.restore();
         }
         seam(ctx, 1 - away * 20); // 두 판이 맞닿았을 때만
@@ -233,5 +265,5 @@ const Versus = (() => {
         count(ctx, tick);
     }
 
-    return { draw, touchLabel, keyRow, rowWidth };
+    return { draw, mark, touchLabel, keyRow, rowWidth };
 })();
