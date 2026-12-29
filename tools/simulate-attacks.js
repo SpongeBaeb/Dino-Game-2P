@@ -1,5 +1,5 @@
 /**
- * 새 공격 체험판의 공정성 계산. 화면 없이 규칙만 돌립니다. 실행: node tools/simulate-attacks.js
+ * 새 공격 체험판의 공정성 계산. 화면 없이 규칙만 돌립니다. 실행: node tools/simulate-attacks.js [none|all|mort|doux|tard|vita|swoop|bounce|feint]
  *
  * 1. 못 피하는 공격이 있는지: 공격을 잇달아 넣은 뒤, 주자가 할 수 있는 모든 움직임을 다 따라가 살아남는 길이 있는지 봅니다.
  *    slack은 여유입니다. 2면 장애물이 2틱 일찍, 2틱 늦게까지 있다고 쳐도 살아남는 길이 있어야 합니다.
@@ -22,7 +22,8 @@ function random(seed) {
 
 function begin(special, roundTick = 0) {
     const match = G.createMatch();
-    match.special = special;
+    match.special = G.BY_CHAR[special] ? 'chars' : special; // 공룡 이름이면 그 공룡이 공격하는 'chars' 모드
+    match.chars = { p1: special, p2: special };
     while (match.phase !== 'playing') G.step(match);
     match.roundTick = roundTick;
     return match;
@@ -47,9 +48,9 @@ function hand(plan) { // plan(): 다음 공격 { type, wait }
         }
         if (!next) { next = plan(match); if (!next) return []; wait = tick + next.wait; }
         if (tick < wait || a.charging) return [];
-        const { type } = next, special = match.special;
-        const kind = type === 'special' ? special : type;
-        const cost = { fire: R.FIRE_COST, small: R.SMALL_WALL_COST, big: R.BIG_WALL_COST }[type] || Math.max(R.SMALL_WALL_COST, G.SPECIALS[kind].cost);
+        const { type } = next;
+        const kind = type === 'special' ? G.kindNow(match) : type;
+        const cost = { fire: R.FIRE_COST, small: R.SMALL_WALL_COST, big: R.BIG_WALL_COST }[type] || G.SPECIALS[kind].cost;
         if (type === 'feint' ? a.stamina < R.FIRE_COST : a.stamina < cost) return [];
         if (type === 'small' || type === 'big' || type === 'swoop') {
             const hold = type === 'small' ? 2 : R.BIG_WALL_CHARGE_TICKS + 1;
@@ -232,11 +233,11 @@ const LEVELS = ['easy', 'normal', 'hard'];
 const STORMS = 20;
 
 if (require.main === module) {
-    const wanted = process.argv[2] ? [process.argv[2]] : ['none', 'swoop', 'bounce', 'feint', 'all'];
+    const wanted = process.argv[2] ? [process.argv[2]] : ['none', 'all', ...Object.keys(G.BY_CHAR)];
     const games = Number(process.argv[3]) || 60;
     for (const name of wanted) {
         const special = name === 'none' ? null : name;
-        console.log(`\n== ${special === 'all' ? '모두 쓰기' : special ? G.SPECIALS[special].name : '지금 게임'}`);
+        console.log(`\n== ${special === 'all' ? '모두 쓰기' : special ? `${G.BY_CHAR[special] ? special + ' ' : ''}${G.SPECIALS[G.BY_CHAR[special] || special].name}` : '지금 게임'}`);
         for (const slack of [0, 1]) {
             const { total, bad } = pairs(special, slack);
             console.log(`여유 ${slack}틱: 두 공격 잇기 ${total}가지 중 못 피함 ${JSON.stringify(bad)}`);

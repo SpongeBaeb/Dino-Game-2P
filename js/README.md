@@ -27,7 +27,7 @@
 | `match-sound.js` | 경기 장면을 보고 점프, 발사, 화산 같은 소리와 음악을 때맞춰 낸다 |
 | `net-match.js` | 온라인 대전 화면이 서버와 경기를 맞추는 코드 |
 | `single-ai.js` | 싱글 플레이의 AI 상대와 난이도 |
-| `trial/` | 새 공격 체험판(`attack-trial.html`)의 규칙과 AI. 실제 경기는 쓰지 않는다. 공정성 계산은 `node tools/simulate-attacks.js` |
+| `trial/` | 새 공격 체험판(`attack-trial.html`)의 규칙, AI, 그림. 실제 경기는 쓰지 않는다. 공정성 계산은 `node tools/simulate-attacks.js` |
 | `level-picker.js` | 싱글 플레이의 난이도 고르기 화면 |
 | `dino-faces.js` | 난이도 화면에 크게 나오는 공룡 얼굴과 표정 |
 

@@ -729,7 +729,7 @@ const GameView = (() => {
             if (!o) return;
             const toward = match.round === 1 ? -1 : 1; // 장애물이 날아가던 방향
             const x = GameRules.screenX(match, o.x, o.w);
-            if (o.kind === 'swoop') return;
+            if (o.kind === 'swoop' || o.kind === 'puddle') return;
             if (o.type === 'bullet') {
                 Fireball.burst(ctx, s * 1.2, GameRules.screenX(match, match.runner.x, R.BODY) + R.BODY / 2 - toward * 16, H - o.y - o.h / 2, shooter(match, info));
                 return;
@@ -918,7 +918,12 @@ const GameView = (() => {
                 if (flip) ctx.scale(-1, 1);
                 if (!calm.matches) ctx.rotate(-dive);
                 Pterosaur.draw(ctx, match.tick, -o.w / 2, -o.h / 2);
+                if (shooter(match, info) === 'tard') TrialArt.sparks(ctx, match.tick, 0, 0);
                 ctx.restore();
+                return true;
+            }
+            if (o.kind === 'puddle') {
+                TrialArt.puddle(ctx, calm.matches ? 0 : match.tick, x, H - o.y, o.w, o.h, flip);
                 return true;
             }
             if (!o.fizzled) return false;
@@ -930,7 +935,7 @@ const GameView = (() => {
             const spent = struck(match);
             const drift = spent ? slowTicks(match) : 0;
             for (const o of match.obstacles) {
-                if (o === spent && o.kind !== 'swoop') continue; // 익룡은 터지지 않고 그대로 날아갑니다
+                if (o === spent && o.kind !== 'swoop' && o.kind !== 'puddle') continue; // 익룡과 웅덩이는 터지지 않고 그대로 지나갑니다
                 const x = GameRules.screenX(match, o.x - GameRules.obstacleSpeed(match, o) * drift, o.w);
                 if (o.type === 'bullet') {
                     const flip = match.round === 2;

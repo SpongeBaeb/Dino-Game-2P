@@ -11,13 +11,14 @@
     'use strict';
 
     const R = G.RULES;
-    const HORIZON = 70, ACT_WITHIN = 15, PLAN_WITHIN = 28, HOLD_SLIDE = 8;
+    const HORIZON = 70, PUDDLE_HORIZON = 90; // 몇 틱 앞까지 보는지. 웅덩이는 길어서 끝까지 보려면 더 멀리 봐야 합니다
+    const ACT_WITHIN = 15, PLAN_WITHIN = 28, HOLD_SLIDE = 8;
     const SECOND_JUMPS = [8, 12, 16, 20, 24];
 
     const gaussian = rng => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
 
     /** 장애물이 앞으로 지나갈 자리들. [틱][장애물] */
-    function foresee(match, seen, ticks = HORIZON) {
+    function foresee(match, seen, ticks = PUDDLE_HORIZON) {
         const now = seen.map(({ o, error }) => {
             const speed = G.obstacleSpeed(match, o);
             const copy = { ...o, kind: o.kind === 'feint' ? null : o.kind }; // 속임수인 줄 모릅니다
@@ -27,7 +28,7 @@
         const path = [];
         for (let t = 0; t < ticks; t++) path.push(now.map(({ copy, speed }) => {
             if (copy.kind) G.moveSpecial(copy, speed); else copy.x -= speed;
-            return { x: copy.x, y: copy.y, w: copy.w, h: copy.h };
+            return { x: copy.x, y: copy.y, w: copy.w, h: copy.h, kind: copy.kind };
         }));
         return path;
     }
@@ -37,14 +38,14 @@
         let { y, vy } = runner;
         if (jump) vy = R.JUMP_SPEED;
         else if (sliding && !runner.sliding && y > R.GROUND_Y) vy = R.FAST_FALL_SPEED;
-        for (let t = 1; t <= HORIZON; t++) {
+        for (let t = 1; t <= PUDDLE_HORIZON; t++) {
             if (secondJumpAt && t === secondJumpAt + 1) vy = R.JUMP_SPEED;
             if (y > R.GROUND_Y || vy !== 0) {
                 vy -= R.GRAVITY;
                 y += vy;
                 if (y <= R.GROUND_Y) { y = R.GROUND_Y; vy = 0; }
             }
-            for (const o of path[t - 1]) if (G.overlaps({ x: runner.x, y, w: R.BODY, h }, o)) return t;
+            for (const o of path[t - 1]) if ((t <= HORIZON || o.kind === 'puddle') && G.overlaps({ x: runner.x, y, w: R.BODY, h }, o)) return t;
         }
         return Infinity;
     }
@@ -85,7 +86,9 @@
             }
             const stay = timeToHit(upright, path, {});
             if (stay > PLAN_WITHIN) return actions;
-            const slide = timeToHit(upright, path, { sliding: true });
+            // 발밑의 웅덩이는 눈에 보이므로, 거리를 잘못 쟀어도 그 위로 급히 내려가지는 않습니다
+            const above = me.y > R.GROUND_Y && match.obstacles.some(o => o.kind === 'puddle' && o.x < me.x + R.BODY && o.x + o.w > me.x);
+            const slide = above ? 0 : timeToHit(upright, path, { sliding: true });
             const jump = me.jumps < R.MAX_JUMPS ? timeToHit(upright, path, { jump: true }) : 0;
             if (stay > ACT_WITHIN && (slide === Infinity || jump === Infinity)) return actions;
             let best = { time: stay, actions: [] };
@@ -130,7 +133,7 @@
                 const actions = attacker.think(match);
                 if (actions[0] !== 'up' || !match.special || rng() >= specialRate) return actions;
                 if (match.special === 'all') return mixed(match);
-                return match.attacker.stamina >= G.SPECIALS[match.special].cost ? SPECIAL : actions;
+                return match.attacker.stamina >= G.SPECIALS[G.kindNow(match)].cost ? SPECIAL : actions;
             }
         };
     }

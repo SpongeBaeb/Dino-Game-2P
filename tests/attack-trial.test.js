@@ -7,14 +7,15 @@ const R = G.RULES;
 
 function playing(special, rules = G) {
     const m = rules.createMatch();
-    if (special) m.special = special;
+    if (G.BY_CHAR[special]) Object.assign(m, { special: 'chars', chars: { p1: 'mort', p2: special } });
+    else if (special) m.special = special;
     while (m.phase !== 'playing') rules.step(m);
     return m;
 }
 /** 새 공격 하나를 쏘고, react대로 움직인 주자가 피했는지 */
 function survives(m, react) {
     for (const action of ['down', 'up', 'release']) G.input(m, 'p2', action);
-    for (let t = 0; t < 160 && m.phase === 'playing'; t++) { react(m, t); G.step(m); }
+    for (let t = 0; t < 240 && m.phase === 'playing'; t++) { react(m, t); G.step(m); }
     return m.phase === 'playing';
 }
 const slide = (m, t) => { if (t === 0) G.input(m, 'p1', 'down'); };
@@ -81,8 +82,29 @@ test('모두 쓰기: 누르는 길이에 따라 다른 공격이 나가고, 벽 
     assert.ok(waited >= 20 && waited <= 32, `${waited}`);
 });
 
+test('공룡마다 자기 특수 공격 하나만 나간다', () => {
+    for (const [char, kind] of [['mort', 'bounce'], ['doux', 'feint'], ['tard', 'swoop'], ['vita', 'puddle']]) {
+        const m = playing(char);
+        for (const action of ['down', 'up', 'release']) G.input(m, 'p2', action);
+        assert.deepEqual(m.obstacles.map(o => o.kind), [kind]);
+        assert.equal(G.input(m, 'p2', 'fake'), false);
+    }
+});
+
+test('독 웅덩이는 언제 한 번 뛰어도 맞고, 공중에서 한 번 더 뛰면 넉넉히 건넌다', () => {
+    for (const roundTick of [0, 1800, 3300]) {
+        const make = () => { const m = playing('vita'); m.roundTick = roundTick; return m; };
+        assert.equal(survives(make(), () => {}), false);
+        assert.equal(survives(make(), slide), false);
+        assert.deepEqual(ANY.filter(t => survives(make(), jumpAt(t))), []);
+        const twice = (at, gap) => (m, t) => { if (t === at || t === at + gap) G.input(m, 'p1', 'up'); };
+        const windows = ANY.filter(t => survives(make(), twice(t, 25))).length;
+        assert.ok(windows >= 12, `${windows}`);
+    }
+});
+
 test('어떤 두 공격을 이어도, 마구 퍼부어도 피할 길이 있다', () => {
-    for (const special of ['swoop', 'bounce', 'feint', 'all']) {
+    for (const special of ['swoop', 'bounce', 'feint', 'all', 'mort', 'doux', 'tard', 'vita']) {
         assert.deepEqual(pairs(special, 1).bad, {});
         assert.equal(storms(special, 0, 5), 0);
     }
