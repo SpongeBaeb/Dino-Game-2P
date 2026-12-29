@@ -71,23 +71,23 @@
     });
 
     /** 온라인에서 화면과 서버의 규칙이 같은지 견줍니다. 옛 화면이 장면을 이어 그릴 수 없게 규칙을 바꾸면 올립니다 */
-    const VERSION = 2;
+    const VERSION = 3;
 
     const R = RULES;
 
     /**
      * 공룡마다 다른 숫자. 적지 않은 것은 RULES와 같습니다.
-     * 고칠 때는 tools/try-traits.js로 네 공룡의 승률을 다시 재야 합니다.
+     * 고칠 때는 tools/simulate-chars.js로 네 공룡의 승률을 다시 재야 합니다.
      */
     const TRAITS = {
         // 용암: 묵직해서 빨리 떨어지고 큰 벽을 금방 세운다. 불덩이는 기력이 더 든다
-        mort: { GRAVITY: 0.49, JUMP_SPEED: 10.8, REGEN_PER_TICK: 0.62, BIG_WALL_CHARGE_TICKS: 17, SMALL_WALL_COST: 29, FIRE_COST: 22 },
-        // 얼음: 공중에 오래 떠 있고 얼음을 싸게 쏜다. 작은 벽은 기력이 조금 더 든다
-        doux: { GRAVITY: 0.33, JUMP_SPEED: 9.5, FIRE_COST: 17, SMALL_WALL_COST: 31 },
+        mort: { GRAVITY: 0.49, JUMP_SPEED: 10.8, REGEN_PER_TICK: 0.62, BIG_WALL_CHARGE_TICKS: 17, FIRE_COST: 22 },
+        // 얼음: 공중에 오래 떠 있고 얼음을 싸게 쏜다. 대신 발차기가 막아 주는 시간이 짧다(MOVES)
+        doux: { GRAVITY: 0.37, JUMP_SPEED: 10, FIRE_COST: 17, SMALL_WALL_COST: 29 },
         // 번개: 아래 키로 순식간에 내려오고 기력이 빨리 찬다. 담아 둘 수 있는 기력은 적다
-        tard: { JUMP_SPEED: 10.2, FAST_FALL_SPEED: -10, REGEN_PER_TICK: 0.66, MAX_STAMINA: 80, FIRE_COST: 22 },
-        // 선인장: 한 번만 뛰어도 큰 벽을 넘을 만큼 높이 뛰고 큰 벽을 싸게 세운다. 독은 기력이 더 든다
-        vita: { GRAVITY: 0.41, JUMP_SPEED: 11.1, BIG_WALL_COST: 50, FIRE_COST: 22 }
+        tard: { JUMP_SPEED: 10.2, FAST_FALL_SPEED: -10, REGEN_PER_TICK: 0.66, MAX_STAMINA: 80, SMALL_WALL_COST: 32, FIRE_COST: 22 },
+        // 선인장: 한 번만 뛰어도 큰 벽을 넘을 만큼 높이 뛰고 벽을 싸게 세운다. 독은 기력이 더 든다
+        vita: { GRAVITY: 0.41, JUMP_SPEED: 11.1, SMALL_WALL_COST: 28, BIG_WALL_COST: 50, FIRE_COST: 22 }
     };
     /**
      * 공룡마다 하나씩 있는 특수 공격. 벽 키를 누른 채 불덩이 키를 누르면, 충전하던 벽 대신 나갑니다.
@@ -96,12 +96,12 @@
      *   swoop  번개 익룡    하늘에서 머리 높이로 내려옵니다. 숙이면 지나갑니다
      *   puddle 독 웅덩이    낮고 긴 웅덩이가 흘러옵니다. 공중에서 한 번 더 뛰어야 건넙니다
      * afterWall, afterBigWall: 벽을 쏜 뒤 이 공격까지 기다리는 틱.  wallWait, fireWait: 이 공격을 쓴 뒤 벽과 불덩이까지 기다리는 틱
-     * 고칠 때는 tools/simulate-attacks.js로 못 피하는 연속 공격이 없는지, tools/try-traits.js로 승률을 다시 재야 합니다.
+     * 고칠 때는 tools/simulate-attacks.js로 못 피하는 연속 공격이 없는지, tools/simulate-chars.js로 승률을 다시 재야 합니다.
      */
     const SPECIALS = Object.freeze({
         bounce: { cost: 30, extraSpeed: 2, afterWall: 75, afterBigWall: 75, wallWait: 40, fireWait: 0 },
         feint: { cost: 40, extraSpeed: RULES.FIRE_EXTRA_SPEED, afterWall: 80, afterBigWall: 95, wallWait: 70, fireWait: 40 },
-        swoop: { cost: 30, extraSpeed: 2, afterWall: 30, afterBigWall: 30, wallWait: 0, fireWait: 0 },
+        swoop: { cost: 30, extraSpeed: 2.4, afterWall: 30, afterBigWall: 30, wallWait: 0, fireWait: 0 },
         puddle: { cost: 45, extraSpeed: -.5, afterWall: 60, afterBigWall: 70, wallWait: 130, fireWait: 120 }
     });
     const BY_CHAR = Object.freeze({ mort: 'bounce', doux: 'feint', tard: 'swoop', vita: 'puddle' });
@@ -136,7 +136,7 @@
      */
     const MOVES = Object.freeze({
         butt: { active: 11, miss: 22, done: 4, wait: 180 },
-        kick: { active: 9, miss: 22, done: 5, wait: 200 },
+        kick: { active: 8, miss: 22, done: 5, wait: 200 },
         glide: { active: 24, land: 24, wait: 600 },
         mist: { active: 12, miss: 22, wait: 600 }
     });
