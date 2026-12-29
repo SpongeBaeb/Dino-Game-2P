@@ -1,15 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const Base = require('../js/game-rules.js');
-const G = require('../js/trial/attack-trial-rules.js');
+const G = require('../js/game-rules.js');
 const { pairs, storms } = require('../tools/simulate-attacks.js');
 const R = G.RULES;
 
-function playing(special, rules = G, runner = 'mort') {
-    const m = rules.createMatch(G.BY_CHAR[special] ? { p1: runner, p2: special } : undefined);
-    if (G.BY_CHAR[special]) m.special = 'chars';
-    else if (special) m.special = special;
-    while (m.phase !== 'playing') rules.step(m);
+/** special: 공격하는 공룡 */
+function playing(special, runner = 'mort') {
+    const m = G.createMatch({ p1: runner, p2: special });
+    while (m.phase !== 'playing') G.step(m);
     return m;
 }
 /** 새 공격 하나를 쏘고, react대로 움직인 주자가 피했는지 */
@@ -22,30 +20,24 @@ const slide = (m, t) => { if (t === 0) G.input(m, 'p1', 'down'); };
 const jumpAt = at => (m, t) => { if (t === at) G.input(m, 'p1', 'up'); };
 const ANY = Array.from({ length: 120 }, (_, i) => i);
 
-test('새 공격을 고르지 않으면 원래 규칙과 똑같다', () => {
-    const a = playing(null, Base), b = playing(null);
-    for (let t = 0; t < 900; t++) {
-        for (const [rules, m] of [[Base, a], [G, b]]) {
-            if (t % 70 === 5) rules.input(m, 'p2', 'down');
-            if (t % 70 === 15) rules.input(m, 'p2', 'up'); // 충전 중의 불덩이
-            if (t % 70 === 40) rules.input(m, 'p2', 'release');
-            if (t % 45 === 0) rules.input(m, 'p1', 'up');
-            rules.step(m);
-        }
-        assert.deepEqual(b, { ...a, wallAt: -999, wallBig: false, lastWall: 0, earlySpecial: 0 });
-    }
+test('공룡을 정하지 않은 경기에는 특수 공격이 없고, 벽 키를 누른 채 불덩이 키를 눌러도 보통 불덩이가 나간다', () => {
+    const m = playing(null);
+    assert.equal(G.canSpecial(m), false);
+    for (const action of ['down', 'up']) G.input(m, 'p2', action);
+    assert.deepEqual(m.obstacles.map(o => [o.type, o.kind]), [['bullet', undefined]]);
+    assert.equal(m.attacker.charging, true);
 });
 
 test('익룡은 숙이면 지나가고, 가만히 있거나 한 번만 뛰면 언제 뛰어도 거의 맞는다', () => {
-    assert.equal(survives(playing('swoop'), slide), true);
-    assert.equal(survives(playing('swoop'), () => {}), false);
-    const lucky = ANY.filter(t => survives(playing('swoop'), jumpAt(t))).length;
+    assert.equal(survives(playing('tard'), slide), true);
+    assert.equal(survives(playing('tard'), () => {}), false);
+    const lucky = ANY.filter(t => survives(playing('tard'), jumpAt(t))).length;
     assert.ok(lucky <= 3, `${lucky}`);
 });
 
 test('튀는 불덩이는 높게 오면 가만히, 낮게 오면 뛰어서 피한다', () => {
     const results = ANY.slice(0, 8).map(n => {
-        const make = () => { const m = playing('bounce'); m.nextObstacleId += n; return m; };
+        const make = () => { const m = playing('mort'); m.nextObstacleId += n; return m; };
         return [survives(make(), () => {}), ANY.filter(t => survives(make(), jumpAt(t))).length];
     });
     assert.equal(results.filter(([stay]) => stay).length, 4);
@@ -100,7 +92,7 @@ test('독 웅덩이는 언제 한 번 뛰어도 맞고, 공중에서 한 번 더
 test('공룡마다 뛰는 높이가 달라도, 네 공룡 모두 네 특수 공격을 같은 해법으로 피한다', () => {
     const twice = (at, gap) => (m, t) => { if (t === at || t === at + gap) G.input(m, 'p1', 'up'); };
     for (const runner of Object.keys(G.BY_CHAR)) for (const roundTick of [0, 1800, 3300]) {
-        const make = (attacker, skip = 0) => { const m = playing(attacker, G, runner); m.roundTick = roundTick; m.nextObstacleId += skip; return m; };
+        const make = (attacker, skip = 0) => { const m = playing(attacker, runner); m.roundTick = roundTick; m.nextObstacleId += skip; return m; };
         const count = (attacker, how, skip) => ANY.filter(t => survives(make(attacker, skip), how(t))).length;
         assert.equal(survives(make('tard'), slide), true);
         assert.ok(count('doux', jumpAt) >= 12);
@@ -115,7 +107,7 @@ test('공룡마다 뛰는 높이가 달라도, 네 공룡 모두 네 특수 공�
 });
 
 test('어떤 두 공격을 이어도, 마구 퍼부어도 피할 길이 있다', () => {
-    for (const special of ['swoop', 'bounce', 'feint', 'mort', 'doux', 'tard', 'vita']) {
+    for (const special of ['mort', 'doux', 'tard', 'vita']) {
         assert.deepEqual(pairs(special, 1).bad, {});
         assert.equal(storms(special, 0, 5), 0);
     }

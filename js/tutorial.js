@@ -1,12 +1,11 @@
 /**
  * 랭크 튜토리얼의 수업. 경기 규칙은 game-rules.js를 그대로 쓰고, 여기서는 무엇을 연습할지와 언제 시간을 멈출지만 정합니다.
  *
- *   const course = Tutorial.create();
+ *   const course = Tutorial.create({ chars });   // { p1: 배우는 공룡, p2: 연습 상대 }
  *   view.play({ course, ... })   // game-view.js가 course.match를 그리고, 매 틱 step(), 입력마다 input()을 부릅니다
  *
  * 수업마다 처음 한 번은 눌러야 할 순간에 시간이 멈춰 기다립니다. 맞으면 같은 수업을 다시 하고, 다시 멈춰 줍니다.
- * Tutorial.create({ chars, specials: true })면 공룡마다 다른 특수 공격(trial/attack-trial-rules.js)의 수업도 들어갑니다.
- * chars.p2는 수업마다 그 공격을 쓰는 공룡으로 바뀝니다.
+ * chars.p2는 특수 공격을 피하는 수업마다 그 공격을 쓰는 공룡으로 바뀌었다가 돌아옵니다.
  *
  * 배우는 사람은 늘 p1입니다. 피하기는 1라운드(낮), 맞히기는 2라운드(밤)의 모습으로 합니다.
  * 화면과 시계를 쓰지 않습니다.
@@ -34,7 +33,7 @@
         { id: 'slide', role: 'runner', keys: ['down'], word: '슬라이드', how: '꾹 누르기', hold: true, goal: 2, script: [[0, 'up']] },
         // 불덩이는 벽을 넘고 0.5초 뒤에 닿습니다. 빨리 내려와 그대로 숙여야 여유가 있습니다
         { id: 'drop', role: 'runner', keys: ['down'], word: '빨리 낙하', how: '공중에서 꾹', hold: true, goal: 2, script: [...SMALL_WALL, [93, 'up']] },
-        { id: 'fire', role: 'attacker', keys: ['up'], word: '불덩이', how: '톡 누르기', goal: 2, made: o => o.type === 'bullet' },
+        { id: 'fire', role: 'attacker', keys: ['up'], word: '불덩이', how: '톡 누르기', goal: 2, made: o => o.type === 'bullet' && !o.kind },
         { id: 'wall', role: 'attacker', keys: ['down'], word: '벽', how: '톡 누르기', goal: 2, made: isWall(R.SMALL_WALL_H) },
         { id: 'big', role: 'attacker', keys: ['down'], word: '큰 벽', how: '꾹 눌렀다 떼기', hold: true, goal: 2, made: isWall(R.BIG_WALL_H) },
         { id: 'hit', role: 'attacker', keys: ['up', 'down'], word: '맞혀라!', goal: 1 }
@@ -43,7 +42,8 @@
     const SPECIAL = [[0, 'down'], [1, 'up'], [2, 'release']];
     /** 상대 공룡 foe의 특수 공격을 피하는 수업. firstId는 튀는 마그마가 처음에 낮게, 다음에 높게 오게 합니다 */
     const dodge = (foe, how, more) => ({ id: `dodge-${foe}`, role: 'runner', foe, word: GameRules.OWN[foe].name, how, goal: 1, script: SPECIAL, ...more });
-    const withSpecials = char => {
+    /** char가 배우는 수업. 네 공룡의 특수 공격을 피하고, 자기 특수 공격을 쏘아 봅니다 */
+    const lessonsOf = char => {
         const own = { id: 'special', role: 'attacker', keys: ['up'], chord: true, word: GameRules.OWN[char].name, how: '벽 키를 누른 채 불덩이 키', goal: 2, made: o => o.kind === GameRules.BY_CHAR[char] && !o.broken };
         return LESSONS.flatMap(lesson => lesson.id === 'drop' ? [
             lesson,
@@ -60,11 +60,8 @@
     const DODGER = { reaction: 2, timingError: 0, lapse: 0, rest: [0, 0], combo: 0, bigWall: 0 }; // 다 피하는 상대
     const CLUMSY = { ...DODGER, reaction: 40, timingError: 8, lapse: .5 };                       // 곧잘 맞는 상대
 
-    function create({ rng = Math.random, chars, specials = false, from } = {}) {
-        const match = GameRules.createMatch();
-        const lessons = specials ? withSpecials(chars.p1) : LESSONS;
-        const rival = chars && chars.p2;
-        if (specials) Object.assign(match, { special: 'chars', chars });
+    function create({ rng = Math.random, chars = { p1: 'mort', p2: 'doux' }, from } = {}) {
+        const match = GameRules.createMatch(chars), lessons = lessonsOf(chars.p1), rival = chars.p2;
         let index = from ? lessons.findIndex(({ id }) => id === from) : 0, done = 0, assisted = true;
         let clock = 0;           // 시간이 멈춰도 흐르는 시계. 키캡이 눌리는 시범에 씁니다
         let at = 0;              // 이번 공격이 시작된 뒤의 틱. 음수면 쉬는 중
@@ -77,13 +74,14 @@
 
         /** 지금 수업의 첫 장면. tick은 이어서 흐르게 해 소리와 먼지가 새 경기로 착각하지 않게 합니다 */
         function load() {
-            const { tick, held } = match;
-            Object.assign(match, GameRules.createMatch(), { tick, held, phase: 'playing', round: lesson().role === 'runner' ? 1 : 2 });
-            if (specials) match.chars = chars; // 새 장면을 만들며 비워진 것을 다시 적습니다
+            const { tick, held } = match, learner = lesson().role;
+            chars.p2 = lesson().foe || rival;
+            // 새 경기는 늘 p1이 피하므로, 맞히기 수업에서는 자리만 바꿔 만듭니다
+            const fresh = GameRules.createMatch(learner === 'runner' ? chars : { p1: chars.p2, p2: chars.p1 });
+            Object.assign(match, fresh, { chars: { ...chars }, tick, held, phase: 'playing', round: learner === 'runner' ? 1 : 2 });
             if (match.round === 1) match.runner.sliding = held.p1;
             else match.scores.p1 = Number.MAX_SAFE_INTEGER; // 2라운드 주자가 기록을 넘어 끝나는 일이 없게 합니다
             bot = lesson().role === 'attacker' ? SingleAI.create(lesson().made ? DODGER : CLUMSY, { player: 'p2', rng }) : null;
-            if (specials) chars.p2 = lesson().foe || rival;
             if (lesson().firstId) match.nextObstacleId = lesson().firstId + done; // 맞고 다시 해도 이어지는 높이로 옵니다
             seen = 0;
             rest();
@@ -231,5 +229,5 @@
         };
     }
 
-    return { create, LESSONS };
+    return { create, lessonsOf };
 });

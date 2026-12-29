@@ -70,6 +70,9 @@
         SURVIVE_POINTS_PER_SECOND: 10
     });
 
+    /** 온라인에서 화면과 서버의 규칙이 같은지 견줍니다. 옛 화면이 장면을 이어 그릴 수 없게 규칙을 바꾸면 올립니다 */
+    const VERSION = 2;
+
     const R = RULES;
 
     /**
@@ -86,6 +89,40 @@
         // 선인장: 한 번만 뛰어도 큰 벽을 넘을 만큼 높이 뛰고 큰 벽을 싸게 세운다. 독은 기력이 더 든다
         vita: { GRAVITY: 0.41, JUMP_SPEED: 11.1, BIG_WALL_COST: 50, FIRE_COST: 22 }
     };
+    /**
+     * 공룡마다 하나씩 있는 특수 공격. 벽 키를 누른 채 불덩이 키를 누르면, 충전하던 벽 대신 나갑니다.
+     *   bounce 튀는 마그마  땅에서 통통 튑니다. 높이 떴을 때는 밑으로 지나가고, 낮을 때는 뛰어넘습니다
+     *   feint  깨지는 얼음  보통 얼음과 똑같이 날아오다 코앞에서 깨지고, 조각이 땅을 쓸고 옵니다. 깨진 뒤에 뛰면 넘습니다
+     *   swoop  번개 익룡    하늘에서 머리 높이로 내려옵니다. 숙이면 지나갑니다
+     *   puddle 독 웅덩이    낮고 긴 웅덩이가 흘러옵니다. 공중에서 한 번 더 뛰어야 건넙니다
+     * afterWall, afterBigWall: 벽을 쏜 뒤 이 공격까지 기다리는 틱.  wallWait, fireWait: 이 공격을 쓴 뒤 벽과 불덩이까지 기다리는 틱
+     * 고칠 때는 tools/simulate-attacks.js로 못 피하는 연속 공격이 없는지, tools/try-traits.js로 승률을 다시 재야 합니다.
+     */
+    const SPECIALS = Object.freeze({
+        bounce: { cost: 30, extraSpeed: 1, afterWall: 75, afterBigWall: 75, wallWait: 40, fireWait: 0 },
+        feint: { cost: 40, extraSpeed: RULES.FIRE_EXTRA_SPEED, afterWall: 80, afterBigWall: 95, wallWait: 70, fireWait: 40 },
+        swoop: { cost: 30, extraSpeed: 2, afterWall: 30, afterBigWall: 30, wallWait: 0, fireWait: 0 },
+        puddle: { cost: 45, extraSpeed: -.5, afterWall: 60, afterBigWall: 70, wallWait: 130, fireWait: 120 }
+    });
+    const BY_CHAR = Object.freeze({ mort: 'bounce', doux: 'feint', tard: 'swoop', vita: 'puddle' });
+    /** 공룡마다 다른 특수 공격의 이름과 피하는 법 */
+    const OWN = Object.freeze({
+        mort: { name: '튀는 마그마', dodge: '높으면 가만히, 낮으면 점프' },
+        doux: { name: '깨지는 얼음', dodge: '기다렸다가, 깨지면 점프' },
+        tard: { name: '번개 익룡', dodge: '숙이기' },
+        vita: { name: '독 웅덩이', dodge: '뛰고, 공중에서 한 번 더' }
+    });
+    const FIRE_AFTER_WALL = 30; // 특수 공격이 있는 공룡은 벽을 쏜 뒤 불덩이까지 이만큼 기다립니다. 때를 재야 연속 공격이 통합니다
+    const SWOOP_LOW_X = R.RUNNER_X - 15;       // 여기까지 내려온 뒤, 주자를 지날 때까지 머리 높이로 납니다
+    const SWOOP_RISE = 185, SWOOP_CURVE = 75;  // 하늘의 높이와 내려오는 가파르기. 작을수록 코앞에서 확 내려옵니다
+    // 튀는 불덩이: 튀는 높이와 폭. 주자의 자리에서 꼭대기(high)이거나 땅에 닿게(low) 폭을 맞춰, 애매한 높이로 오지 않습니다
+    const BOUNCE_H = 97, BOUNCE_AT = R.RUNNER_X + (R.BODY - R.FIRE_W) / 2;
+    const HIGH = { width: 252, turn: 0 }, LOW = { width: 291.6, turn: .5 };
+    const BOUNCES = [HIGH, LOW, LOW, HIGH, LOW, HIGH, HIGH, LOW]; // 쏠 때마다 차례로 바뀝니다
+    const PUDDLE_H = 14, PUDDLE_TICKS = 52;    // 웅덩이가 주자의 발밑을 지나는 시간. 오래 뜨는 공룡(doux, vita)도 한 번 뛰어서는 거의 못 건넙니다
+    const BREAK_TICKS_AWAY = 22;               // 주자에게 닿기 몇 틱 전에 얼음이 깨지는지
+    const FALL_TICKS = 16;                      // 깨진 조각이 멈칫했다가 땅으로 떨어지는 시간. 보고 뛸 틈이 되고, 그 뒤 땅을 쓸고 옵니다
+    const SHARDS = { w: 44, h: 24 };
     const NUMBERS = {};
     for (const char in TRAITS) NUMBERS[char] = Object.freeze({ ...RULES, ...TRAITS[char] });
 
@@ -126,6 +163,8 @@
             chargeTicks: 0,
             released: false,
             earlyFire: 0,
+            specialCooldown: 0, // 벽을 쏜 뒤 특수 공격까지 남은 틱
+            earlySpecial: 0,
             wallWaiting: false // 아직 충전할 수 없을 때 누른 아래 키를 계속 누르고 있는지
         };
     }
@@ -200,20 +239,7 @@
 
     function attackerInput(match, action) {
         const a = match.attacker, N = numbersOf(a);
-        if (action === 'up') {
-            if (a.fireCooldown > 0 || a.stamina < N.FIRE_COST) {
-                a.earlyFire = R.EARLY_PRESS_TICKS;
-                return false;
-            }
-            a.earlyFire = 0;
-            a.stamina -= N.FIRE_COST;
-            a.fireCooldown = cooldownTicks(match);
-            a.idleTicks = 0;
-            a.vy = R.RECOIL_JUMP_SPEED;
-            a.recoil = R.RECOIL_TICKS;
-            addObstacle(match, 'bullet', R.FIRE_Y, R.FIRE_W, R.FIRE_H);
-            return true;
-        }
+        if (action === 'up') return match.held[attackerId(match)] && kindNow(match) ? pressSpecial(match) : pressFire(match);
         if (action === 'down') {
             if (a.charging || a.stamina < N.SMALL_WALL_COST) {
                 a.wallWaiting = true;
@@ -236,6 +262,54 @@
         return false;
     }
 
+    function pressFire(match) {
+        const a = match.attacker, N = numbersOf(a);
+        if (a.fireCooldown > 0 || a.stamina < N.FIRE_COST) {
+            a.earlyFire = R.EARLY_PRESS_TICKS;
+            return false;
+        }
+        a.earlyFire = 0;
+        a.stamina -= N.FIRE_COST;
+        a.fireCooldown = cooldownTicks(match);
+        a.idleTicks = 0;
+        a.vy = R.RECOIL_JUMP_SPEED;
+        a.recoil = R.RECOIL_TICKS;
+        addObstacle(match, 'bullet', R.FIRE_Y, R.FIRE_W, R.FIRE_H);
+        return true;
+    }
+
+    /** 지금 공격자의 특수 공격. 공룡을 정하지 않은 경기에는 없습니다 */
+    function kindNow(match) { return BY_CHAR[match.attacker.char]; }
+
+    function canSpecial(match) {
+        const a = match.attacker, kind = kindNow(match);
+        return Boolean(kind) && a.fireCooldown <= 0 && a.specialCooldown <= 0 && a.stamina >= SPECIALS[kind].cost;
+    }
+
+    function pressSpecial(match) {
+        const a = match.attacker;
+        if (!canSpecial(match)) {
+            a.earlySpecial = R.EARLY_PRESS_TICKS;
+            return false;
+        }
+        const kind = kindNow(match), { cost, wallWait, fireWait } = SPECIALS[kind];
+        a.stamina -= cost;
+        a.fireCooldown = Math.max(cooldownTicks(match), fireWait);
+        a.wallCooldown = Math.max(a.wallCooldown, wallWait);
+        a.idleTicks = 0;
+        a.vy = R.RECOIL_JUMP_SPEED;
+        if (kind !== 'swoop') a.recoil = R.RECOIL_TICKS; // 익룡은 입이 아니라 하늘에서 나옵니다
+        a.charging = a.released = a.wallWaiting = false;
+        a.chargeTicks = a.earlyFire = a.earlySpecial = 0;
+        addObstacle(match, 'bullet', R.FIRE_Y, R.FIRE_W, R.FIRE_H);
+        const o = match.obstacles[match.obstacles.length - 1];
+        Object.assign(o, { kind, vy: 0 });
+        if (kind === 'swoop') o.y = swoopY(o.x);
+        if (kind === 'bounce') o.y = bounceY(o);
+        if (kind === 'puddle') Object.assign(o, { x: R.ATTACKER_X - 1, y: R.GROUND_Y, w: 1, h: PUDDLE_H, full: Math.round(obstacleSpeed(match, o) * PUDDLE_TICKS) - R.BODY });
+        return true;
+    }
+
     function startCharge(a) {
         a.charging = true;
         a.chargeTicks = 0;
@@ -255,8 +329,12 @@
             else runner.earlyJump--;
         }
         if (attacker.earlyFire > 0) {
-            if (attacker.fireCooldown <= 0 && attacker.stamina >= N.FIRE_COST) attackerInput(match, 'up');
+            if (attacker.fireCooldown <= 0 && attacker.stamina >= N.FIRE_COST) pressFire(match);
             else attacker.earlyFire--;
+        }
+        if (attacker.earlySpecial > 0) {
+            if (canSpecial(match)) pressSpecial(match);
+            else attacker.earlySpecial--;
         }
         // 누르고 있는 벽은 큰 벽을 낼 수 있을 때까지 기다립니다. 충전을 시작하면 스태미나가 더 차지 않습니다
         if (attacker.wallWaiting && !attacker.charging && attacker.stamina >= N.BIG_WALL_COST) startCharge(attacker);
@@ -280,10 +358,48 @@
         a.stamina -= cost;
         a.wallCooldown = cooldownTicks(match);
         a.idleTicks = 0;
+        const special = SPECIALS[kindNow(match)];
+        if (!special) return;
+        a.specialCooldown = big ? special.afterBigWall : special.afterWall;
+        a.fireCooldown = Math.max(a.fireCooldown, FIRE_AFTER_WALL);
     }
 
     function obstacleSpeed(match, obstacle) {
+        if (obstacle.kind) return speed(match) + SPECIALS[obstacle.kind].extraSpeed;
         return speed(match) + (obstacle.type === 'bullet' ? numbersOf(match.attacker).FIRE_EXTRA_SPEED : 0);
+    }
+
+    function swoopY(x) {
+        const ahead = x - SWOOP_LOW_X, behind = R.RUNNER_X - R.FIRE_W - x;
+        return R.FIRE_Y + (ahead > 0 ? SWOOP_RISE * (1 - Math.exp(-ahead / SWOOP_CURVE)) : Math.max(0, behind) * 1.2);
+    }
+
+    function bounceY(o) {
+        const { width, turn } = BOUNCES[o.id % BOUNCES.length];
+        const p = (o.x - BOUNCE_AT) / width + turn, away = (p - Math.round(p)) * 2; // 꼭대기 0, 땅 ±1
+        return R.GROUND_Y + BOUNCE_H * (1 - away * away);
+    }
+
+    /** 주자에게 닿을 때 높이 떠 있는 마그마인지 */
+    function highBounce(o) { return BOUNCES[o.id % BOUNCES.length] === HIGH; }
+
+    /** 특수 공격(o.kind)을 한 틱 움직입니다. AI가 앞날을 내다볼 때도 씁니다 */
+    function moveSpecial(o, speed) {
+        const before = o.y;
+        if (o.broken) {
+            const fallen = Math.min(1, ++o.broken / FALL_TICKS);
+            o.y = R.FIRE_Y + (R.GROUND_Y - R.FIRE_Y) * fallen * fallen;
+            o.vy = 0;
+            o.hanging = o.broken < FALL_TICKS; // 다음 틱에도 제자리인지
+            if (o.broken > FALL_TICKS) o.x -= speed;
+            return;
+        }
+        o.x -= speed;
+        if (o.kind === 'puddle') o.w = Math.min(o.full, R.ATTACKER_X - o.x); // 입에서 흘러나오며 길어집니다
+        else if (o.kind !== 'feint') {
+            o.y = o.kind === 'swoop' ? swoopY(o.x) : bounceY(o);
+            o.vy = o.y - before;
+        } else if (o.x - R.RUNNER_X - R.BODY < speed * BREAK_TICKS_AWAY) Object.assign(o, SHARDS, { broken: 1, brokeAt: o.x, hanging: true });
     }
 
     function runnerBox(match) {
@@ -346,6 +462,7 @@
 
         if (a.fireCooldown > 0) a.fireCooldown--;
         if (a.wallCooldown > 0) a.wallCooldown--;
+        if (a.specialCooldown > 0) a.specialCooldown--;
         if (a.recoil > 0) a.recoil--;
 
         if (a.charging) {
@@ -364,14 +481,16 @@
         const box = runnerBox(match);
         let hit = false;
         for (const o of match.obstacles) {
-            o.x -= obstacleSpeed(match, o);
+            if (o.kind) moveSpecial(o, obstacleSpeed(match, o));
+            else o.x -= obstacleSpeed(match, o);
+            if (o.broken === 1) o.id = match.nextObstacleId++; // 깨진 조각은 새 장애물입니다. AI도 다시 알아차려야 합니다
             if (overlaps(box, o)) hit = true;
             else if (!o.passed && o.x + o.w < box.x) {
                 o.passed = true;
                 match.dodged++;
             }
         }
-        match.obstacles = match.obstacles.filter(o => o.x > -100);
+        match.obstacles = match.obstacles.filter(o => o.x + (o.kind === 'puddle' ? o.w : 0) > -100);
         match.scores[runnerId(match)] =
             Math.floor(match.roundTick * R.SURVIVE_POINTS_PER_SECOND / R.TICKS_PER_SECOND);
 
@@ -424,6 +543,7 @@
     return {
         RULES, TRAITS, NUMBERS, numbersOf, createMatch, input, step, forfeit, winner, clone,
         runnerId, attackerId, roleOf, speed, obstacleSpeed, cooldownTicks,
-        secondsLeft, bigWallReady, runnerInput, fall, runnerBox, overlaps, screenX
+        secondsLeft, bigWallReady, runnerInput, fall, runnerBox, overlaps, screenX,
+        VERSION, SPECIALS, BY_CHAR, OWN, kindNow, canSpecial, moveSpecial, swoopY, bounceY, highBounce
     };
 });

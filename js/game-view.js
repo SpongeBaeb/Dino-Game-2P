@@ -929,22 +929,22 @@ const GameView = (() => {
         /** 투사체의 모양을 정하는 공격자 공룡 */
         function shooter(match, info) { return info.chars[GameRules.attackerId(match)]; }
 
-        /** 새 공격 체험판(attack-trial.html)의 장애물. 실제 경기에는 kind가 없어 여기로 오지 않습니다. 보통 불덩이 모습이면 false */
-        function drawTrialAttack(match, info, o, x, flip) {
+        /** 공룡마다 다른 특수 공격(o.kind). 보통 투사체와 똑같이 보여야 할 때는 false */
+        function drawSpecial(match, info, o, x, flip) {
             const tick = calm.matches ? 0 : match.tick, speed = GameRules.obstacleSpeed(match, o), floor = H - R.GROUND_Y;
             const start = R.ATTACKER_X - R.FIRE_W, age = (start - o.x) / speed; // 나온 뒤 지난 틱
             const screen = left => GameRules.screenX(match, left, 0);
             const before = (ticks, place) => ticks.map(ago => o.x + ago * speed).filter(left => left < start).map(place); // 지나온 자리들
             if (o.kind === 'swoop') {
                 const at = left => [screen(left + o.w / 2), H - GameRules.swoopY(left) - o.h / 2];
-                if (age < 44) TrialArt.cloud(ctx, age, ...at(start));
+                if (age < 44) SpecialArt.cloud(ctx, age, ...at(start));
                 const dive = calm.matches ? 0 : Math.atan2(-(o.vy || 0), speed) * .5; // 내려올 때 고개를 숙입니다
-                TrialArt.storm(ctx, tick, at(o.x)[0], H - o.y - o.h / 2, flip, dive, before([4, 8], at));
+                SpecialArt.storm(ctx, tick, at(o.x)[0], H - o.y - o.h / 2, flip, dive, before([4, 8], at));
                 return true;
             }
             if (o.kind === 'puddle') {
-                TrialArt.puddle(ctx, tick, x, H - o.y, o.w, o.h, flip);
-                if (o.w < o.full && match.phase === 'playing') TrialArt.pour(ctx, tick, [screen(R.ATTACKER_X - 2), H - match.attacker.y - 34], [screen(R.ATTACKER_X - 26), floor - 8]);
+                SpecialArt.puddle(ctx, tick, x, H - o.y, o.w, o.h, flip);
+                if (o.w < o.full && match.phase === 'playing') SpecialArt.pour(ctx, tick, [screen(R.ATTACKER_X - 2), H - match.attacker.y - 34], [screen(R.ATTACKER_X - 26), floor - 8]);
                 return true;
             }
             if (o.kind === 'bounce') {
@@ -952,15 +952,15 @@ const GameView = (() => {
                 const height = left => GameRules.bounceY({ id: o.id, x: left }) - R.GROUND_Y;
                 for (let ago = 0; ago < 16; ago++) { // 조금 전에 땅을 때렸으면 그 자리에 불똥
                     const left = o.x + ago * speed;
-                    if (left < start && height(left) < height(left + speed) && height(left) <= height(left - speed)) TrialArt.landing(ctx, ago, screen(left + 15), floor);
+                    if (left < start && height(left) < height(left + speed) && height(left) <= height(left - speed)) SpecialArt.landing(ctx, ago, screen(left + 15), floor);
                 }
                 const low = Math.max(0, 1 - (o.y - R.GROUND_Y) / 14);
-                TrialArt.magma(ctx, tick, at(o.x)[0], H - o.y - o.h / 2, before([2, 3, 4, 5, 6, 7], at), calm.matches ? 0 : low);
+                SpecialArt.magma(ctx, tick, at(o.x)[0], H - o.y - o.h / 2, before([2, 3, 4, 5, 6, 7], at), calm.matches ? 0 : low);
                 return true;
             }
             if (!o.broken) return false; // 깨지기 전의 얼음은 보통 투사체와 똑같이 보입니다
-            if (o.broken < 34) TrialArt.shatter(ctx, o.broken, screen(o.brokeAt + R.FIRE_W / 2), H - R.FIRE_Y - R.FIRE_H / 2);
-            TrialArt.shards(ctx, tick, x, H - o.y, o.w, o.h, flip, o.y <= R.GROUND_Y);
+            if (o.broken < 34) SpecialArt.shatter(ctx, o.broken, screen(o.brokeAt + R.FIRE_W / 2), H - R.FIRE_Y - R.FIRE_H / 2);
+            SpecialArt.shards(ctx, tick, x, H - o.y, o.w, o.h, flip, o.y <= R.GROUND_Y);
             return true;
         }
 
@@ -972,7 +972,7 @@ const GameView = (() => {
                 const x = GameRules.screenX(match, o.x - GameRules.obstacleSpeed(match, o) * drift, o.w);
                 if (o.type === 'bullet') {
                     const flip = match.round === 2;
-                    if (o.kind && drawTrialAttack(match, info, o, x, flip)) continue;
+                    if (o.kind && drawSpecial(match, info, o, x, flip)) continue;
                     Fireball.draw(ctx, match.tick, flip ? x + o.w : x, H - o.y, flip, shooter(match, info));
                     continue;
                 }

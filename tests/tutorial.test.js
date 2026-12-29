@@ -34,7 +34,7 @@ function obedient() {
 const every = (period, ...keys) => (course, look, tick) => { for (const [at, key] of keys) if (tick % period === at) course.input(key); };
 
 test('시간이 멈출 때 시키는 키만 눌러도 피하기 수업의 공격을 모두 피한다', () => {
-    const lessons = Tutorial.LESSONS.filter(lesson => lesson.role === 'runner');
+    const lessons = Tutorial.lessonsOf('mort').filter(lesson => lesson.role === 'runner');
     const course = Tutorial.create(), press = obedient();
     for (const { id } of lessons) {
         for (let tick = 0; course.look().done === 0; tick++) {
@@ -69,7 +69,7 @@ test('아무것도 누르지 않으면 다음 수업으로 넘어가지 않는�
 
 test('맞히기 수업까지 마치면 끝난다', () => {
     const course = Tutorial.create(), press = obedient();
-    for (const { id } of Tutorial.LESSONS.filter(lesson => lesson.role === 'runner')) run(course, id, press, 300);
+    for (const { id } of Tutorial.lessonsOf('mort').filter(lesson => lesson.role === 'runner')) run(course, id, press, 300);
     assert.strictEqual(course.look().lesson.id, 'fire');
     run(course, 'fire', every(60, [0, 'up']));
     run(course, 'wall', every(90, [0, 'down'], [8, 'release']));
@@ -77,21 +77,15 @@ test('맞히기 수업까지 마치면 끝난다', () => {
     run(course, 'big', every(120, [0, 'down'], [8, 'release']), 10);
     assert.strictEqual(course.look().done, 0);
     run(course, 'big', every(120, [0, 'down'], [40, 'release']));
+    run(course, 'special', every(150, [0, 'down'], [5, 'up'], [10, 'release']));
     assert.strictEqual(course.look().lesson.id, 'hit');
     run(course, 'hit', every(80, [0, 'up'], [20, 'down'], [30, 'release']), 600);
     assert.strictEqual(course.match.phase, 'finished');
 });
 
-/** 새 공격 체험판의 규칙으로 여는 튜토리얼 */
-function trialTutorial() {
-    const module = { exports: {} }, file = require.resolve('../js/tutorial.js');
-    new Function('module', 'require', require('node:fs').readFileSync(file, 'utf8'))(module, name => require(name === './game-rules.js' ? '../js/trial/attack-trial-rules.js' : '../js/' + name.slice(2)));
-    return module.exports;
-}
-
 test('특수 공격 수업: 시키는 대로만 하면 네 공룡의 특수 공격을 모두 피한다', () => {
     const chars = { p1: 'mort', p2: 'doux' }, foes = [];
-    const course = trialTutorial().create({ chars, specials: true, from: 'dodge-tard' }), press = obedient();
+    const course = Tutorial.create({ chars, from: 'dodge-tard' }), press = obedient();
     while (course.look().lesson.role === 'runner') {
         const { id, foe } = course.look().lesson;
         assert.strictEqual(chars.p2, foe);
@@ -105,7 +99,7 @@ test('특수 공격 수업: 시키는 대로만 하면 네 공룡의 특수 공�
 
 test('특수 공격 수업: 내 공룡의 특수 공격을 쏘면 넘어간다', () => {
     for (const char of ['mort', 'doux', 'tard', 'vita']) {
-        const course = trialTutorial().create({ chars: { p1: char, p2: 'doux' }, specials: true, from: 'dodge-doux' });
+        const course = Tutorial.create({ chars: { p1: char, p2: 'doux' }, from: 'dodge-doux' });
         run(course, 'dodge-doux', obedient(), 20);
         assert.strictEqual(course.look().lesson.id, 'fire');
         run(course, 'fire', every(60, [0, 'up']));

@@ -5,6 +5,7 @@
  * 이 주자는 여러 길을 견주어 앞뒤로 여유가 가장 많은 길을 고릅니다. 알아차리는 시간과 거리를 잘못 재는 정도는 AI의 난이도와 같습니다.
  */
 const GameRules = require('../js/game-rules.js');
+const SingleAI = require('../js/single-ai.js');
 
 const R = GameRules.RULES;
 const HORIZON = 75, LOOK = 30;             // 몇 틱 앞까지 보고, 부딪히기 몇 틱 전부터 움직일지
@@ -52,8 +53,7 @@ function survives(runner, route, threats, spare) {
     return Infinity;
 }
 
-/** foresee: 특수 공격(o.kind)이 앞으로 지나갈 자리를 알려 주는 함수. 체험판의 계산에서만 넘깁니다 */
-function create(level, rng, foresee) {
+function create(level, rng) {
     const seen = new Map();
     let tick = 0, plan = [], startedAt = 0, known = 0;
 
@@ -70,7 +70,7 @@ function create(level, rng, foresee) {
             if (tick < memory.at) continue;
             noticed = Math.max(noticed, o.id);
             if (o.kind) {
-                threats.push({ boxes: foresee(match, [{ o, error: memory.error }], LONG).map(list => list[0]) });
+                threats.push({ boxes: SingleAI.foresee(match, o, memory.error, LONG) });
                 threats.horizon = LONG;
                 continue;
             }

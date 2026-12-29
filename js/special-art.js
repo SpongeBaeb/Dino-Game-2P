@@ -1,19 +1,19 @@
 /**
- * 새 공격 체험판에서만 쓰는 그림. 그림 파일 없이 코드로 도트를 찍습니다. 좌표는 캔버스 좌표(아래로 갈수록 커짐)입니다.
+ * 공룡마다 다른 특수 공격의 그림. 그림 파일 없이 코드로 도트를 찍습니다. 좌표는 캔버스 좌표(아래로 갈수록 커짐)입니다.
  * age는 그 공격이 나온 뒤(깨지는 얼음은 깨진 뒤) 지난 틱, flip은 오른쪽으로 날아가는지입니다.
  *
- *   TrialArt.magma(ctx, tick, x, y, trail, low)        빙글빙글 도는 마그마 공. (x, y)는 공의 가운데,
+ *   SpecialArt.magma(ctx, tick, x, y, trail, low)        빙글빙글 도는 마그마 공. (x, y)는 공의 가운데,
  *       trail = 지나온 자리 [[x, y], ...](가까운 것부터), low = 땅에 닿은 만큼(0~1) 납작해집니다
- *   TrialArt.landing(ctx, age, x, floor)               마그마가 땅을 때린 자리에서 튀는 불똥
- *   TrialArt.storm(ctx, tick, x, y, flip, tilt, trail) 번개 익룡. (x, y)는 가운데, tilt = 고개를 숙인 각도
- *   TrialArt.cloud(ctx, age, x, y)                     익룡이 나온 먹구름
- *   TrialArt.puddle(ctx, tick, x, floor, w, h, flip)   흘러가는 독 웅덩이. floor = 바닥
- *   TrialArt.pour(ctx, tick, from, to)                 입에서 웅덩이로 쏟아지는 독. from, to = [x, y]
- *   TrialArt.shatter(ctx, age, x, y)                   얼음 송곳이 깨지는 순간의 서리꽃과 눈가루
- *   TrialArt.shards(ctx, tick, x, bottom, w, h, flip, sliding)  깨진 뒤 땅을 쓸고 오는 얼음 조각. 맞는 범위와 크기가 같습니다
+ *   SpecialArt.landing(ctx, age, x, floor)               마그마가 땅을 때린 자리에서 튀는 불똥
+ *   SpecialArt.storm(ctx, tick, x, y, flip, tilt, trail) 번개 익룡. (x, y)는 가운데, tilt = 고개를 숙인 각도
+ *   SpecialArt.cloud(ctx, age, x, y)                     익룡이 나온 먹구름
+ *   SpecialArt.puddle(ctx, tick, x, floor, w, h, flip)   흘러가는 독 웅덩이. floor = 바닥
+ *   SpecialArt.pour(ctx, tick, from, to)                 입에서 웅덩이로 쏟아지는 독. from, to = [x, y]
+ *   SpecialArt.shatter(ctx, age, x, y)                   얼음 송곳이 깨지는 순간의 서리꽃과 눈가루
+ *   SpecialArt.shards(ctx, tick, x, bottom, w, h, flip, sliding)  깨진 뒤 땅을 쓸고 오는 얼음 조각. 맞는 범위와 크기가 같습니다
  * 깨지는 얼음은 깨지기 전까지 보통 얼음 송곳과 똑같이 보여야 합니다. 쏘는 순간에도 다른 효과를 넣지 마세요.
  */
-const TrialArt = (() => {
+const SpecialArt = (() => {
     'use strict';
 
     const DOT = 64 / 24;

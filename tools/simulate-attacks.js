@@ -1,13 +1,12 @@
 /**
- * 새 공격 체험판의 공정성 계산. 화면 없이 규칙만 돌립니다. 실행: node tools/simulate-attacks.js [none|mort|doux|tard|vita|swoop|bounce|feint]
+ * 특수 공격의 공정성 계산. 화면 없이 규칙만 돌립니다. 실행: node tools/simulate-attacks.js [none|mort|doux|tard|vita]   none은 능력치도 특수 공격도 없는 경기
  *
  * 1. 못 피하는 공격이 있는지: 공격을 잇달아 넣은 뒤, 주자가 할 수 있는 모든 움직임을 다 따라가 살아남는 길이 있는지 봅니다.
  *    slack은 여유입니다. 2면 장애물이 2틱 일찍, 2틱 늦게까지 있다고 쳐도 살아남는 길이 있어야 합니다.
  * 2. 한 가지만 쓰는 것이 가장 좋은지: 사람처럼 늦고 틀리는 가상 주자(single-ai.js의 난이도)에게 작전별로 공격해 평균 버틴 시간을 잽니다.
  */
 'use strict';
-const G = require('../js/trial/attack-trial-rules.js');
-const AI = require('../js/trial/attack-trial-ai.js');
+const G = require('../js/game-rules.js');
 const SingleAI = require('../js/single-ai.js');
 const R = G.RULES;
 
@@ -23,7 +22,6 @@ function random(seed) {
 /** runner: 피하는 공룡. 적지 않으면 공격하는 공룡과 같습니다 */
 function begin(special, roundTick = 0, runner = special) {
     const match = G.createMatch(G.BY_CHAR[special] ? { p1: runner, p2: special } : undefined);
-    match.special = G.BY_CHAR[special] ? 'chars' : special; // 공룡 이름이면 그 공룡이 공격하는 'chars' 모드
     while (match.phase !== 'playing') G.step(match);
     match.roundTick = roundTick;
     return match;
@@ -53,7 +51,7 @@ function hand(plan) { // plan(): 다음 공격 { type, wait }
         }
         if (type === 'special' ? !G.canSpecial(match) : a.fireCooldown > 0 || a.stamina < N.FIRE_COST) return [];
         next = null;
-        return type === 'fire' ? ['up'] : AI.SPECIAL;
+        return type === 'fire' ? ['up'] : SingleAI.SPECIAL;
     };
 }
 
@@ -128,7 +126,6 @@ function pairs(special, slack, runner = special, times = TIMES) {
     const kinds = ['fire', 'small', 'big', ...(special ? ['special'] : [])], bad = {};
     let total = 0;
     for (const roundTick of times) for (const a of kinds) for (const b of kinds) {
-        if (special && !G.BY_CHAR[special] && a !== 'special' && b !== 'special') continue;
         for (let wait = 0; wait <= 60; wait += 3) {
             const list = [{ type: a, wait: 0 }, { type: b, wait }];
             total++;
@@ -182,7 +179,8 @@ function createLearner(level, rng) {
         const now = seen.map(({ o }) => o.id).join();
         if (now !== known) {
             known = now;
-            const frames = AI.foresee(match, seen, 130).map(list => list.filter(o => o.x < R.RUNNER_X + R.BODY && o.x + o.w > R.RUNNER_X).map(o => [o.y, o.y + o.h]));
+            const paths = seen.map(({ o, error }) => SingleAI.foresee(match, o, error, 130));
+            const frames = Array.from({ length: 130 }, (_, t) => paths.map(path => path[t])).map(list => list.filter(o => o.x < R.RUNNER_X + R.BODY && o.x + o.w > R.RUNNER_X).map(o => [o.y, o.y + o.h]));
             while (frames.length && !frames[frames.length - 1].length) frames.pop();
             const r = match.runner, start = ((Math.round((r.y - R.GROUND_Y) * 100) * SPEEDS + Math.round(r.vy * 100) - SLOWEST) * 3 + r.jumps) * 2 + (r.sliding ? 1 : 0);
             let found = { stuck: 0 };
@@ -198,7 +196,10 @@ function createLearner(level, rng) {
     };
 }
 
-function survival(special, make, level, games, mind = AI.createRunner, dodger = special) {
+/** 게임의 AI가 피합니다 */
+const plainRunner = (level, rng) => SingleAI.create(level, { player: 'p1', rng }).think;
+
+function survival(special, make, level, games, mind = plainRunner, dodger = special) {
     let sum = 0, shots = 0;
     for (let i = 0; i < games; i++) {
         const rng = random(i * 7 + 1), match = begin(special, 0, dodger);
@@ -222,7 +223,7 @@ if (require.main === module) {
     const games = Number(process.argv[3]) || 60;
     for (const name of wanted) {
         const special = name === 'none' ? null : name;
-        console.log(`\n== ${special ? `${G.BY_CHAR[special] ? special + ' ' : ''}${G.SPECIALS[G.BY_CHAR[special] || special].name}` : '지금 게임'}`);
+        console.log(`\n== ${special ? `${special} ${G.OWN[special].name}` : '능력치 없는 경기'}`);
         for (const slack of [0, 1]) {
             const { total, bad } = pairs(special, slack);
             console.log(`여유 ${slack}틱: 두 공격 잇기 ${total}가지 중 못 피함 ${JSON.stringify(bad)}`);

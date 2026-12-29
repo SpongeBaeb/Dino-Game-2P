@@ -261,7 +261,7 @@ const Versus = (() => {
         const touch = info.keys && Object.values(info.keys).some(keys => keys.up.some(isPhone));
         const floor = touch ? 412 : 432; // 터치 버튼이 발을 가리지 않는 높이
         // 상대만 크면 그쪽이 내 공룡처럼 보이므로 둘은 늘 같은 크기입니다. 특수 공격 안내가 한 줄 더 있으면 둘 다 조금 작게
-        const place = id => ({ x: id === 'p1' ? 150 : W - 150, floor, scale: match.special ? 2.4 : 3 });
+        const place = id => ({ x: id === 'p1' ? 150 : W - 150, floor, scale: GameRules.kindNow(match) ? 2.4 : 3 });
 
         for (const id of ['p1', 'p2']) {
             const cx = id === 'p1' ? 186 : W - 186;
@@ -281,11 +281,11 @@ const Versus = (() => {
             text(ctx, id === chaser ? '피해라!' : '맞혀라!', cx, 80, 46, YELLOW, { outline: 13 });
             text(ctx, goal(match, id === chaser), cx, 121, 17, '#fff', { maxWidth: 270 });
             if (info.keys && info.keys[id]) actions(ctx, ACTIONS[GameRules.roleOf(match, id)], info.chars[id], info.keys[id], cx, tick % LOOP);
-            if (match.special && info.keys && info.keys[id]) special(ctx, match, info, id, cx, tick % LOOP);
+            if (GameRules.kindNow(match) && info.keys && info.keys[id]) special(ctx, match, info, id, cx, tick % LOOP);
             stage.dino(id, at.x, at.floor, at.scale, frame, flight === 1 ? id === holder : flight === 0 && id === chaser);
             if (info.arrows && info.arrows.includes(id)) {
                 const back = id === 'p1' ? -1 : 1; // 특수 공격 안내가 있으면 머리 위가 좁아 등 뒤에서 가리킵니다
-                if (match.special) arrow(ctx, info, id, at.x + back * at.scale * 23, at.floor - at.scale * 20, match.tick, 3.5, back * Math.PI / 2);
+                if (GameRules.kindNow(match)) arrow(ctx, info, id, at.x + back * at.scale * 23, at.floor - at.scale * 20, match.tick, 3.5, back * Math.PI / 2);
                 else arrow(ctx, info, id, at.x, at.floor - at.scale * 44, match.tick, 3.5);
             }
             ctx.restore();

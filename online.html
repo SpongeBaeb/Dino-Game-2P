@@ -33,6 +33,7 @@
     <script src="js/music-tracks.js"></script>
     <script src="js/music.js"></script>
     <script src="js/match-sound.js"></script>
+    <script src="js/special-art.js"></script>
     <script src="js/game-view.js"></script>
     <script src="js/tiers.js"></script>
     <script src="js/rank-board.js"></script>
@@ -298,7 +299,7 @@
         /** auth: { token } 또는 { guest: 닉네임, key: guestKey } */
         function connect(auth) {
             view.showPanel({ title: '서버에 연결하고 있습니다', busy: true, buttons: [toMenu] });
-            socket = io({ auth, forceNew: true });
+            socket = io({ auth: { ...auth, rules: GameRules.VERSION }, forceNew: true });
             let offline = null; // 연결이 끊긴 동안의 달리기 화면
             const showOffline = title => { // 다시 연결을 시도할 때마다 불리므로, 하던 판은 그대로 둡니다
                 if (offline) offline.lost(title);

@@ -2,7 +2,7 @@
  * 달리기 게임(dino-run.js)의 익룡. 그림 파일 없이 코드로 그리고, 도트 크기는 공룡과 같습니다.
  *
  *   Pterosaur.draw(ctx, tick, x, y, look = 'plain')   왼쪽으로 나는 익룡. (x, y)는 판정 상자(48x12)의 왼쪽 위
- *     look  storm은 새 공격 체험판의 번개 익룡, ghost는 그 잔상
+ *     look  storm은 tard의 특수 공격인 번개 익룡, ghost는 그 잔상
  */
 const Pterosaur = (() => {
     'use strict';
