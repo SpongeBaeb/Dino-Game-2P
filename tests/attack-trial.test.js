@@ -52,8 +52,19 @@ test('튀는 불덩이는 높게 오면 가만히, 낮게 오면 뛰어서 피�
     for (const [, windows] of results) assert.ok(windows >= 15);
 });
 
-test('속임수에는 맞지 않는다', () => {
-    assert.equal(survives(playing('feint'), () => {}), true);
+test('깨지는 얼음은 가만히 있거나 숙이거나 너무 일찍 뛰면 맞고, 깨진 뒤에 뛰면 넘는다', () => {
+    for (const roundTick of [0, 1800, 3300]) {
+        const make = () => { const m = playing('doux'); m.roundTick = roundTick; return m; };
+        const watch = make();
+        for (const action of ['down', 'up', 'release']) G.input(watch, 'p2', action);
+        let broke = 0;
+        while (!watch.obstacles[0].broken) { G.step(watch); broke++; }
+        assert.equal(survives(make(), () => {}), false);
+        assert.equal(survives(make(), slide), false);
+        const windows = ANY.filter(t => survives(make(), jumpAt(t)));
+        assert.ok(windows.length >= 12 && windows[0] >= broke - 6, `${broke} ${windows}`);
+        assert.ok(windows[windows.length - 1] - broke >= 28, '깨진 것을 보고 뛸 시간이 있어야 합니다');
+    }
 });
 
 test('공룡마다 하나씩 쓸 때는 벽 뒤의 불덩이가 0.5초 뒤부터 나간다', () => {

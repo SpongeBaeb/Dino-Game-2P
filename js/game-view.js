@@ -237,7 +237,7 @@ const GameView = (() => {
             roundTick: match.roundTick + (playing ? part : 0),
             runner: playing ? float(match.runner) : match.runner,
             attacker: playing ? float(match.attacker) : match.attacker,
-            obstacles: playing ? match.obstacles.map(o => ({ ...o, x: o.x - GameRules.obstacleSpeed(match, o) * part, y: o.y + (o.vy || 0) * part })) : match.obstacles
+            obstacles: playing ? match.obstacles.map(o => ({ ...o, x: o.x - (o.hanging ? 0 : GameRules.obstacleSpeed(match, o) * part), y: o.y + (o.vy || 0) * part })) : match.obstacles
         };
     }
 
@@ -948,16 +948,16 @@ const GameView = (() => {
                 TrialArt.magma(ctx, tick, at(o.x)[0], H - o.y - o.h / 2, before([2, 3, 4, 5, 6, 7], at), calm.matches ? 0 : low);
                 return true;
             }
-            if (!o.fizzled) return false;
-            TrialArt.shatter(ctx, o.fizzled, x + o.w / 2, H - o.y - o.h / 2, floor, flip);
+            if (!o.broken) return false; // 깨지기 전의 얼음은 보통 투사체와 똑같이 보입니다
+            if (o.broken < 34) TrialArt.shatter(ctx, o.broken, screen(o.brokeAt + R.FIRE_W / 2), H - R.FIRE_Y - R.FIRE_H / 2);
+            TrialArt.shards(ctx, tick, x, H - o.y, o.w, o.h, flip, o.y <= R.GROUND_Y);
             return true;
         }
 
         function drawObstacles(match, info) {
             const spent = struck(match);
             const drift = spent ? slowTicks(match) : 0;
-            const order = match.obstacles.slice().sort((a, b) => Boolean(b.fizzled) - Boolean(a.fizzled)); // 깨진 조각이 다음 공격을 가리지 않게 먼저 그립니다
-            for (const o of order) {
+            for (const o of match.obstacles) {
                 if (o === spent && o.kind !== 'swoop' && o.kind !== 'puddle') continue; // 익룡과 웅덩이는 터지지 않고 그대로 지나갑니다
                 const x = GameRules.screenX(match, o.x - GameRules.obstacleSpeed(match, o) * drift, o.w);
                 if (o.type === 'bullet') {

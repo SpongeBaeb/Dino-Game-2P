@@ -44,13 +44,13 @@
     /** 상대 공룡 foe의 특수 공격을 피하는 수업. firstId는 튀는 마그마가 처음에 낮게, 다음에 높게 오게 합니다 */
     const dodge = (foe, how, more) => ({ id: `dodge-${foe}`, role: 'runner', foe, word: GameRules.OWN[foe].name, how, goal: 1, script: SPECIAL, ...more });
     const withSpecials = char => {
-        const own = { id: 'special', role: 'attacker', keys: ['up'], chord: true, word: GameRules.OWN[char].name, how: '벽 키를 누른 채 불덩이 키', goal: 2, made: o => o.kind === GameRules.BY_CHAR[char] };
+        const own = { id: 'special', role: 'attacker', keys: ['up'], chord: true, word: GameRules.OWN[char].name, how: '벽 키를 누른 채 불덩이 키', goal: 2, made: o => o.kind === GameRules.BY_CHAR[char] && !o.broken };
         return LESSONS.flatMap(lesson => lesson.id === 'drop' ? [
             lesson,
             dodge('tard', '꾹 숙이기', { keys: ['down'], hold: true }),
             dodge('vita', '뛰고, 공중에서 한 번 더', { keys: ['up'], twice: true }),
             dodge('mort', '낮으면 점프, 높으면 가만히', { keys: ['up'], goal: 2, firstId: 4 }),
-            dodge('doux', '코앞에서 깨지는 가짜. 가만히!', { keys: [] })
+            dodge('doux', '기다렸다가, 깨지면 점프', { keys: ['up'] })
         ] : lesson.id === 'big' ? [lesson, own] : [lesson]);
     };
 
@@ -116,7 +116,7 @@
                 return runner.jumps === 1 && runner.vy <= -2 ? 'up' : null;
             }
             if (next.kind === 'bounce') return !GameRules.highBounce(next) && grounded && over <= 25 && over > 10 ? 'up' : null;
-            if (next.kind === 'feint') return null;
+            if (next.kind === 'feint') return next.broken && grounded && front <= 12 && front > 2 ? 'up' : null;
             if (next.type === 'bullet') {
                 if (runner.sliding) return null;
                 if (id === 'drop' && !grounded) return 'down';
@@ -133,7 +133,7 @@
         function still() {
             if (!assisted || !learning() || lesson().role !== 'runner') return false;
             const next = match.obstacles.find(o => !o.passed);
-            return Boolean(next) && match.runner.y <= R.GROUND_Y && next.x < R.WORLD_WIDTH * .6 && (next.kind === 'feint' || next.kind === 'bounce' && GameRules.highBounce(next));
+            return Boolean(next) && match.runner.y <= R.GROUND_Y && next.x < R.WORLD_WIDTH * .6 && (next.kind === 'feint' && !next.broken || next.kind === 'bounce' && GameRules.highBounce(next));
         }
 
         function input(action) {
@@ -141,7 +141,6 @@
             const airborne = match.runner.y > R.GROUND_Y;
             GameRules.input(match, 'p1', action);
             if (lesson().role === 'runner' && action === 'down' && airborne) dropped = true;
-            if (lesson().foe === 'doux' && action !== 'release' && match.obstacles.length) clean = false; // 속아서 움직였습니다
         }
 
         /** 한 틱. 시간이 멈춰 있었으면 false */

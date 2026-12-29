@@ -9,7 +9,8 @@
  *   TrialArt.cloud(ctx, age, x, y)                     익룡이 나온 먹구름
  *   TrialArt.puddle(ctx, tick, x, floor, w, h, flip)   흘러가는 독 웅덩이. floor = 바닥
  *   TrialArt.pour(ctx, tick, from, to)                 입에서 웅덩이로 쏟아지는 독. from, to = [x, y]
- *   TrialArt.shatter(ctx, age, x, y, floor, flip)      얼음 송곳이 산산이 깨지는 모습
+ *   TrialArt.shatter(ctx, age, x, y)                   얼음 송곳이 깨지는 순간의 서리꽃과 눈가루
+ *   TrialArt.shards(ctx, tick, x, bottom, w, h, flip, sliding)  깨진 뒤 땅을 쓸고 오는 얼음 조각. 맞는 범위와 크기가 같습니다
  * 깨지는 얼음은 깨지기 전까지 보통 얼음 송곳과 똑같이 보여야 합니다. 쏘는 순간에도 다른 효과를 넣지 마세요.
  */
 const TrialArt = (() => {
@@ -229,13 +230,12 @@ const TrialArt = (() => {
     }
 
     const ICE = { edge: '#2a63b8', dark: '#6cc4f5', base: '#b8ecff', shine: '#ffffff' };
-    /** 하얗게 번쩍이며 서리꽃이 피고, 결정 조각이 사방으로 튀었다가 땅에 떨어집니다. 눈가루가 천천히 내려앉습니다 */
-    function shatter(ctx, age, x, y, floor, flip) {
-        const way = flip ? 1 : -1;
+    /** 하얗게 번쩍이며 서리꽃이 피고 눈가루가 내려앉습니다. 맞는 조각은 shards가 따로 그립니다 */
+    function shatter(ctx, age, x, y) {
         ctx.save();
-        if (age < 12) { // 서리꽃: 여섯 갈래와 곁가지
-            const p = age / 12, far = 12 + 26 * Math.sqrt(p);
-            glow(ctx, x, y, ICE.base, 24 + age * 3, .8 * (1 - p));
+        if (age < 14) { // 서리꽃: 여섯 갈래와 곁가지
+            const p = age / 14, far = 14 + 28 * Math.sqrt(p);
+            glow(ctx, x, y, ICE.base, 26 + age * 3, .8 * (1 - p));
             ctx.globalAlpha = Math.min(1, 2 * (1 - p));
             for (const [color, size] of [[ICE.edge, 3], [ICE.shine, 1]]) for (let n = 0; n < 6; n++) {
                 const angle = n / 6 * Math.PI * 2 + Math.PI / 6;
@@ -245,21 +245,7 @@ const TrialArt = (() => {
                 }
             }
         }
-        ctx.globalAlpha = 1;
-        const dots = [];
-        const gone = age > 28 && Math.floor(age / 2) % 2; // 사라지기 전에 깜박입니다
-        for (let n = 0; n < 9 && !gone; n++) { // 결정 조각. 위쪽 부채꼴로 튀고, 앞으로 조금 쏠립니다
-            const aim = Math.PI * (.04 + .92 * n / 8), power = 1.7 + noise(n, 4.1) * 1.3;
-            const cx = x + Math.cos(aim) * (6 + power * age) + way * age * .3, land = floor - DOT * 2;
-            const fall = y - Math.sin(aim) * (4 + power * age) + .11 * age * age, down = fall >= land, cy = Math.min(land, fall);
-            const long = 2 + n % 3, wide = n % 3 ? 2 : 1, angle = down ? 0 : aim + age * .16 * (n % 2 ? 1 : -1), cos = Math.cos(angle), sin = Math.sin(angle);
-            for (let k = -long; k <= long; k++) {
-                const half = Math.floor(wide * (1 - Math.abs(k) / (long + .5)) + .5);
-                for (let q = -half; q <= half; q++) dots.push([cx + (k * cos - q * sin) * DOT, cy + (k * sin + q * cos) * DOT, q < 0 ? ICE.shine : q ? ICE.dark : ICE.base]);
-            }
-        }
-        for (const [dx, dy] of dots) dotAt(ctx, dx, dy, ICE.edge, 3); // 테두리를 먼저 다 깔고 그 위에 얼음을 칠합니다
-        for (const [dx, dy, color] of dots) dotAt(ctx, dx, dy, color, 1.35);
+        ctx.globalAlpha = Math.max(0, 1 - age / 34);
         for (let n = 0; n < 16; n++) { // 반짝이는 눈가루
             if ((Math.floor(age / 3) + n) % 4 === 0) continue;
             dotAt(ctx, x + (noise(n, 6.6) - .5) * (34 + age * 3.4), y - 10 + (noise(n, 1.7) - .5) * 52 + age * .6, n % 3 ? ICE.shine : ICE.base, n % 5 ? 1 : 2);
@@ -267,5 +253,39 @@ const TrialArt = (() => {
         ctx.restore();
     }
 
-    return { magma, landing, storm, cloud, puddle, pour, shatter };
+    /** 앞으로 기운 결정들. 떨어지는 동안은 흔들리고, 땅에서는 서릿발을 남기며 미끄러집니다 */
+    const SPIKES = [[2, 5, 4], [6, 9, 5], [11, 6, 4], [14, 8, 4]]; // [밑동의 칸, 높이(칸), 밑동의 너비(칸)]
+    function shards(ctx, tick, x, bottom, w, h, flip, sliding) {
+        const columns = Math.round(w / DOT), rows = Math.round(h / DOT), cells = new Map();
+        const put = (cx, cy, color) => { if (cx >= 0 && cx < columns && cy >= 0 && cy < rows) cells.set(cy * 100 + cx, color); };
+        for (const [left, high, wide] of SPIKES) for (let row = 0; row < high; row++) {
+            const width = Math.max(1, Math.round(wide * (1 - row / high))), lean = left - Math.round(row * .35);
+            for (let k = 0; k < width; k++) put(lean + k, row, k === 0 ? ICE.shine : k < width / 2 ? ICE.base : ICE.dark);
+        }
+        const glint = Math.floor(tick / 3) % 26; // 결정을 훑고 지나가는 빛
+        ctx.save();
+        ctx.translate(flip ? x + w : x, bottom - (sliding ? 0 : Math.round(noise(Math.floor(tick / 2), 3.3) * 2) * DOT / 2));
+        if (flip) ctx.scale(-1, 1);
+        const dot = (cx, cy, color, grow = 0) => {
+            ctx.fillStyle = color;
+            ctx.fillRect(cx * DOT - grow, -(cy + 1) * DOT - grow, DOT + .3 + grow * 2, DOT + .3 + grow * 2);
+        };
+        if (sliding) {
+            ctx.globalAlpha = .5; // 지나온 자리의 서릿발
+            for (let i = 0; i < 9; i++) dot(columns + i * 2, 0, i % 2 ? ICE.shine : ICE.base);
+            ctx.globalAlpha = 1;
+        }
+        for (const key of cells.keys()) dot(key % 100, Math.floor(key / 100), ICE.edge, DOT);
+        for (const [key, color] of cells) {
+            const cx = key % 100, cy = Math.floor(key / 100);
+            dot(cx, cy, cx + cy === glint ? ICE.shine : color);
+        }
+        if (sliding) for (let n = 0; n < 7; n++) { // 앞에서 튀는 얼음 가루
+            const age = (tick / 13 + n / 7) % 1;
+            dot(-1 - age * (2 + n % 3) + (n % 2 ? 0 : 8 + n * 2), age * 11 * (1 - age) * 1.6, n % 3 ? ICE.shine : ICE.base);
+        }
+        ctx.restore();
+    }
+
+    return { magma, landing, storm, cloud, puddle, pour, shatter, shards };
 })();

@@ -103,12 +103,10 @@ test('특수 공격 수업: 시키는 대로만 하면 네 공룡의 특수 공�
     assert.strictEqual(chars.p2, 'doux');
 });
 
-test('특수 공격 수업: 속임수에 속아 움직이면 다시 하고, 내 공룡의 특수 공격을 쏘면 넘어간다', () => {
+test('특수 공격 수업: 내 공룡의 특수 공격을 쏘면 넘어간다', () => {
     for (const char of ['mort', 'doux', 'tard', 'vita']) {
         const course = trialTutorial().create({ chars: { p1: char, p2: 'doux' }, specials: true, from: 'dodge-doux' });
-        run(course, 'dodge-doux', every(50, [0, 'up']), 20);
-        assert.strictEqual(course.look().done, 0);
-        run(course, 'dodge-doux', () => {}, 20);
+        run(course, 'dodge-doux', obedient(), 20);
         assert.strictEqual(course.look().lesson.id, 'fire');
         run(course, 'fire', every(60, [0, 'up']));
         run(course, 'wall', every(90, [0, 'down'], [8, 'release']));
