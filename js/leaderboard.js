@@ -1,4 +1,4 @@
-/** 리더보드 화면: 1~3위는 시상대, 4~10위는 표에 보여줍니다. */
+/** 리더보드 화면: 1~3위는 시상대, 4~10위는 표에 보여줍니다. 내가 그 밖이면 표 맨 아래에 내 줄을 붙입니다. */
 (() => {
     const { el, tierEmblem, podiumSpot } = Stage;
     const table = document.querySelector('#board table');
@@ -31,6 +31,21 @@
         return row;
     }
 
+    /** 4~10위 표에 없는 내 줄을 표 아래에 붙입니다. 못 불러와도 순위표는 그대로 보여 줍니다. */
+    async function addMyRow() {
+        try {
+            const res = await fetch('/api/leaderboard/mmr/me', { headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } });
+            if (!res.ok) return; // 로그인한 지 오래됐습니다
+            const { me } = await res.json();
+            if (!me || me.rank <= 10) return;
+            const row = tableRow(me, me.rank);
+            row.classList.add('me', 'mine-below');
+            rows.append(row);
+        } catch (err) {
+            console.error('Failed to fetch my rank:', err);
+        }
+    }
+
     async function load() {
         showNotice('Loading...');
         try {
@@ -46,6 +61,7 @@
             else {
                 notice.hidden = true;
                 table.hidden = false;
+                if (myName && !leaderboard.some(user => user.username === myName)) addMyRow();
             }
         } catch (err) {
             console.error('Failed to fetch leaderboard:', err);

@@ -43,6 +43,7 @@ function cleanSkins(skins) {
 /**
  * authenticate(auth): 접속할 때 보낸 { token } 또는 { guest: 닉네임, key }로 { userId, username, mmr, guest, needsTutorial }를 돌려주거나 Error를 던집니다.
  * saveResult({ p1, p2, winner, seconds }): 결과를 저장하고 { p1: { mmr, games }, p2: { mmr, games } }를 돌려줍니다. 새 MMR과, 이 경기까지 저장한 경기 수입니다.
+ * 결과 화면에 그대로 보낼 순위 standing(standing.js)도 함께 담을 수 있습니다.
  */
 function attachLobby(io, {
     authenticate, saveResult,
@@ -305,6 +306,7 @@ function attachLobby(io, {
                 winner, reason: match.endReason, scores: match.scores,
                 mmr: { before: before[player], after: users[player].mmr },
                 saved: after !== null,
+                standing: after && after[player].standing || null,
                 friendly: room.friendly, again,
                 placement: after && after[player].games <= PLACEMENT_GAMES ? { game: after[player].games, of: PLACEMENT_GAMES } : null
             });

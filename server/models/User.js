@@ -1,6 +1,11 @@
 const db = require('../config/db');
 const bcrypt = require('bcryptjs');
 
+// 순위표에 나오는 사람 가운데 u보다 앞선 사람 수 + 1. getTopMMR의 차례와 같습니다
+const RANK = `(SELECT COUNT(*)::int + 1 FROM users o
+                    WHERE NOT o.is_hidden AND o.is_banned IS NOT TRUE
+                        AND (o.mmr > u.mmr OR (o.mmr = u.mmr AND o.created_at < u.created_at)))`;
+
 const User = {
     // Create new user
     async create(username, email, password) {
@@ -78,21 +83,29 @@ const User = {
     },
 
     // Get Top MMR Users
-    async getTopMMR(limit = 10) {
+    async getTopMMR(limit = 10, offset = 0) {
         const result = await db.query(
-            'SELECT username, mmr, look FROM users WHERE NOT is_hidden AND is_banned IS NOT TRUE ORDER BY mmr DESC, created_at LIMIT $1',
-            [limit]
+            'SELECT username, mmr, look FROM users WHERE NOT is_hidden AND is_banned IS NOT TRUE ORDER BY mmr DESC, created_at LIMIT $1 OFFSET $2',
+            [limit, offset]
         );
         return result.rows;
+    },
+
+    // 순위표에서 이 사람의 줄. 숨긴 사람과 차단된 사람은 null
+    async getStanding(userId) {
+        const result = await db.query(
+            `SELECT u.username, u.mmr, u.look, ${RANK} AS rank FROM users u
+            WHERE u.id = $1 AND NOT u.is_hidden AND u.is_banned IS NOT TRUE`,
+            [userId]
+        );
+        return result.rows[0] || null;
     },
 
     // 꾸미기와, 잠금 조건을 따질 기록
     async getProfile(userId) {
         const result = await db.query(
             `SELECT u.username, u.look, u.mmr,
-                (SELECT COUNT(*)::int + 1 FROM users o
-                    WHERE NOT o.is_hidden AND o.is_banned IS NOT TRUE
-                        AND (o.mmr > u.mmr OR (o.mmr = u.mmr AND o.created_at < u.created_at))) AS rank,
+                ${RANK} AS rank,
                 (SELECT COUNT(*)::int FROM match_history WHERE u.id IN (player1_id, player2_id)) AS matches,
                 (SELECT COUNT(*)::int FROM match_history WHERE winner_id = u.id) AS wins
             FROM users u WHERE u.id = $1`,

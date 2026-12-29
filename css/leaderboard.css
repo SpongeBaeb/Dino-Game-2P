@@ -61,6 +61,12 @@ tr.me > * {
     color: var(--ink);
 }
 
+/* 10위 밖인 내 줄: 위의 줄과 이어지는 순위가 아니라서 사이를 띄웁니다 */
+tr.mine-below > * {
+    border-top: 8px solid var(--panel-dark);
+    height: 62px;
+}
+
 .mini-flag {
     width: 36px;
     height: 21px;
