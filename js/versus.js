@@ -8,9 +8,9 @@
  *     stage  { dino(id, x, floor, scale, frame, bite), meat(id, x, y, scale, angle), mouth(id, frame) }
  *            공룡과 고기를 그리는 도구. mouth는 발밑에서 잰 입의 자리
  *
- *            marks가 { p1: '나' }나 { p1: 'P1', p2: 'P2' }이면 그 공룡 옆에 누구 것인지 가리키는 꼬리표가 붙습니다
+ *            arrows는 화살표로 가리킬 사람들. 한 화면에 내 공룡이 하나면 [나], 둘이 하면 ['p1', 'p2']
  *
- *   Versus.mark(ctx, id, label, x, y, side)   그 꼬리표. (x, y)는 화살표 끝이고 side는 끝에서 본 이름의 자리('up' | 'left' | 'right')
+ *   Versus.arrow(ctx, info, id, x, y, tick, dot, turn)   (x, y)를 가리키며 둥둥 뜨는 작은 화살표. dot은 도트 한 칸의 크기, turn은 돌리는 각도
  *   Versus.keyRow(ctx, labels, x, y, down)   같은 키캡을 튜토리얼에서도 씁니다. 너비는 Versus.rowWidth(labels). down은 배열이면 키마다 따로입니다
  *   Versus.chord(keys)                       벽 키를 누른 채 불덩이 키를 누르는 특수 공격의 labels
  *
@@ -214,28 +214,41 @@ const Versus = (() => {
         return running ? `${record}점을 넘으면 승리` : `${record}점이 되기 전에 맞히면 승리`;
     }
 
-    /** 누구의 공룡인지 가리키는 꼬리표. "나"는 양쪽 판의 색과 구별되는 노란색, P1과 P2는 그 사람의 색입니다 */
-    function mark(ctx, id, label, x, y, side) {
-        const mine = label === '나', h = 34, w = mine ? 40 : 48, tip = 4;
-        const middle = { up: [0, -tip * 4 - h / 2], left: [-tip * 4 - w / 2, 0], right: [tip * 4 + w / 2, 0] }[side];
-        const color = mine ? YELLOW : SIDE[id];
-        const box = (cx, cy, bw, bh) => ctx.fillRect(cx - bw / 2, cy - bh / 2, bw, bh);
-        const shape = edge => { // 네모와, 끝으로 갈수록 좁아지는 도트 계단
-            box(...middle, w + edge * 2, h);
-            box(...middle, w, h + edge * 2);
-            for (let i = 0; i < 4; i++) {
-                const at = tip * (i + .5), wide = tip * (i * 2 + 1) + edge * 2, long = tip + edge * 2;
-                if (side === 'up') box(0, -at, wide, long);
-                else box(side === 'left' ? -at : at, 0, long, wide);
-            }
-        };
+    // 화살표 도트. #은 테두리, o는 몸, +는 밝은 쪽
+    const ARROW = [
+        '..#####..',
+        '..#+oo#..',
+        '..#+oo#..',
+        '###+oo###',
+        '#++ooooo#',
+        '.#+oooo#.',
+        '..#+oo#..',
+        '...#o#...',
+        '....#....'
+    ];
+    const ARROW_COLORS = { mine: [YELLOW, '#fff3b0'], p1: ['#4aa8ff', '#c4e4ff'], p2: ['#ff6b4d', '#ffd0c2'] };
+    const arrows = {};
+    function arrowImage(kind) { // 한 장으로 구워 두어야 크기를 바꿔 그려도 도트 사이에 금이 가지 않습니다
+        if (arrows[kind]) return arrows[kind];
+        const image = arrows[kind] = document.createElement('canvas');
+        image.width = image.height = ARROW.length;
+        const c = image.getContext('2d'), [body, light] = ARROW_COLORS[kind];
+        ARROW.forEach((row, y) => [...row].forEach((dot, x) => {
+            if (dot === '.') return;
+            c.fillStyle = { '#': INK, o: body, '+': light }[dot];
+            c.fillRect(x, y, 1, 1);
+        }));
+        return image;
+    }
+
+    /** 공룡을 가리키며 둥둥 뜨는 작은 화살표. 내 것은 노란색이고, 둘이 할 때는 P1 파랑, P2 빨강입니다 */
+    function arrow(ctx, info, id, x, y, tick, dot, turn = 0) {
+        const size = ARROW.length * dot, lift = calm.matches ? 0 : 5 + 5 * Math.sin(tick / 8);
         ctx.save();
+        ctx.imageSmoothingEnabled = false;
         ctx.translate(x, y);
-        ctx.fillStyle = INK;
-        shape(3);
-        ctx.fillStyle = color;
-        shape(0);
-        text(ctx, label, middle[0], middle[1] + 1, mine ? 26 : 23, mine ? INK : '#fff');
+        ctx.rotate(turn);
+        ctx.drawImage(arrowImage(info.arrows.length === 1 ? 'mine' : id), -size / 2, -size - lift, size, size);
         ctx.restore();
     }
 
@@ -270,9 +283,10 @@ const Versus = (() => {
             if (info.keys && info.keys[id]) actions(ctx, ACTIONS[GameRules.roleOf(match, id)], info.chars[id], info.keys[id], cx, tick % LOOP);
             if (match.special && info.keys && info.keys[id]) special(ctx, match, info, id, cx, tick % LOOP);
             stage.dino(id, at.x, at.floor, at.scale, frame, flight === 1 ? id === holder : flight === 0 && id === chaser);
-            if (info.marks && info.marks[id]) { // 등 뒤에 둡니다. 앞에는 입에 문 고기가, 위에는 조작 키 안내가 있습니다
-                const nudge = calm.matches ? 0 : Math.round(2 + 2 * Math.sin(tick / 6)) * 2, back = id === 'p1' ? -1 : 1;
-                mark(ctx, id, info.marks[id], at.x + back * (at.scale * 22.5 + nudge), at.floor - at.scale * 18, id === 'p1' ? 'left' : 'right');
+            if (info.arrows && info.arrows.includes(id)) {
+                const back = id === 'p1' ? -1 : 1; // 특수 공격 안내가 있으면 머리 위가 좁아 등 뒤에서 가리킵니다
+                if (match.special) arrow(ctx, info, id, at.x + back * at.scale * 23, at.floor - at.scale * 20, match.tick, 3.5, back * Math.PI / 2);
+                else arrow(ctx, info, id, at.x, at.floor - at.scale * 44, match.tick, 3.5);
             }
             ctx.restore();
         }
@@ -289,5 +303,5 @@ const Versus = (() => {
         count(ctx, tick);
     }
 
-    return { draw, mark, touchLabel, keyRow, chord, rowWidth };
+    return { draw, arrow, touchLabel, keyRow, chord, rowWidth };
 })();

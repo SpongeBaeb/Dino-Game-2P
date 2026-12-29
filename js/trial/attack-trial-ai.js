@@ -118,7 +118,7 @@
                 if (G.roleOf(match, player) === 'runner') return runner(match);
                 const actions = attacker.think(match);
                 if (actions[0] !== 'up' || !match.special || rng() >= specialRate) return actions;
-                return match.attacker.stamina >= G.SPECIALS[G.kindNow(match)].cost ? SPECIAL : actions;
+                return G.canSpecial(match) ? SPECIAL : actions; // 아직 못 쓰는데 누르면 작은 벽이 대신 나갑니다
             }
         };
     }
