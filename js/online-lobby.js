@@ -1,7 +1,7 @@
 /**
  * 온라인 대전의 로비 화면: 손님 닉네임 정하기, 첫 화면, 방 만들고 기다리기, 코드로 들어가기, 상대 찾기, 친구가 들어온 장면
  *
- *   const lobby = OnlineLobby.create(view, { onHost, onJoin(code), onFind, onLogin, onGuest(name), onPractice, onCancel, onMenu, onLeave });
+ *   const lobby = OnlineLobby.create(view, { onHost, onJoin(code), onFind, onLogin, onGuest(name), onPractice, onBoard, onCancel, onMenu, onLeave });
  *   lobby.entry({ name, message }); // 로그인하지 않은 사람의 첫 화면
  *   lobby.home({ name, rating, emblem, guest, locked, status }); // emblem: 등급 그림의 주소. 손님은 없습니다. locked: 튜토리얼을 마치지 않아 랭크가 잠긴 사람
  *
@@ -76,7 +76,7 @@ const OnlineLobby = (() => {
         }
     }
 
-    function create(view, { onHost, onJoin, onFind, onLogin, onGuest, onPractice, onCancel, onMenu, onLeave }) {
+    function create(view, { onHost, onJoin, onFind, onLogin, onGuest, onPractice, onBoard, onCancel, onMenu, onLeave }) {
         let joining = null; // 코드 입력 화면이 열려 있을 때만 있습니다
 
         function show(title, corner, actors, ...content) {
@@ -86,6 +86,9 @@ const OnlineLobby = (() => {
             view.showOverlay('online-lobby', scene, el('h1', '', title),
                 corner.menu ? GameView.menuButton('corner', corner.onClick) : button('corner', corner.onClick, corner.label), ...content.filter(Boolean));
         }
+
+        /** 오른쪽 위에서 메인 메뉴 왼쪽으로 늘어서는 버튼. place는 second나 third입니다 */
+        const boardButton = place => button(`corner ${place}`, onBoard, '리더보드');
 
         const menuButton = (className, title, note, onClick) =>
             button(`menu ${className}`, onClick, el('strong', '', title), el('small', '', note));
@@ -102,7 +105,7 @@ const OnlineLobby = (() => {
             const enter = button('primary wide', () => {}, '친구와 놀기');
             enter.type = 'submit';
             const form = el('form', 'card slim', el('p', '', '가입하지 않아도 친구와 놀 수 있어요'), input, enter,
-                el('p', `note ${message ? 'wrong' : ''}`, message || '로그인하면 랭크 경기도 할 수 있어요'),
+                el('p', `note ${message ? 'wrong' : ''}`, message || '로그인하면 랭크 게임도 할 수 있어요'),
                 button('quiet wide', onLogin, '로그인'));
             const render = () => { enter.disabled = !input.value.trim(); };
             input.addEventListener('input', render);
@@ -111,7 +114,7 @@ const OnlineLobby = (() => {
                 onGuest(input.value.trim());
             });
             show('온라인 대결', { menu: true, onClick: onMenu },
-                [meat('middle'), dino('doux', 'left').node, dino('mort', 'right flip').node], form);
+                [meat('middle'), dino('doux', 'left').node, dino('mort', 'right flip').node], form, boardButton('second'));
             render();
             if (!view.touched()) input.focus(); // 휴대폰에서는 화면 키보드가 버튼을 가리므로, 누를 때만 엽니다
         }
@@ -131,7 +134,8 @@ const OnlineLobby = (() => {
                         : locked ? menuButton('', '랭크 게임', '먼저 랭크 연습을 끝내야 해요', onPractice)
                         : menuButton('', '랭크 게임', '비슷한 실력과 겨루고 등급을 올려요', onFind),
                     info),
-                locked ? null : button('corner practice', onPractice, '랭크 연습'));
+                locked ? null : button('corner second', onPractice, '랭크 연습'),
+                boardButton(locked ? 'second' : 'third'));
         }
 
         function hosting(code) {

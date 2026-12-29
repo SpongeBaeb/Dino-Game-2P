@@ -1,6 +1,8 @@
 /** 꾸미기 화면: 고르는 즉시 시상대에 미리 보이고, Save를 눌러야 계정에 저장됩니다. */
 (() => {
     const { el, podiumSpot } = Stage;
+    if (new URLSearchParams(location.search).get('from') === 'online') // 온라인 화면에서 시작했으면 리더보드가 그리로 돌아가는 길을 잃지 않게 합니다
+        document.querySelector('nav a[href="leaderboard.html"]').search = '?from=online';
     const NAMES = { flagColor: 'Color', flagSymbol: 'Symbol', title: 'Title' };
     // 단추 안을 채우는 방법
     const DRAW = {
