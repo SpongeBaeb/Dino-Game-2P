@@ -1,12 +1,18 @@
-"""DinoJam 3D podium. Run: python podium.py OUT_DIR ASSETS_DIR [scale_percent] [samples]"""
+"""DinoJam 3D podium. Run: python podium.py OUT_DIR ASSETS_DIR [scale_percent] [samples] [night|ground]
+or, without the bpy module: blender -b --factory-startup -P podium.py -- OUT_DIR ASSETS_DIR ...
+night = lit by the volcano. ground = night, plus the grass and lava streams of ground.py in one wide picture
+(assets/podium_ground.webp was made with: 150 192 ground)."""
 import bpy, bmesh, math, sys, json
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
+import os
+if '--' in sys.argv: sys.argv = ['podium.py'] + sys.argv[sys.argv.index('--') + 1:]
 OUT, ASSETS = sys.argv[1], sys.argv[2]
 PCT = int(sys.argv[3]) if len(sys.argv) > 3 else 200
 SAMPLES = int(sys.argv[4]) if len(sys.argv) > 4 else 96
-NIGHT = len(sys.argv) > 5 and sys.argv[5] == 'night'   # lit by the volcano, with lava in the plinth
-NAME = 'podium3d_night' if NIGHT else 'podium3d'
+GROUND = len(sys.argv) > 5 and sys.argv[5] == 'ground'
+NIGHT = GROUND or len(sys.argv) > 5 and sys.argv[5] == 'night'   # lit by the volcano, with lava in the plinth
+NAME = 'podium_ground' if GROUND else 'podium3d_night' if NIGHT else 'podium3d'
 W, H = 600, 560            # css px covered by the picture, 100 px = 1 unit
 TILT = math.radians(16)
 
@@ -154,6 +160,12 @@ S.view_settings.view_transform = 'Khronos PBR Neutral'
 S.render.resolution_x, S.render.resolution_y, S.render.resolution_percentage = W, H, PCT
 S.render.image_settings.file_format = 'PNG'; S.render.image_settings.color_mode = 'RGBA'
 S.render.filepath = OUT + '/' + NAME + '.png'
+if GROUND:
+    exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ground.py'), encoding='utf8').read())
+    bpy.context.view_layer.update()
+    bpy.ops.render.render(write_still=True)
+    sys.exit()
+
 bpy.context.view_layer.update()
 px = {}
 for k, v in anchors.items():

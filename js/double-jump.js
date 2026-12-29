@@ -1,5 +1,5 @@
 /**
- * 공룡마다 다른 더블 점프. 모습만 다르고 높이, 시간, 맞는 범위는 네 마리 모두 같습니다(규칙은 game-rules.js).
+ * 공룡마다 다른 더블 점프. 뛰는 높이와 시간은 공룡의 능력치(game-rules.js의 TRAITS)를 따릅니다.
  *   mort 불방귀 로켓   doux 얼음 발판   tard 번개 도약   vita 독가스 공중제비
  *
  *   DoubleJump.age(runner)                        두 번째로 뛴 뒤 지난 틱. 두 번째 점프 중이 아니면 -1
@@ -34,13 +34,17 @@
     // ---------- 때와 몸짓 ----------
 
     function age(runner) {
-        return runner.jumps === 2 && runner.y > R.GROUND_Y ? Math.max(0, (R.JUMP_SPEED - runner.vy) / R.GRAVITY) : -1;
+        const N = GameRules.numbersOf(runner);
+        return runner.jumps === 2 && runner.y > R.GROUND_Y ? Math.max(0, (N.JUMP_SPEED - runner.vy) / N.GRAVITY) : -1;
     }
 
     /** 뛴 뒤 t틱 동안 떠오르는 높이. GameRules.fall과 같은 셈입니다 */
-    function rise(t) { return R.JUMP_SPEED * t - R.GRAVITY * t * (t + 1) / 2; }
+    function rise(runner, t) {
+        const N = GameRules.numbersOf(runner);
+        return N.JUMP_SPEED * t - N.GRAVITY * t * (t + 1) / 2;
+    }
 
-    function launchHeight(runner) { return runner.y - rise(age(runner)); }
+    function launchHeight(runner) { return runner.y - rise(runner, age(runner)); }
 
     const POSES = {
         // 코를 치켜들고 길쭉하게 솟구칩니다
@@ -107,7 +111,7 @@
             // 날아간 길에 남는 연기. 뒤로 흩어집니다
             cloud([[0, 4.4], [0, 3.4], [2, 3.2], [5, 2.9], [8, 2.5], [11, 2.1]].map(([from, size], i) => {
                 const p = (t - from) / 20, far = 1 - (1 - clamp(p)) ** 2;
-                return [-6 - (i ? 7 : 11) * far, -rise(from) / DOT + 1 + 2 * far, size * swell(p)];
+                return [-6 - (i ? 7 : 11) * far, -rise({ char: 'mort' }, from) / DOT + 1 + 2 * far, size * swell(p)];
             }), SMOKE);
             if (t < 6) { // 점화
                 const r = [3, 5, 4][Math.floor(t / 2)];
@@ -178,7 +182,7 @@
             for (let i = 0; i < 6; i++) { // 사방으로 기는 정전기
                 const p = (t - 2 - i) / 13;
                 if (p <= 0 || p >= 1 || Math.floor(t + i) % 3 === 0) continue;
-                const x = -3 - 9 * p + i % 3 * 3, y = 2 - rise(i * 2) / DOT + (i % 2 ? 4 : -4) * p;
+                const x = -3 - 9 * p + i % 3 * 3, y = 2 - rise({ char: 'tard' }, i * 2) / DOT + (i % 2 ? 4 : -4) * p;
                 box(glow[1], x, y, 2);
                 box(glow[2], x + (i % 2 ? 2 : -1), y + 1, 1);
             }
@@ -228,7 +232,7 @@
             const p = (t - from - 2) / 9;
             if (p <= 0 || p >= 1) continue;
             ctx.globalAlpha = alpha * .6 * (1 - p);
-            ctx.drawImage(shadowOf(image), -32 - p * 8, -56 - rise(from), 64, 64);
+            ctx.drawImage(shadowOf(image), -32 - p * 8, -56 - rise({ char: 'tard' }, from), 64, 64);
         }
         ctx.globalAlpha = alpha;
     }

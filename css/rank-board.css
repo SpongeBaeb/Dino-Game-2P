@@ -1,0 +1,103 @@
+/* 랭크 경기 결과의 순위판(js/rank-board.js). --u는 css/game-view.css가 정한, 1280 너비 화면의 1px입니다 */
+.rank-board {
+    --row: calc(var(--u) * 42);
+    --good: #9dff6a;
+    --bad: #ff9d7a;
+    position: absolute;
+    left: calc(var(--u) * 752);
+    top: calc(var(--u) * 36);
+    width: calc(var(--u) * 484);
+    padding: calc(var(--u) * 16) calc(var(--u) * 20) calc(var(--u) * 18);
+    background: rgba(13, 17, 40, .88);
+    box-shadow: var(--edge);
+    font-size: calc(var(--u) * 22);
+    line-height: 1.2;
+    -webkit-text-stroke: .04em currentColor;
+    text-align: left;
+    cursor: pointer;
+    animation: rank-in .3s ease-out;
+}
+.rank-board.waiting { visibility: hidden; animation: none; }
+@keyframes rank-in { from { transform: translateY(calc(var(--u) * -520)); } }
+
+.rank-board .head { display: flex; align-items: center; gap: calc(var(--u) * 18); }
+.rank-board .badge { position: relative; flex: none; width: calc(var(--u) * 124); height: calc(var(--u) * 124); }
+.rank-board .emblem { position: relative; width: 100%; height: 100%; }
+.rank-board .words { flex: 1; min-width: 0; }
+.rank-board .tier { display: block; color: #ffd23f; font-size: calc(var(--u) * 34); }
+.rank-board .numbers { display: flex; align-items: baseline; gap: calc(var(--u) * 12); font-size: calc(var(--u) * 26); font-variant-numeric: tabular-nums; }
+.rank-board .gain { color: var(--good); }
+.rank-board .gain.down { color: var(--bad); }
+.rank-board .numbers .gain { visibility: hidden; }
+.rank-board .numbers .gain.shown { visibility: visible; animation: rank-pop .3s ease-out; }
+.rank-board .bar { height: calc(var(--u) * 14); margin: calc(var(--u) * 8) 0 calc(var(--u) * 5); background: #05070f; }
+.rank-board .bar i { display: block; height: 100%; background: #ffd23f; box-shadow: inset 0 calc(var(--u) * -5) 0 #c98a12; }
+.rank-board .next { color: #c9d2f2; font-size: calc(var(--u) * 19); }
+
+.rank-board .place { display: flex; align-items: baseline; gap: calc(var(--u) * 12); margin: calc(var(--u) * 12) 0 calc(var(--u) * 8); }
+.rank-board .place strong { color: #ffd23f; font-size: calc(var(--u) * 32); }
+.rank-board .place strong, .rank-board .place .gain { visibility: hidden; } /* 다 움직인 뒤에 알려 줍니다 */
+.rank-board.settled .place strong, .rank-board.settled .place .gain { visibility: visible; animation: rank-pop .3s ease-out; }
+@keyframes rank-pop { from { transform: scale(1.7); } }
+
+.rank-board .list { position: relative; height: calc(var(--row) * 5); overflow: hidden; background: rgba(5, 7, 15, .5); }
+.rank-board .line {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 12);
+    height: var(--row);
+    padding: 0 calc(var(--u) * 14);
+    border-bottom: calc(var(--u) * 2) solid #2e3660;
+    font-variant-numeric: tabular-nums;
+}
+.rank-board .line .rank { flex: none; min-width: calc(var(--u) * 48); color: #c9d2f2; }
+.rank-board .line .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-board .line.me { background: #ffd23f; color: var(--ink); border-color: #c98a12; }
+.rank-board .line.me .rank { color: inherit; }
+.rank-board.moving .line.me { box-shadow: 0 0 0 calc(var(--u) * 3) #fff6dc; }
+
+/* 승급: 점수가 차는 동안 엠블럼이 떨리다가, 빛살과 함께 새 엠블럼이 튀어나옵니다 */
+.rank-board.charging .emblem { animation: rank-shake .09s steps(2) infinite; }
+@keyframes rank-shake { from { transform: translateX(calc(var(--u) * -3)); } to { transform: translateX(calc(var(--u) * 3)); } }
+.rank-board.promoted .emblem { animation: rank-burst .6s cubic-bezier(.2, 2, .4, 1); }
+@keyframes rank-burst { from { transform: scale(2.1); filter: brightness(4); } }
+.rank-board.promoted .badge::before {
+    content: '';
+    position: absolute;
+    inset: calc(var(--u) * -26);
+    background: repeating-conic-gradient(#ffd23f 0 15deg, transparent 15deg 30deg);
+    -webkit-mask-image: radial-gradient(closest-side, #000 45%, transparent);
+    mask-image: radial-gradient(closest-side, #000 45%, transparent);
+    animation: rank-rays 9s linear infinite;
+}
+@keyframes rank-rays { to { transform: rotate(1turn); } }
+.rank-board .banner {
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--u) * -10);
+    padding: calc(var(--u) * 3) calc(var(--u) * 12);
+    background: #d13a25;
+    box-shadow: 0 calc(var(--u) * 4) 0 #8f2416;
+    font-size: calc(var(--u) * 24);
+    white-space: nowrap;
+    transform: translateX(-50%);
+    animation: rank-banner .35s .15s cubic-bezier(.2, 2, .4, 1) backwards;
+}
+@keyframes rank-banner { from { transform: translateX(-50%) scale(0); } }
+
+/* 휴대폰을 세워 들면 무대가 작아지므로, 무대 위의 빈자리에 크게 놓습니다 */
+@media (max-aspect-ratio: 3/5) {
+    .stage.touch .rank-board {
+        --u: min(100vw / 1280 * 2.35, ((100dvh - 56.25vw) / 2 - 28px) / 450);
+        left: 50%;
+        top: auto;
+        bottom: calc(100% + 14px);
+        margin-left: calc(var(--u) * -242);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rank-board, .rank-board *, .rank-board .badge::before { animation: none !important; }
+}

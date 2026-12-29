@@ -79,6 +79,7 @@
         function load() {
             const { tick, held } = match;
             Object.assign(match, GameRules.createMatch(), { tick, held, phase: 'playing', round: lesson().role === 'runner' ? 1 : 2 });
+            if (specials) match.chars = chars; // 새 장면을 만들며 비워진 것을 다시 적습니다
             if (match.round === 1) match.runner.sliding = held.p1;
             else match.scores.p1 = Number.MAX_SAFE_INTEGER; // 2라운드 주자가 기록을 넘어 끝나는 일이 없게 합니다
             bot = lesson().role === 'attacker' ? SingleAI.create(lesson().made ? DODGER : CLUMSY, { player: 'p2', rng }) : null;

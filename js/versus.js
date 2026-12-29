@@ -3,11 +3,14 @@
  *
  *   Versus.draw(ctx, match, info, stage)   게임 좌표(800x450)로 화면 전체에 그립니다
  *     info   { chars, names, keys, you, emblems }. emblems는 { p1: Image, p2: Image }이고 등급이 없는 쪽은 비웁니다.
- *            keys가 없는 쪽(온라인 상대, AI)은 역할과 공룡만 크게 나옵니다.
+ *            keys가 없는 쪽(온라인 상대, AI)은 역할과 공룡만 나옵니다.
  *            { p1: { up: ['W', '↑'], down: ['S', '↓'] } }처럼 이름의 배열이고 Settings.labels()가 만듭니다
  *     stage  { dino(id, x, floor, scale, frame, bite), meat(id, x, y, scale, angle), mouth(id, frame) }
  *            공룡과 고기를 그리는 도구. mouth는 발밑에서 잰 입의 자리
  *
+ *            arrows는 화살표로 가리킬 사람들. 한 화면에 내 공룡이 하나면 [나], 둘이 하면 ['p1', 'p2']
+ *
+ *   Versus.arrow(ctx, info, id, x, y, tick, dot, turn)   (x, y)를 가리키며 둥둥 뜨는 작은 화살표. dot은 도트 한 칸의 크기, turn은 돌리는 각도
  *   Versus.keyRow(ctx, labels, x, y, down)   같은 키캡을 튜토리얼에서도 씁니다. 너비는 Versus.rowWidth(labels). down은 배열이면 키마다 따로입니다
  *   Versus.chord(keys)                       벽 키를 누른 채 불덩이 키를 누르는 특수 공격의 labels
  *
@@ -211,6 +214,44 @@ const Versus = (() => {
         return running ? `${record}점을 넘으면 승리` : `${record}점이 되기 전에 맞히면 승리`;
     }
 
+    // 화살표 도트. #은 테두리, o는 몸, +는 밝은 쪽
+    const ARROW = [
+        '..#####..',
+        '..#+oo#..',
+        '..#+oo#..',
+        '###+oo###',
+        '#++ooooo#',
+        '.#+oooo#.',
+        '..#+oo#..',
+        '...#o#...',
+        '....#....'
+    ];
+    const ARROW_COLORS = { mine: [YELLOW, '#fff3b0'], p1: ['#4aa8ff', '#c4e4ff'], p2: ['#ff6b4d', '#ffd0c2'] };
+    const arrows = {};
+    function arrowImage(kind) { // 한 장으로 구워 두어야 크기를 바꿔 그려도 도트 사이에 금이 가지 않습니다
+        if (arrows[kind]) return arrows[kind];
+        const image = arrows[kind] = document.createElement('canvas');
+        image.width = image.height = ARROW.length;
+        const c = image.getContext('2d'), [body, light] = ARROW_COLORS[kind];
+        ARROW.forEach((row, y) => [...row].forEach((dot, x) => {
+            if (dot === '.') return;
+            c.fillStyle = { '#': INK, o: body, '+': light }[dot];
+            c.fillRect(x, y, 1, 1);
+        }));
+        return image;
+    }
+
+    /** 공룡을 가리키며 둥둥 뜨는 작은 화살표. 내 것은 노란색이고, 둘이 할 때는 P1 파랑, P2 빨강입니다 */
+    function arrow(ctx, info, id, x, y, tick, dot, turn = 0) {
+        const size = ARROW.length * dot, lift = calm.matches ? 0 : 5 + 5 * Math.sin(tick / 8);
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.translate(x, y);
+        ctx.rotate(turn);
+        ctx.drawImage(arrowImage(info.arrows.length === 1 ? 'mine' : id), -size / 2, -size - lift, size, size);
+        ctx.restore();
+    }
+
     function draw(ctx, match, info, stage) {
         const tick = match.phaseTick;
         const away = calm.matches ? 0 : 1 - smooth(tick / ENTER) + smooth((tick - LEAVE) / LEAVE_TICKS);
@@ -219,7 +260,8 @@ const Versus = (() => {
         const frame = calm.matches ? 0 : 4 + Math.floor(tick / 6) % 6;
         const touch = info.keys && Object.values(info.keys).some(keys => keys.up.some(isPhone));
         const floor = touch ? 412 : 432; // 터치 버튼이 발을 가리지 않는 높이
-        const place = id => ({ x: id === 'p1' ? 150 : W - 150, floor, scale: info.keys && info.keys[id] ? (match.special ? 2.4 : 3) : 4.5 });
+        // 상대만 크면 그쪽이 내 공룡처럼 보이므로 둘은 늘 같은 크기입니다. 특수 공격 안내가 한 줄 더 있으면 둘 다 조금 작게
+        const place = id => ({ x: id === 'p1' ? 150 : W - 150, floor, scale: match.special ? 2.4 : 3 });
 
         for (const id of ['p1', 'p2']) {
             const cx = id === 'p1' ? 186 : W - 186;
@@ -228,7 +270,7 @@ const Versus = (() => {
             ctx.translate((id === 'p1' ? -520 : 520) * away, 0);
             panel(ctx, id);
             const emblem = info.emblems && info.emblems[id];
-            text(ctx, info.names[id] + (info.you === id ? ' (나)' : ''), cx, 36, 20, '#fff', { maxWidth: emblem ? 180 : 280 });
+            text(ctx, info.names[id] + (info.you === id && info.names[id] !== '나' ? ' (나)' : ''), cx, 36, 20, '#fff', { maxWidth: emblem ? 180 : 280 });
             if (emblem && emblem.complete && emblem.naturalWidth) {
                 ctx.save();
                 ctx.imageSmoothingEnabled = true; // 공룡과 달리 도트 그림이 아닙니다
@@ -241,6 +283,11 @@ const Versus = (() => {
             if (info.keys && info.keys[id]) actions(ctx, ACTIONS[GameRules.roleOf(match, id)], info.chars[id], info.keys[id], cx, tick % LOOP);
             if (match.special && info.keys && info.keys[id]) special(ctx, match, info, id, cx, tick % LOOP);
             stage.dino(id, at.x, at.floor, at.scale, frame, flight === 1 ? id === holder : flight === 0 && id === chaser);
+            if (info.arrows && info.arrows.includes(id)) {
+                const back = id === 'p1' ? -1 : 1; // 특수 공격 안내가 있으면 머리 위가 좁아 등 뒤에서 가리킵니다
+                if (match.special) arrow(ctx, info, id, at.x + back * at.scale * 23, at.floor - at.scale * 20, match.tick, 3.5, back * Math.PI / 2);
+                else arrow(ctx, info, id, at.x, at.floor - at.scale * 44, match.tick, 3.5);
+            }
             ctx.restore();
         }
         seam(ctx, 1 - away * 20); // 두 판이 맞닿았을 때만
@@ -256,5 +303,5 @@ const Versus = (() => {
         count(ctx, tick);
     }
 
-    return { draw, touchLabel, keyRow, chord, rowWidth };
+    return { draw, arrow, touchLabel, keyRow, chord, rowWidth };
 })();

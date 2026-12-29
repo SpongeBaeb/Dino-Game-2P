@@ -3,6 +3,7 @@
 | 파일 | 하는 일 |
 | --- | --- |
 | `game-rules.js` | 모든 모드가 함께 쓰는 경기 규칙. 화면과 시계를 쓰지 않는다 |
+| (공룡별 능력치) | `game-rules.js`의 `TRAITS`. 고치면 `tools/try-traits.js`로 승률을 다시 재고, 선택 화면의 `TRAIT_WORDS`(`game-view.js`)도 맞춘다 |
 | `game-view.js` | 모든 모드가 함께 쓰는 경기 화면, 캐릭터 선택, 일시정지, 결과 창, 안내 창 |
 | `fireball.js` | 불덩이 도트 애니메이션(날아갈 때, 쏠 때, 맞을 때). 그림 파일 없이 코드로 그린다 |
 | `pixels.js` | 맞붙은 그림 사이에 선이 비치지 않게 화면 픽셀에 맞춰 그리는 도구 |
@@ -10,12 +11,13 @@
 | `meats.js` | 고기 스킨의 그림 |
 | `skins.js` | 고른 고기 스킨의 기본값과 브라우저 저장 |
 | `scenery.js` | 경기 배경. 낮, 노을, 화산 폭발, 밤. 그림은 `tools/scenery-blender`의 블렌더 모델로 만든다 |
-| `versus.js` | 경기 시작 전 카운트다운의 대결 화면. 역할과 조작 키를 보여 준다. 키캡은 `tools/bake-guide.py`로 굽는다 |
+| `versus.js` | 경기 시작 전 카운트다운의 대결 화면. 역할과 조작 키, 내 공룡을 가리키는 작은 화살표를 보여 준다. 키캡은 `tools/bake-guide.py`로 굽는다 |
 | `campfire.js` | 결과 창의 모닥불 장면과 이긴 쪽 색의 왼쪽 판. 표정 그림은 `tools/bake-faces.py`로 굽는다 |
 | `title-bite.js` | 메인 화면 제목의 이스터 에그 (공룡이 글자를 베어 먹음) |
 | `dino-run.js` | 서버와 연결이 끊긴 동안 혼자 하는 달리기의 규칙. 그리기는 `game-view.js`의 `showOffline` |
 | `pterosaur.js` | 그 달리기에 나오는 익룡의 그림 |
 | `double-jump.js` | 공룡마다 다른 더블 점프의 몸짓과 효과(로켓, 얼음 발판, 번개, 독가스). 높이와 판정은 모두 같다 |
+| `rank-board.js` | 랭크 경기 결과의 순위판: 점수가 오르내리고, 승급하고, 순위표를 오르는 장면 |
 | `tiers.js` | MMR 등급의 이름, 색, 기준 점수. 서버도 쓴다. 기준은 `tools/simulate-mmr.js`로 정했다 |
 | `sound-effects.js` | 모든 효과음의 악보와 합성기. 녹음 파일 없이 코드로 만든다 |
 | `settings.js` | 화면 흔들림과 조작 키의 설정값과 저장 |

@@ -16,6 +16,13 @@ const GameView = (() => {
     const H = 450;
     const TICK_MS = 1000 / R.TICKS_PER_SECOND;
     const CHARACTERS = ['mort', 'doux', 'tard', 'vita'];
+    /** 캐릭터 선택 화면에 보여 줄 능력치(GameRules.TRAITS). 앞의 둘은 장점, 마지막은 단점 */
+    const TRAIT_WORDS = {
+        mort: ['빨리 착지', '큰 벽 빨리', '불덩이 비쌈'],
+        doux: ['오래 떠 있기', '얼음 싸게', '작은 벽 비쌈'],
+        tard: ['순간 착지', '기력 빨리 참', '기력 통 작음'],
+        vita: ['높이 점프', '큰 벽 싸게', '독 비쌈']
+    };
     const PICK_SHOW_MS = 750; // 마지막 사람이 고른 뒤 움직임을 보여 주는 시간
     const KNOCK_BACK = 30; // 맞은 공룡이 밀려나는 거리
     const DOT = 64 / 24; // 공룡 그림의 도트 한 칸
@@ -228,8 +235,11 @@ const GameView = (() => {
     function between(match, part) {
         if (!(part > 0) || match.phase === 'finished') return match;
         const playing = match.phase === 'playing';
-        const float = body => body.y <= R.GROUND_Y && body.vy === 0 ? body
-            : { ...body, y: Math.max(R.GROUND_Y, body.y + (body.vy - R.GRAVITY) * part), vy: body.vy - R.GRAVITY * part };
+        const float = body => {
+            if (body.y <= R.GROUND_Y && body.vy === 0) return body;
+            const { GRAVITY } = GameRules.numbersOf(body);
+            return { ...body, y: Math.max(R.GROUND_Y, body.y + (body.vy - GRAVITY) * part), vy: body.vy - GRAVITY * part };
+        };
         return {
             ...match,
             tick: match.tick + part,
@@ -1077,13 +1087,14 @@ const GameView = (() => {
             if (match.phase !== 'playing') return;
             const a = match.attacker;
             const big = GameRules.bigWallReady(match);
-            const width = 72;
+            const { MAX_STAMINA, FIRE_COST } = GameRules.numbersOf(a);
+            const width = 72 * MAX_STAMINA / R.MAX_STAMINA; // 기력 통이 작은 공룡은 막대도 짧습니다
             const x = GameRules.screenX(match, a.x, R.BODY) + R.BODY / 2 - width / 2;
             const y = H - a.y - 62;
             plate(x, y, width, 8, COLORS.ink, COLORS.ink, 2);
-            const low = a.stamina < R.FIRE_COST;
+            const low = a.stamina < FIRE_COST;
             if (a.stamina > 0) {
-                const filled = Math.max(4, Math.round(width * a.stamina / R.MAX_STAMINA));
+                const filled = Math.max(4, Math.round(width * a.stamina / MAX_STAMINA));
                 ctx.fillStyle = big ? '#ffffff' : low ? '#ff6a4d' : YELLOW;
                 ctx.fillRect(x, y, filled, 8);
                 ctx.fillStyle = 'rgba(20,40,63,.28)';
@@ -1092,6 +1103,21 @@ const GameView = (() => {
             if (a.charging) {
                 text(big ? '큰 벽!' : '벽 충전', x + width / 2, y - 16, 15, { font: PIXEL_TITLE, color: big ? YELLOW : '#fff', outline: COLORS.ink, outlineWidth: 4 });
             }
+        }
+
+        /** 대결 화면이 걷힐 때부터 첫 공격이 닿기 전까지, 머리 위에서 내 공룡을 가리킵니다. 라운드마다 다시 나옵니다 */
+        function drawArrows(match, info) {
+            const t = match.phase === 'playing' ? match.phaseTick : match.phase === 'countdown' ? 0 : ARROW_TICKS;
+            if (!info.arrows || t >= ARROW_TICKS) return;
+            const gone = 1 - Math.min(1, (ARROW_TICKS - t) / 24); // 살짝 떠오르며 옅어집니다
+            ctx.save();
+            ctx.globalAlpha = 1 - gone;
+            for (const id of info.arrows) {
+                const role = GameRules.roleOf(match, id), body = match[role];
+                const above = role === 'runner' ? 46 : body.charging ? 88 : 66; // 공격자는 기력 막대와 충전 글자의 위
+                Versus.arrow(ctx, info, id, GameRules.screenX(match, body.x, R.BODY) + R.BODY / 2, H - body.y - above - (calm.matches ? 0 : 12 * gone), match.tick, DOT);
+            }
+            ctx.restore();
         }
 
         function drawHud(match, info) {
@@ -1109,7 +1135,7 @@ const GameView = (() => {
                 portrait(info.chars[id], face, 17, 3, { flip: !left });
                 const size = nameSize(info.names[id], 16, 72);
                 text(shorten(info.names[id], size, 73), edge, 32, size, { color: '#fff', align });
-                text((running === id ? '피하기' : '맞히기') + (info.you === id ? ' (나)' : ''), edge, 51, 14, { color: CREAM, align });
+                text((running === id ? '피하기' : '맞히기') + (info.you === id && info.names[id] !== '나' ? ' (나)' : ''), edge, 51, 14, { color: CREAM, align });
                 if (!(running === id && scoreFlight(match) > 0)) text(String(match.scores[id]), other, 42, HUD_SCORE, { color: '#fff', font: DISPLAY, align: left ? 'right' : 'left' });
             }
             drawClock(match);
@@ -1159,6 +1185,7 @@ const GameView = (() => {
             });
         }
 
+        const ARROW_TICKS = 100; // 시작한 뒤 화살표가 내 공룡을 가리키는 시간
         const HUD_SCORE = 26, BOX_SCORE = 42, FLY_TICKS = 20; // 점수 글자의 크기와 점수가 오가는 시간
 
         /** 점수가 점수판(0)에서 안내 상자(1)로 내려왔다가 돌아가는 정도 */
@@ -1230,6 +1257,7 @@ const GameView = (() => {
             drawLaunch(match, info);
             drawRunnerMove(match, info);
             drawStamina(match);
+            if (!info.course) drawArrows(match, info);
             ctx.restore();
             if (info.course) return drawLesson(match, info, info.course.look());
             drawHud(match, info);
@@ -1446,9 +1474,10 @@ const GameView = (() => {
          * 방금 끝난 경기에서 넘어왔으면 불똥이 불을 붙이는 장면을 먼저 보여 줍니다. 클릭, 엔터, 스페이스, Esc로 건너뜁니다.
          * winner: 'p1' | 'p2' | 'draw', notes: 점수 아래에 붙일 말들. 등급 그림을 붙일 말은 { text, emblem: 그림 주소 }
          * 창이 열린 채로 말과 버튼을 바꾸는 update({ notes, buttons })를 돌려줍니다
+         * side: 장면 위 오른쪽 하늘에 놓을 { node, start() }. 점수판이 다 나온 뒤 start를 부릅니다 (rank-board.js)
          * you: 이 컴퓨터의 사람이 한 명이면 그쪽('p1' | 'p2'). 졌을 때 이긴 음악이 나오지 않게 합니다
          */
-        function showResult({ winner, you, title, notes = [], chars, skins, names, scores, buttons }) {
+        function showResult({ winner, you, title, notes = [], chars, skins, names, scores, buttons, side = null }) {
             const card = el('div', 'result-card');
             const time = id => `${(scores[id] / R.SURVIVE_POINTS_PER_SECOND).toFixed(1)}초 버팀`;
             const line = (className, id) => {
@@ -1513,7 +1542,7 @@ const GameView = (() => {
             card.append(menu);
             update({ notes, buttons });
             if (PANEL) card.classList.add('waiting');
-            showOverlay('result', card);
+            showOverlay('result', card, ...side ? [side.node] : []);
 
             let from = performance.now(), heard = -1, open = false;
             const walk = PANEL ? walker(night, winner, chars, meat) : null;
@@ -1531,6 +1560,7 @@ const GameView = (() => {
                 host.removeEventListener('pointerdown', skip);
                 card.classList.remove('waiting');
                 menu.querySelector('.go').focus();
+                if (side) side.start();
                 Sound.play(winner === 'draw' ? 'draw' : you && winner !== you ? 'lose' : 'win');
                 Music.play('menu', { after: 2.4 }); // 결과 음악이 끝난 뒤에
             };
@@ -1837,7 +1867,9 @@ const GameView = (() => {
                 attackWords.append(wallName, fireName);
                 attack.append(wall, fire, attackWords);
                 group.append(attack);
-                attacks[p.id] = { wall, fire, wallName, fireName, shown: null };
+                const traits = el('div', 'traits');
+                pad.append(traits);
+                attacks[p.id] = { wall, fire, wallName, fireName, traits, shown: null };
                 nextSkin[p.id] = {};
                 for (const kind in Skins.KINDS) {
                     const { label, art } = Skins.KINDS[kind];
@@ -1873,11 +1905,12 @@ const GameView = (() => {
 
             function showAttack(attack, char) {
                 if (attack.shown === char) return;
-                const { wall, fire, wallName, fireName } = attack;
+                const { wall, fire, wallName, fireName, traits } = attack;
                 Walls.paint(wall, char);
                 Fireball.paint(fire, char);
                 wallName.textContent = Walls.NAMES[char];
                 fireName.textContent = Fireball.NAMES[char];
+                traits.replaceChildren(...TRAIT_WORDS[char].map((words, i) => el('span', i < 2 ? 'good' : 'bad', words)));
                 if (attack.shown) [wall, fire].forEach(picture => bounce(picture, HOP, 420));
                 attack.shown = char;
             }
@@ -2111,8 +2144,9 @@ const GameView = (() => {
          * course: 튜토리얼의 수업(tutorial.js). 주면 새 경기 대신 이것이 p1의 입력을 받고 경기를 진행합니다
          */
         function play({ chars, skins, names, hands, beforeTick, onFinish, pauseButtons = [], touchPlayers = [], course }) {
-            const match = course ? course.match : GameRules.createMatch();
-            const info = { chars, skins, names, course };
+            const match = course ? course.match : GameRules.createMatch(chars);
+            const people = Object.keys(hands), you = people.length === 1 ? people[0] : null;
+            const info = { chars, skins, names, course, you, arrows: people };
             let moving = true; // 수업이 시간을 멈춘 동안에는 틱 사이의 움직임도 그리지 않습니다
             previous = null;
             effects = [];
