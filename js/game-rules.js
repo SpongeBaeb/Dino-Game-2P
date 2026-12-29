@@ -81,7 +81,7 @@
      */
     const TRAITS = {
         // 용암: 묵직해서 빨리 떨어지고 큰 벽을 금방 세운다. 불덩이는 기력이 더 든다
-        mort: { GRAVITY: 0.47, JUMP_SPEED: 10.6, BIG_WALL_CHARGE_TICKS: 18, SMALL_WALL_COST: 29, FIRE_COST: 22 },
+        mort: { GRAVITY: 0.47, JUMP_SPEED: 10.6, BIG_WALL_CHARGE_TICKS: 15, SMALL_WALL_COST: 29, FIRE_COST: 22 },
         // 얼음: 공중에 오래 떠 있고 얼음을 싸게 쏜다. 작은 벽은 기력이 조금 더 든다
         doux: { GRAVITY: 0.33, JUMP_SPEED: 9.5, FIRE_COST: 17, SMALL_WALL_COST: 31 },
         // 번개: 아래 키로 순식간에 내려오고 기력이 빨리 찬다. 담아 둘 수 있는 기력은 적다
@@ -123,6 +123,38 @@
     const BREAK_TICKS_AWAY = 22;               // 주자에게 닿기 몇 틱 전에 얼음이 깨지는지
     const FALL_TICKS = 16;                      // 깨진 조각이 멈칫했다가 땅으로 떨어지는 시간. 보고 뛸 틈이 되고, 그 뒤 땅을 쓸고 옵니다
     const SHARDS = { w: 44, h: 24 };
+
+    /**
+     * 공룡마다 하나씩 있는 도망자의 동작. 숙이는 키를 누른 채 점프 키를 누르면 나갑니다(공격자의 특수 공격과 같은 손동작).
+     *   butt  박치기    벽을 부숩니다. 불덩이에는 그대로 맞습니다
+     *   kick  발차기    날아오는 공격을 걷어차 되돌립니다. 맞은 공격자는 스태미나를 잃고 잠깐 어지럽습니다. 얼음은 깨진 뒤에 차야 합니다
+     *   glide 활공      2단 점프 뒤 공중에서 점프 키를 한 번 더 누르면 천천히 내려옵니다. 숙이는 키를 누르면 바로 내려옵니다
+     *   mist  독 안개   아주 잠깐 안개로 흩어져 무엇이든 통과합니다. 긴 웅덩이는 다 건너지 못합니다
+     * 가장 먼저 닿을 것이 그 동작으로 막을 수 없는 공격이면 그냥 뜁니다.
+     * active: 막아 내는 틱   miss, done: 헛쳤을 때와 해냈을 때 그 뒤로 못 움직이는 틱   land: 활공으로 내려앉은 뒤 못 움직이는 틱   wait: 다시 쓸 때까지의 틱
+     * 고칠 때는 tools/simulate-chars.js로 승률을 다시 재야 합니다.
+     */
+    const MOVES = Object.freeze({
+        butt: { active: 11, miss: 22, done: 4, wait: 180 },
+        kick: { active: 9, miss: 22, done: 5, wait: 200 },
+        glide: { active: 24, land: 24, wait: 600 },
+        mist: { active: 12, miss: 22, wait: 600 }
+    });
+    const MOVE_BY_CHAR = Object.freeze({ mort: 'butt', doux: 'kick', tard: 'glide', vita: 'mist' });
+    /** 공룡마다 다른 도망자 동작의 이름과 쓰임 */
+    const OWN_MOVE = Object.freeze({
+        mort: { name: '박치기', use: '벽 부수기' },
+        doux: { name: '발차기', use: '투사체 되돌리기' },
+        tard: { name: '활공', use: '2단 점프 뒤 천천히 내려오기' },
+        vita: { name: '독 안개', use: '잠깐 모든 공격 통과하기' }
+    });
+    const REACH = 24, REACH_UP = 14;            // 몸 앞과 위로 발이나 머리가 닿는 거리
+    const REACH_SWOOP = 60;                     // 익룡은 코앞에서 가파르게 내려오므로 더 높이까지 걷어찹니다
+    const RETURN_SPEED = 16, STEAL = 30, DIZZY_TICKS = 50;
+    const GLIDE_FALL = 3, GLIDE_MIN_Y = R.GROUND_Y + 30; // 땅에 가까우면 활공 대신 '조금 일찍 누른 점프'로 봅니다
+    const AIR_BUTT_TICKS = 12;                  // 공중 박치기는 벽이 닿기 몇 틱 전부터 되는지
+    const LOOK_AHEAD = 45;                      // 몇 틱 안에 닿을 것까지 보고 동작할지 뛸지 정하는지
+    const SHOW_TICKS = 40;                      // 부서진 벽을 보여 주는 틱
     const NUMBERS = {};
     for (const char in TRAITS) NUMBERS[char] = Object.freeze({ ...RULES, ...TRAITS[char] });
 
@@ -151,6 +183,11 @@
         match.dodged = 0;
         match.nextObstacleId = 1;
         match.obstacles = [];
+        match.act = null;      // 하고 있는 도망자의 동작 { kind, t, done, early }
+        match.moveWait = 0;    // 동작을 다시 쓸 수 있을 때까지 남은 틱
+        match.returned = null; // 걷어차여 공격자에게 돌아가는 공격
+        match.broken = null;   // 박치기로 부순 벽
+        match.dizzy = 0;       // 공격자가 어지러운 틱
         match.runner = { char: match.chars[runnerId(match)], x: R.RUNNER_X, y: R.GROUND_Y, vy: 0, jumps: 0, sliding: false, earlyJump: 0 };
         match.attacker = {
             char: match.chars[attackerId(match)],
@@ -208,8 +245,122 @@
         else if (action === 'release') match.held[player] = false;
         if (match.phase !== 'playing') return false;
         return roleOf(match, player) === 'runner'
-            ? runnerInput(match.runner, action)
+            ? moveInput(match, player, action)
             : attackerInput(match, action);
+    }
+
+    /** 지금 도망자의 동작. 공룡을 정하지 않은 경기에는 없습니다 */
+    function moveKind(match) { return MOVE_BY_CHAR[match.runner.char]; }
+
+    function canStop(kind, o) {
+        if (o.kind === 'puddle') return false;
+        return kind === 'mist' || (kind === 'butt') === (o.type === 'wall');
+    }
+
+    /** 장애물이 주자에게 닿을 때까지의 틱. 깨진 얼음이 땅에 떨어질 때까지 멈춰 있는 시간도 셉니다 */
+    function ticksAway(match, o) {
+        const speed = obstacleSpeed(match, o);
+        const still = o.hanging ? FALL_TICKS - o.broken : 0;
+        return still + (o.x - R.RUNNER_X - R.BODY) / speed;
+    }
+
+    /** 가장 먼저 주자에게 닿을 장애물 */
+    function nearest(match) {
+        let best = null, soonest = LOOK_AHEAD;
+        for (const o of match.obstacles) {
+            if (o.x + o.w < R.RUNNER_X) continue;
+            const ticks = ticksAway(match, o);
+            if (ticks < soonest) { soonest = ticks; best = o; }
+        }
+        return best;
+    }
+
+    /** 지금 점프 키를 누르면 동작이 나가는지. held: 숙이는 키를 누르고 있는지 */
+    function canMove(match, held) {
+        const kind = moveKind(match), r = match.runner;
+        if (!kind || match.phase !== 'playing' || match.act || match.moveWait > 0) return false;
+        if (kind === 'glide') return r.jumps >= R.MAX_JUMPS && r.y > GLIDE_MIN_Y;
+        if (!held) return false;
+        const first = nearest(match);
+        // 박치기만 공중에서도 됩니다. 벽이 코앞일 때만이라, 빨리 내려오다 다시 뛰는 움직임은 그대로 할 수 있습니다
+        if (r.y > R.GROUND_Y || r.vy !== 0) return kind === 'butt' && Boolean(first) && canStop(kind, first) && ticksAway(match, first) < AIR_BUTT_TICKS;
+        return !first || canStop(kind, first);
+    }
+
+    /** 동작을 하느라 못 뛰고 못 숙이는지. 활공은 내려앉은 뒤에만 그렇습니다 */
+    function busy(match) { return Boolean(match.act) && (match.act.kind !== 'glide' || Boolean(match.act.landed)); }
+
+    function moveInput(match, player, action) {
+        if (busy(match)) {
+            if (action === 'up') match.act.early = R.EARLY_PRESS_TICKS;
+            return false;
+        }
+        if (action === 'up' && canMove(match, match.held[player])) {
+            const kind = moveKind(match);
+            match.act = { kind, t: 0, done: 0, early: 0, landed: 0 };
+            match.moveWait = MOVES[kind].wait;
+            match.runner.earlyJump = 0;
+            if (kind !== 'glide') match.runner.sliding = false;
+            return true;
+        }
+        if (action === 'down') match.act = null; // 활공을 접고 떨어집니다
+        return runnerInput(match.runner, action);
+    }
+
+    /** 이번 틱에 발이나 머리에 닿을 장애물을 막아 냅니다. 몸에 닿기 전에 봅니다 */
+    function strike(match) {
+        const r = match.runner, { act } = match;
+        for (const o of match.obstacles) {
+            if (!canStop(act.kind, o)) continue;
+            const next = { ...o }, speed = obstacleSpeed(match, o);
+            if (o.kind) moveSpecial(next, speed); else next.x -= speed;
+            const reach = { x: r.x, y: r.y, w: R.BODY + REACH, h: R.BODY + (o.kind === 'swoop' ? REACH_SWOOP : REACH_UP) };
+            if (!overlaps(reach, next)) continue;
+            match.obstacles = match.obstacles.filter(other => other !== o);
+            match.dodged++;
+            act.done = act.t;
+            act.high = next.y + next.h / 2 - r.y; // 맞힌 높이. 번쩍임을 그 자리에 그립니다
+            if (act.kind === 'kick') match.returned = { x: next.x, y: next.y, w: o.w, h: o.h, kind: o.kind || '', id: o.id, t: 0 };
+            else match.broken = { x: next.x, y: o.y, w: o.w, h: o.h, t: 0 };
+            return;
+        }
+    }
+
+    function stepAct(match) {
+        const act = match.act, move = MOVES[act.kind], r = match.runner;
+        act.t++;
+        if (act.early > 0) act.early--;
+        if (act.kind === 'glide') {
+            if (!act.landed && act.t <= move.active) r.vy = Math.max(r.vy, numbersOf(r).GRAVITY - GLIDE_FALL);
+            if (act.landed && act.t >= act.landed + move.land) finishAct(match);
+            return;
+        }
+        if (act.kind !== 'mist' && !act.done && act.t <= move.active) strike(match);
+        if (act.t >= (act.done ? act.done + move.done : move.active + move.miss)) finishAct(match);
+    }
+
+    function finishAct(match) {
+        const { early } = match.act, player = runnerId(match);
+        match.act = null;
+        match.runner.sliding = match.held[player];
+        if (early > 0) moveInput(match, player, 'up');
+    }
+
+    /** 걷어찬 공격이 공격자에게 돌아갑니다 */
+    function stepReturned(match) {
+        const back = match.returned, a = match.attacker;
+        back.t++;
+        back.x += RETURN_SPEED;
+        back.y += (a.y + 10 - back.y) * .06;
+        if (back.x + back.w < a.x) return;
+        match.returned = null;
+        match.dizzy = DIZZY_TICKS;
+        a.stamina = Math.max(0, a.stamina - STEAL);
+        a.charging = a.released = false;
+        a.wallWaiting = match.held[attackerId(match)];
+        a.chargeTicks = a.earlyFire = a.earlySpecial = a.recoil = 0;
+        a.fireCooldown = Math.max(a.fireCooldown, DIZZY_TICKS);
+        a.wallCooldown = Math.max(a.wallCooldown, DIZZY_TICKS);
     }
 
     function runnerInput(runner, action) {
@@ -239,6 +390,10 @@
 
     function attackerInput(match, action) {
         const a = match.attacker, N = numbersOf(a);
+        if (match.dizzy > 0) { // 어지러운 동안은 벽 키를 누르고 있는지만 기억합니다
+            if (action !== 'up') a.wallWaiting = action === 'down';
+            return false;
+        }
         if (action === 'up') return match.held[attackerId(match)] && kindNow(match) ? pressSpecial(match) : pressFire(match);
         if (action === 'down') {
             if (a.charging || a.stamina < N.SMALL_WALL_COST) {
@@ -324,7 +479,7 @@
      */
     function applyEarlyInputs(match) {
         const { runner, attacker } = match, N = numbersOf(attacker);
-        if (runner.earlyJump > 0) {
+        if (runner.earlyJump > 0 && !busy(match)) {
             if (runner.jumps < R.MAX_JUMPS) runnerInput(runner, 'up');
             else runner.earlyJump--;
         }
@@ -337,7 +492,7 @@
             else attacker.earlySpecial--;
         }
         // 누르고 있는 벽은 큰 벽을 낼 수 있을 때까지 기다립니다. 충전을 시작하면 스태미나가 더 차지 않습니다
-        if (attacker.wallWaiting && !attacker.charging && attacker.stamina >= N.BIG_WALL_COST) startCharge(attacker);
+        if (attacker.wallWaiting && !attacker.charging && match.dizzy <= 0 && attacker.stamina >= N.BIG_WALL_COST) startCharge(attacker);
     }
 
     function addObstacle(match, type, y, w, h) {
@@ -422,6 +577,9 @@
         }
     }
 
+    /** 안개로 흩어져 아무것에도 맞지 않는 순간인지 */
+    function misty(match) { return Boolean(match.act) && match.act.kind === 'mist' && match.act.t <= MOVES.mist.active; }
+
     /**
      * 경기를 1/60초 진행합니다.
      * options.judge === false 이면 충돌과 시간 종료를 판정하지 않습니다.
@@ -475,16 +633,28 @@
             a.stamina = Math.min(N.MAX_STAMINA, a.stamina + N.REGEN_PER_TICK);
         }
 
+        if (match.moveWait > 0) match.moveWait--;
+        if (match.dizzy > 0) match.dizzy--;
+        if (match.broken && ++match.broken.t > SHOW_TICKS) match.broken = null;
+        if (match.returned) stepReturned(match);
+        if (match.act) stepAct(match);
+
         fall(match.runner);
         fall(a);
+        const { act, runner } = match;
+        if (act && act.kind === 'glide' && !act.landed && runner.y <= R.GROUND_Y) {
+            act.landed = act.t;
+            act.early = runner.earlyJump; // 내려앉기 직전에 누른 점프는 잎을 다 접은 뒤로 미룹니다
+            runner.earlyJump = 0;
+        }
 
-        const box = runnerBox(match);
+        const box = runnerBox(match), gone = misty(match);
         let hit = false;
         for (const o of match.obstacles) {
             if (o.kind) moveSpecial(o, obstacleSpeed(match, o));
             else o.x -= obstacleSpeed(match, o);
             if (o.broken === 1) o.id = match.nextObstacleId++; // 깨진 조각은 새 장애물입니다. AI도 다시 알아차려야 합니다
-            if (overlaps(box, o)) hit = true;
+            if (overlaps(box, o)) hit = hit || !gone;
             else if (!o.passed && o.x + o.w < box.x) {
                 o.passed = true;
                 match.dodged++;
@@ -544,6 +714,7 @@
         RULES, TRAITS, NUMBERS, numbersOf, createMatch, input, step, forfeit, winner, clone,
         runnerId, attackerId, roleOf, speed, obstacleSpeed, cooldownTicks,
         secondsLeft, bigWallReady, runnerInput, fall, runnerBox, overlaps, screenX,
-        VERSION, SPECIALS, BY_CHAR, OWN, kindNow, canSpecial, moveSpecial, swoopY, bounceY, highBounce
+        VERSION, SPECIALS, BY_CHAR, OWN, kindNow, canSpecial, moveSpecial, swoopY, bounceY, highBounce,
+        MOVES, MOVE_BY_CHAR, OWN_MOVE, moveKind, canMove, canStop, ticksAway, misty, busy, GLIDE_FALL, DIZZY_TICKS, SHOW_TICKS
     };
 });

@@ -27,11 +27,12 @@
      *  fire        벽 대신 불덩이를 고를 확률 (없으면 0.55)
      *  bigWall     2단 점프가 필요한 큰 벽을 고를 확률
      *  special     불덩이를 쏠 때 특수 공격을 대신 쓸 확률 (없으면 0)
+     *  move        막을 수 있는 공격을 도망자의 동작으로 막을 확률 (없으면 0)
      */
     const LEVELS = {
-        easy: { reaction: 20, timingError: 3, lapse: 0.09, rest: [75, 130], hurry: 0.35, combo: 0, bigWall: 0, special: 0.25 },
-        normal: { reaction: 16, timingError: 2, lapse: 0.04, rest: [50, 95], hurry: 0, combo: 0.35, bigWall: 0.2, special: 0.4 },
-        hard: { reaction: 12, timingError: 1.2, lapse: 0.012, rest: [50, 85], hurry: 0, combo: 0.6, bigWall: 0.35, special: 0.5 }
+        easy: { reaction: 20, timingError: 3, lapse: 0.09, rest: [75, 130], hurry: 0.35, combo: 0, bigWall: 0, special: 0.25, move: 0.4 },
+        normal: { reaction: 16, timingError: 2, lapse: 0.04, rest: [50, 95], hurry: 0, combo: 0.35, bigWall: 0.2, special: 0.4, move: 0.7 },
+        hard: { reaction: 12, timingError: 1.2, lapse: 0.012, rest: [50, 85], hurry: 0, combo: 0.6, bigWall: 0.35, special: 0.5, move: 0.85 }
     };
 
     const HORIZON = 70;             // 몇 칸 앞까지 내다볼지
@@ -39,7 +40,7 @@
     const ACT_WITHIN = 15;          // 부딪히기 몇 칸 전에 움직일지
     const PLAN_WITHIN = 28;         // 2단 점프가 필요하면 이만큼 일찍 뛴다
     const HOLD_SLIDE = 8;           // 위험이 지나간 뒤에도 잠깐 더 숙인다
-    const SPECIAL = ['down', 'up', 'release']; // 벽 키를 누른 채 불덩이 키
+    const CHORD = ['down', 'up', 'release']; // 아래 키를 누른 채 위 키: 공격자의 특수 공격, 도망자의 동작
     const SECOND_JUMPS = [8, 12, 16, 20, 24];
 
     function gaussian(rng) {
@@ -168,6 +169,81 @@
         };
     }
 
+    const PRESS_AT = { kick: 4, butt: 6 };  // 닿기 몇 틱 전에 차거나 받는지
+    const COMMIT = 32;                      // 닿기 몇 틱 전에 막기로 정하는지
+
+    const height = r => R.BODY - (r.sliding ? R.SLIDE_SHRINK : 0);
+
+    /** 그대로 두면 몇 틱 뒤에 땅에 서는지 */
+    function landsIn(runner) {
+        const me = { ...runner };
+        let ticks = 0;
+        while (me.y > R.GROUND_Y || me.vy !== 0) { GameRules.fall(me); ticks++; }
+        return ticks;
+    }
+
+    /** 이대로 떨어지면 ticks틱 안에 그 길(path)에 부딪히는지 */
+    function fallsOnto(runner, path) {
+        const me = { ...runner };
+        return path.some(at => { GameRules.fall(me); return GameRules.overlaps({ x: me.x, y: me.y, w: R.BODY, h: height(me) }, at); });
+    }
+
+    /** 2단 점프 뒤에 활공을 하거나 하지 않으면 내려앉을 때까지 안 맞는지 */
+    function landsSafely(runner, paths, gliding) {
+        const { active, land } = GameRules.MOVES.glide, me = { ...runner }, pull = GameRules.numbersOf(runner).GRAVITY;
+        for (let t = 1, landed = 0; t <= SPECIAL_HORIZON; t++) {
+            if (gliding && t <= active) me.vy = Math.max(me.vy, pull - GameRules.GLIDE_FALL);
+            GameRules.fall(me);
+            if (paths.some(path => GameRules.overlaps({ x: me.x, y: me.y, w: R.BODY, h: R.BODY }, path[t - 1]))) return false;
+            if (me.y <= R.GROUND_Y && (!gliding || ++landed > land)) return true;
+        }
+        return true;
+    }
+
+    /**
+     * 주자(mind)의 판단에, 알아차린 공격을 자기 동작(GameRules.MOVES)으로 막을지를 더합니다.
+     * 늦게 알아차리고 거리를 잘못 재는 것은 똑같습니다. 승률을 재는 도구(tools/simulate-chars.js)도 함께 씁니다.
+     */
+    function withMove(mind, level, rng) {
+        const memory = new Map();
+        let tick = 0;
+        return function think(match) {
+            tick++;
+            const move = GameRules.moveKind(match), r = match.runner;
+            if (!move || !level.move) return mind(match);
+            const seen = [];
+            for (const o of match.obstacles) {
+                if (o.x + o.w < R.RUNNER_X) continue;
+                if (!memory.has(o.id)) memory.set(o.id, {
+                    at: tick + level.reaction * (0.8 + rng() * 0.4) + (rng() < level.lapse ? 25 + rng() * 25 : 0),
+                    error: gaussian(rng) * level.timingError, use: rng() < level.move
+                });
+                const { at, error, use } = memory.get(o.id);
+                if (tick >= at) seen.push({ o, error, use, eta: GameRules.ticksAway(match, o) + error });
+            }
+            seen.sort((a, b) => a.eta - b.eta);
+            const [first, second] = seen;
+            // 막기로 했으면 끝날 때까지 mind에게는 아무것도 안 보여, 피하려는 움직임과 섞이지 않게 합니다
+            const chosen = first && move in PRESS_AT && !match.act && first.use && match.moveWait <= first.eta && first.eta <= COMMIT && first.eta > -2 && GameRules.canStop(move, first.o)
+                && !(first.o.kind === 'bounce' && GameRules.highBounce(first.o)) // 머리 위로 지나갈 공
+                && !(second && second.eta < first.eta + 16) && landsIn(r) < first.eta - 1;
+            const actions = mind(chosen ? { ...match, obstacles: [] } : match);
+            if (GameRules.busy(match)) return [];
+            if (chosen && r.y <= R.GROUND_Y && first.eta <= PRESS_AT[move] && !match.moveWait) return CHORD;
+            const paths = ticks => seen.map(({ o, error }) => foresee(match, o, error, ticks));
+            if (move === 'glide' && r.vy <= 0 && seen.every(({ use }) => use) && GameRules.canMove(match, false)) {
+                const all = paths(SPECIAL_HORIZON);
+                if (!landsSafely(r, all, false) && landsSafely(r, all, true)) return ['up'];
+            }
+            // 이대로면 곧 맞을 때만 쓰는 비상구
+            if (move === 'mist' && !actions.includes('up') && GameRules.canMove(match, true) && seen.some(({ o, error, use }) => use && GameRules.canStop(move, o)
+                && foresee(match, o, error, 4).some(at => GameRules.overlaps({ x: r.x, y: r.y, w: R.BODY, h: height(r) }, at)))) return CHORD;
+            // 벽 위로 떨어질 때
+            if (move === 'butt' && r.y > R.GROUND_Y && first && first.use && first.eta < 7 && GameRules.canMove(match, true) && fallsOnto(r, foresee(match, first.o, first.error, 20))) return CHORD;
+            return actions;
+        };
+    }
+
     function createAttacker(level, rng) {
         let tick = 0;
         let queue = [];             // [{ type, charge, arriveAt }] 주자에게 닿을 시각을 정해 둔 공격들
@@ -226,7 +302,7 @@
                 const progress = match.roundTick / R.ROUND_TICKS;
                 nextPlanAt = tick + next.charge + between(level.rest[0], level.rest[1]) * (1 - level.hurry * progress);
             }
-            if (next.type === 'bullet') return GameRules.canSpecial(match) && rng() < (level.special || 0) ? SPECIAL : ['up'];
+            if (next.type === 'bullet') return GameRules.canSpecial(match) && rng() < (level.special || 0) ? CHORD : ['up'];
             releaseAt = tick + next.charge;
             return ['down'];
         };
@@ -241,7 +317,7 @@
         if (!level) throw new Error('알 수 없는 난이도: ' + levelName);
         const player = options.player || 'p2';
         const rng = options.rng || Math.random;
-        const runner = createRunner(level, rng);
+        const runner = withMove(createRunner(level, rng), level, rng);
         const attacker = createAttacker(level, rng);
         return {
             think(match) {
@@ -251,5 +327,5 @@
         };
     }
 
-    return { create, LEVELS, SPECIAL, foresee };
+    return { create, LEVELS, SPECIAL: CHORD, foresee, withMove };
 });
