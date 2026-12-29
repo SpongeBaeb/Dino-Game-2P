@@ -339,6 +339,26 @@ body.game-page {
 .notice-panel.offline .to-menu { --tall: 48; --text: 21; }
 .result-menu .to-menu { --tall: 46; --text: 26; }
 
+/* 일시정지 창의 계속하기와 톱니바퀴는 메인 메뉴 버튼(css/to-menu.css)과 같은 둥근 모양입니다 */
+.stage .pause-panel .dot-button.go,
+.stage .pause-panel .dot-buttons button.sound-toggle.gear {
+    height: calc(var(--u) * 58);
+    padding-bottom: 0;
+    border-radius: calc(var(--u) * 14);
+    background: #fff;
+    box-shadow: 0 calc(var(--u) * 6) 0 #b9c9d8;
+    transform-origin: 50% 100%;
+    transition: transform .38s cubic-bezier(.3, 2.1, .45, 1);
+}
+.stage .pause-panel .dot-button.go {
+    background: #d13a25;
+    color: #fff;
+    font: 400 calc(var(--u) * 24)/1 'Black Han Sans', sans-serif;
+    -webkit-text-stroke: 0;
+    box-shadow: 0 calc(var(--u) * 6) 0 #8f2416;
+}
+.stage .pause-panel .dot-buttons button:not(.to-menu):active:enabled { transform: translateY(calc(var(--u) * 4)) scale(1.03, .9); transition-duration: .07s; }
+
 .result-card {
     position: absolute;
     left: calc(var(--u) * 56);
