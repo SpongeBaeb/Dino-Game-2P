@@ -93,9 +93,10 @@
             let best = { time: stay, actions: [] };
             if (slide > best.time) best = { time: slide, actions: ['down'] };
             if (jump > best.time) best = { time: jump, actions: ['up'] };
-            if (best.time < HORIZON && me.jumps === 0) for (const secondJumpAt of SECOND_JUMPS) {
-                const time = timeToHit(upright, path, { jump: true, secondJumpAt });
-                if (time > best.time) best = { time, actions: ['up'], secondJumpAt };
+            if (best.time < HORIZON && me.jumps === 0) {
+                const plans = SECOND_JUMPS.map(secondJumpAt => ({ time: timeToHit(upright, path, { jump: true, secondJumpAt }), actions: ['up'], secondJumpAt }));
+                const longest = Math.max(...plans.map(plan => plan.time)), fit = plans.filter(plan => plan.time === longest);
+                if (longest > best.time) best = fit[Math.floor(fit.length / 2)]; // 겨우 스치는 박자가 아니라 가운데 박자를 고릅니다
             }
             if (stay > ACT_WITHIN && !(best.secondJumpAt && best.time === Infinity)) return actions;
             if (best.actions.length) secondJumpTick = best.secondJumpAt ? tick + best.secondJumpAt : 0;
