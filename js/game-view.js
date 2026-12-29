@@ -597,6 +597,15 @@ const GameView = (() => {
                     angle = run.chase;
                 }
             }
+            const move = running && match.act ? RunnerArt.pose(match.act) : null; // 도망자 새 동작 체험판
+            if (move) {
+                ({ frame, angle } = move);
+                flat = false;
+                dash = false;
+                leap = move;
+                runnerY = r.y;
+                runnerX += mirrored ? -move.lunge : move.lunge;
+            }
             const runnerSquash = flat ? .78 : dash ? run.squash : leap.squash, runnerStretch = dash ? run.stretch : leap.stretch;
             let runnerFlip = mirrored;
             if (scene && scene.runner) {
@@ -625,7 +634,7 @@ const GameView = (() => {
             const attackerSquash = sprinting ? run.squash : 1, attackerStretch = sprinting ? run.stretch : 1;
             const attackerX = act ? onScreen(match, act.x) : center(a) + shake;
             const attackerY = (act ? act.hop : sprinting ? run.hop : 0) + (!over ? a.y : match.phase === 'finished' ? R.GROUND_Y : settle(a.y, blow ? slowTicks(match) : match.phaseTick));
-            const attackerFrame = running ? runFrame : act && act.running ? 4 + Math.floor(after / 3) % 6 : idleFrame;
+            const attackerFrame = running && match.dizzy > 0 ? (Math.floor(match.tick / 8) % 2 ? 14 : 16) : running ? runFrame : act && act.running ? 4 + Math.floor(after / 3) % 6 : idleFrame;
             const attackerFlip = act ? act.left !== mirrored : facingRunner !== mirrored;
             const attackerId = info.chars[GameRules.attackerId(match)];
             const attackerImg = holder === 'attacker' ? openMouth(attackerId) : images[attackerId];
@@ -1010,6 +1019,39 @@ const GameView = (() => {
             });
         }
 
+        /** 도망자 새 동작 체험판(runner-trial.html)의 그림. 실제 경기에는 runnerMove가 없어 그리지 않습니다 */
+        function drawRunnerMove(match, info) {
+            if (!match.runnerMove || match.phase !== 'playing') return;
+            const flip = match.round === 2, r = match.runner, a = match.attacker, char = shooter(match, info);
+            const x = GameRules.screenX(match, r.x, R.BODY) + R.BODY / 2, y = H - r.y;
+            const { act, returned: back, broken, dizzy, moveWait } = match;
+            if (act && act.kind === 'kick') RunnerArt.kick(ctx, act, x, y, flip);
+            if (act && act.kind === 'butt') RunnerArt.butt(ctx, act, x, y, flip);
+            if (act && act.kind === 'glide') RunnerArt.leaf(ctx, match.tick, x, y, flip, Math.min(1, act.t / 6));
+            if (broken) Walls.shatter(ctx, char, { x: GameRules.screenX(match, broken.x, broken.w), base: H - broken.y, w: broken.w, h: broken.h, flip }, broken.t, flip ? -1 : 1, Math.min(1, (GameRules.SHOW_TICKS - broken.t) / 14));
+            if (back) {
+                const left = GameRules.screenX(match, back.x, back.w), top = H - back.y - back.h / 2;
+                if (back.kind === 'swoop') { // 익룡은 빙글빙글 돌며 튕겨 나갑니다
+                    ctx.save();
+                    ctx.translate(left + back.w / 2, top);
+                    if (!flip) ctx.scale(-1, 1);
+                    if (!calm.matches) ctx.rotate(-back.t * .35);
+                    Pterosaur.draw(ctx, match.tick, -back.w / 2, -back.h / 2);
+                    ctx.restore();
+                } else if (back.kind === 'bounce') {
+                    const trail = [1, 2, 3, 4, 5].map(ago => [left + back.w / 2 + (flip ? 1 : -1) * ago * 14, top]);
+                    TrialArt.magma(ctx, match.tick * 2, left + back.w / 2, top, trail, 0);
+                } else Fireball.draw(ctx, match.tick, flip ? left : left + back.w, H - back.y, !flip, char);
+            }
+            const ax = GameRules.screenX(match, a.x, R.BODY) + R.BODY / 2;
+            if (dizzy > 0) {
+                Fireball.burst(ctx, (GameRules.DIZZY_TICKS - dizzy) * 1.2, ax, H - a.y - 26, char);
+                RunnerArt.stars(ctx, match.tick, ax, H - a.y - 74);
+            }
+            const wait = GameRules.MOVES[match.runnerMove].wait;
+            if (moveWait > 0) RunnerArt.recharge(ctx, x, y + 14, 1 - moveWait / wait, null);
+        }
+
         /** 공격자가 쏘는 순간의 불꽃 */
         function drawLaunch(match, info) {
             const a = match.attacker;
@@ -1175,6 +1217,7 @@ const GameView = (() => {
             drawDinos(match, info);
             drawImpact(match, info);
             drawLaunch(match, info);
+            drawRunnerMove(match, info);
             drawStamina(match);
             ctx.restore();
             if (info.course) return drawLesson(match, info, info.course.look());

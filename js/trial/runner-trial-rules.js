@@ -95,7 +95,8 @@
             match.obstacles = match.obstacles.filter(other => other !== o);
             match.dodged++;
             match.act.done = match.act.t;
-            if (kind === 'kick') match.returned = { x: next.x, y: next.y, from: next.y, w: o.w, h: o.h, kind: o.kind || '', id: o.id, t: 0 };
+            match.act.high = next.y + next.h / 2 - r.y; // 맞힌 높이. 번쩍임을 그 자리에 그립니다
+            if (kind === 'kick') match.returned = { x: next.x, y: next.y, w: o.w, h: o.h, kind: o.kind || '', id: o.id, t: 0 };
             else match.broken = { x: next.x, y: o.y, w: o.w, h: o.h, t: 0 };
             return;
         }
