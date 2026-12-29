@@ -5,6 +5,7 @@
  *   node tools/measure-single-ai.js --rules '{"REGEN_PER_TICK":5,"REGEN_WAIT_TICKS":60}'   규칙 숫자만 바꿔서
  *   node tools/measure-single-ai.js --levels '{"hard":{"rest":[40,80]}}'                   AI 숫자만 바꿔서
  *   node tools/measure-single-ai.js --ref origin/claude/merge-pc-work                      다른 브랜치의 코드
+ *   --dinos         능력치와 특수 공격이 있는 진짜 공룡 열여섯 조합으로. 없으면 능력치 없는 경기
  *   --rounds 3000   조건마다 돌릴 라운드 수 (기본 2000)
  *
  * 사람 대신 쓰는 봇은 아래 숫자로 고정해 둡니다. AI를 고쳐도 봇은 그대로라 앞뒤를 비교할 수 있습니다.
@@ -50,7 +51,7 @@ function source(ref, file) {
         : fs.readFileSync(path.join(root, 'js', file), 'utf8');
 }
 
-function load({ ref, rules: changes, levels }) {
+function load({ ref, rules: changes, levels, dinos }) {
     const run = (code, imports) => {
         const module = { exports: {} };
         new Function('module', 'require', code)(module, () => imports);
@@ -65,15 +66,12 @@ function load({ ref, rules: changes, levels }) {
     const rules = run(code);
     const ai = run(source(ref, 'single-ai.js'), rules);
     for (const name of Object.keys(levels)) Object.assign(ai.LEVELS[name], levels[name]);
-    return { rules, ai };
+    return { rules, ai, dinos };
 }
 
 /** 기력이 모이는 대로 정해진 묶음을 쏘는 봇 */
 function chainAttacker(rules, { chain, gap }, rng) {
     const R = rules.RULES;
-    const COST = { big: R.BIG_WALL_COST, small: R.SMALL_WALL_COST, fire: R.FIRE_COST };
-    const CHARGE = { big: R.BIG_WALL_CHARGE_TICKS + 3, small: 8, fire: 0 };
-    const total = chain.reduce((sum, kind) => sum + COST[kind], 0);
     let tick = 0, index = 0, dueAt = 0, releaseAt = 0;
     const travel = (match, kind) =>
         (R.ATTACKER_X - (kind === 'fire' ? R.FIRE_W : R.WALL_W) - R.RUNNER_X - R.BODY)
@@ -82,7 +80,10 @@ function chainAttacker(rules, { chain, gap }, rng) {
         tick++;
         const me = match.attacker;
         if (me.charging) return !me.released && tick >= releaseAt ? ['release'] : [];
-        const kind = chain[index];
+        const N = rules.numbersOf(me), kind = chain[index];
+        const COST = { big: N.BIG_WALL_COST, small: N.SMALL_WALL_COST, fire: N.FIRE_COST };
+        const CHARGE = { big: N.BIG_WALL_CHARGE_TICKS + 3, small: 8, fire: 0 };
+        const total = chain.reduce((sum, kind) => sum + COST[kind], 0);
         const lead = travel(match, kind) + CHARGE[kind];
         if (tick < 45 || me.stamina < (index ? COST[kind] : total)) return [];
         if ((kind === 'fire' ? me.fireCooldown : me.wallCooldown) > CHARGE[kind]) return [];
@@ -96,10 +97,11 @@ function chainAttacker(rules, { chain, gap }, rng) {
 }
 
 /** 1라운드만 끝까지 하고 버틴 점수와 공격 횟수를 돌려준다 */
-function playRound({ rules, ai }, runnerLevel, attack, seed) {
+function playRound({ rules, ai, dinos }, runnerLevel, attack, seed) {
     // 나중에 LEVELS에 새 숫자가 생겨도 봇이 멈추지 않게, 봇에 없는 숫자는 보통 AI의 것을 쓴다
     const base = ai.LEVELS.normal;
-    const match = rules.createMatch();
+    const names = Object.keys(rules.TRAITS);
+    const match = rules.createMatch(dinos ? { p1: names[seed % 4], p2: names[(seed >> 2) % 4] } : undefined);
     const runner = ai.create({ ...base, ...runnerLevel }, { player: 'p1', rng: seeded(seed) });
     const rng = seeded(seed + 5e8);
     const chain = attack.chain && chainAttacker(rules, attack, rng);
@@ -134,9 +136,9 @@ const median = list => list.slice().sort((a, b) => a - b)[list.length >> 1];
 async function main() {
     const { values } = require('node:util').parseArgs({ options: {
         rules: { type: 'string', default: '{}' }, levels: { type: 'string', default: '{}' },
-        ref: { type: 'string' }, rounds: { type: 'string', default: '2000' }
+        ref: { type: 'string' }, dinos: { type: 'boolean', default: false }, rounds: { type: 'string', default: '2000' }
     } });
-    const setup = { ref: values.ref, rules: JSON.parse(values.rules), levels: JSON.parse(values.levels) };
+    const setup = { ref: values.ref, dinos: values.dinos, rules: JSON.parse(values.rules), levels: JSON.parse(values.levels) };
     const { ai } = load(setup);
     const rounds = Number(values.rounds);
 
