@@ -44,7 +44,7 @@
     const BOUNCES = [HIGH, LOW, LOW, HIGH, LOW, HIGH, HIGH, LOW]; // 쏠 때마다 차례로 바뀝니다
     const PUDDLE_H = 14, PUDDLE_TICKS = 50;    // 웅덩이가 주자의 발밑을 지나는 시간. 한 번 뛰어 떠 있는 시간보다 조금 깁니다
     const FIZZLE_TICKS_AWAY = 13;              // 주자에게 닿기 몇 틱 전에 속임수가 꺼지는지
-    const FIZZLE_SHOW_TICKS = 20;
+    const FIZZLE_SHOW_TICKS = 40;          // 깨진 조각이 흩어지는 것을 보여 주는 시간. 이때는 맞지 않습니다
 
     function swoopY(x) {
         const ahead = x - SWOOP_LOW_X, behind = R.RUNNER_X - R.FIRE_W - x;
@@ -173,5 +173,5 @@
         return match;
     }
 
-    return { ...Base, createMatch, input, step, obstacleSpeed, moveSpecial, bounceY, SPECIALS, BY_CHAR, OWN, TUNE, canSpecial, kindNow, highBounce: o => BOUNCES[o.id % BOUNCES.length] === HIGH };
+    return { ...Base, createMatch, input, step, obstacleSpeed, moveSpecial, bounceY, swoopY, SPECIALS, BY_CHAR, OWN, TUNE, canSpecial, kindNow, highBounce: o => BOUNCES[o.id % BOUNCES.length] === HIGH };
 });
