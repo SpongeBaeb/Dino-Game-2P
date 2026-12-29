@@ -1,5 +1,5 @@
 /**
- * 새 공격 체험판의 공정성 계산. 화면 없이 규칙만 돌립니다. 실행: node tools/simulate-attacks.js [none|all|mort|doux|tard|vita|swoop|bounce|feint]
+ * 새 공격 체험판의 공정성 계산. 화면 없이 규칙만 돌립니다. 실행: node tools/simulate-attacks.js [none|mort|doux|tard|vita|swoop|bounce|feint]
  *
  * 1. 못 피하는 공격이 있는지: 공격을 잇달아 넣은 뒤, 주자가 할 수 있는 모든 움직임을 다 따라가 살아남는 길이 있는지 봅니다.
  *    slack은 여유입니다. 2면 장애물이 2틱 일찍, 2틱 늦게까지 있다고 쳐도 살아남는 길이 있어야 합니다.
@@ -31,7 +31,6 @@ function begin(special, roundTick = 0) {
 
 // ---------- 공격자의 손: 할 일을 차례로 하되, 스태미나와 쿨다운이 될 때까지 기다립니다 ----------
 
-const isSpecial = type => type === 'special' || type === 'swoop' || type === 'bounce';
 function hand(plan) { // plan(): 다음 공격 { type, wait }
     let next = null, wait = 0, release = -1, tick = 0;
     return match => {
@@ -39,29 +38,22 @@ function hand(plan) { // plan(): 다음 공격 { type, wait }
         const a = match.attacker;
         if (release >= 0) {
             if (tick < release) return [];
-            const { type } = next;
-            const kind = type === 'swoop' ? 'swoop' : null;
-            if (kind && !G.canSpecial(match, kind)) return []; // 충전한 채 기다립니다
             release = -1;
             next = null;
-            return kind ? ['up', 'release'] : ['release'];
+            return ['release'];
         }
         if (!next) { next = plan(match); if (!next) return []; wait = tick + next.wait; }
         if (tick < wait || a.charging) return [];
         const { type } = next;
-        const kind = type === 'special' ? G.kindNow(match) : type;
-        const cost = { fire: R.FIRE_COST, small: R.SMALL_WALL_COST, big: R.BIG_WALL_COST }[type] || G.SPECIALS[kind].cost;
-        if (type === 'feint' ? a.stamina < R.FIRE_COST : a.stamina < cost) return [];
-        if (type === 'small' || type === 'big' || type === 'swoop') {
+        if (type === 'small' || type === 'big') {
             const hold = type === 'small' ? 2 : R.BIG_WALL_CHARGE_TICKS + 1;
-            if (type !== 'swoop' && a.wallCooldown > hold) return [];
-            if (type === 'swoop' && a.fireCooldown > hold) return [];
+            if (a.wallCooldown > hold || a.stamina < (type === 'small' ? R.SMALL_WALL_COST : R.BIG_WALL_COST)) return [];
             release = tick + hold;
             return ['down'];
         }
-        if (isSpecial(type) ? !G.canSpecial(match, kind) : a.fireCooldown > 0) return [];
+        if (type === 'special' ? !G.canSpecial(match) : a.fireCooldown > 0 || a.stamina < R.FIRE_COST) return [];
         next = null;
-        return type === 'fire' ? ['up'] : type === 'feint' ? ['up', 'fake'] : AI.SPECIAL;
+        return type === 'fire' ? ['up'] : AI.SPECIAL;
     };
 }
 
@@ -130,13 +122,12 @@ function busyPart(frames) {
     return first < 0 ? [] : frames.slice(Math.max(0, first - 70), last + 3);
 }
 
-const EVERY = ['fire', 'small', 'big', 'bounce', 'swoop', 'feint'];
 const TIMES = [0, 900, 1800, 2700, 3400];
 function pairs(special, slack, times = TIMES) {
-    const kinds = special === 'all' ? EVERY : ['fire', 'small', 'big', ...(special ? ['special'] : [])], bad = {};
+    const kinds = ['fire', 'small', 'big', ...(special ? ['special'] : [])], bad = {};
     let total = 0;
     for (const roundTick of times) for (const a of kinds) for (const b of kinds) {
-        if (special && special !== 'all' && a !== 'special' && b !== 'special') continue;
+        if (special && !G.BY_CHAR[special] && a !== 'special' && b !== 'special') continue;
         for (let wait = 0; wait <= 60; wait += 3) {
             const list = [{ type: a, wait: 0 }, { type: b, wait }];
             total++;
@@ -147,7 +138,7 @@ function pairs(special, slack, times = TIMES) {
 }
 
 function storms(special, slack, count) { // 스태미나가 되는 대로 60초 동안 아무 공격이나 퍼붓기
-    const kinds = special === 'all' ? EVERY : ['fire', 'small', 'big', ...(special ? ['special', 'special'] : [])];
+    const kinds = ['fire', 'small', 'big', ...(special ? ['special', 'special'] : [])];
     let stuck = 0;
     for (let i = 0; i < count; i++) {
         const rng = random(100 + i);
@@ -168,13 +159,6 @@ const STRATEGIES = special => {
     const mix = kinds => rng => () => ({ type: kinds[Math.floor(rng() * kinds.length)], wait: Math.floor(rng() * 25) });
     base['기존 공격 섞기'] = mix(['fire', 'small', 'big']);
     if (!special) return base;
-    if (special === 'all') { // 두 공격을 되풀이. 뒤 숫자는 앞의 것을 쏘고 기다리는 틱: 바로 이어 누르기와 때를 재서 누르기
-        const all = { '여섯 가지 섞기': mix(EVERY), '기존 공격 섞기': base['기존 공격 섞기'] };
-        for (const [first, a] of [['big', '큰 벽'], ['small', '작은 벽']]) for (const [second, b] of [['fire', '불덩이'], ['bounce', '튀는 불'], ['swoop', '익룡'], ['feint', '속임수']]) {
-            for (const wait of [0, 55, 70, 85]) all[`${a}+${b} ${wait}`] = loop({ type: first, wait: 0 }, { type: second, wait });
-        }
-        return all;
-    }
     return { ...base, '새 공격만': loop(sp()), '큰 벽+새 공격': loop(big(), sp(4)), '새 공격+불덩이': loop(sp(), fire()), '새 공격+작은 벽': loop(sp(), small(4)), '모두 섞기': mix(['fire', 'small', 'big', 'special']) };
 };
 
@@ -233,11 +217,11 @@ const LEVELS = ['easy', 'normal', 'hard'];
 const STORMS = 20;
 
 if (require.main === module) {
-    const wanted = process.argv[2] ? [process.argv[2]] : ['none', 'all', ...Object.keys(G.BY_CHAR)];
+    const wanted = process.argv[2] ? [process.argv[2]] : ['none', ...Object.keys(G.BY_CHAR)];
     const games = Number(process.argv[3]) || 60;
     for (const name of wanted) {
         const special = name === 'none' ? null : name;
-        console.log(`\n== ${special === 'all' ? '모두 쓰기' : special ? `${G.BY_CHAR[special] ? special + ' ' : ''}${G.SPECIALS[G.BY_CHAR[special] || special].name}` : '지금 게임'}`);
+        console.log(`\n== ${special ? `${G.BY_CHAR[special] ? special + ' ' : ''}${G.SPECIALS[G.BY_CHAR[special] || special].name}` : '지금 게임'}`);
         for (const slack of [0, 1]) {
             const { total, bad } = pairs(special, slack);
             console.log(`여유 ${slack}틱: 두 공격 잇기 ${total}가지 중 못 피함 ${JSON.stringify(bad)}`);

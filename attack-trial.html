@@ -32,6 +32,7 @@
     <script src="js/trial/attack-trial-art.js"></script>
     <script src="js/single-ai.js"></script>
     <script src="js/trial/attack-trial-ai.js"></script>
+    <script src="js/tutorial.js"></script>
     <style>
         .trial { position: fixed; inset: 0; z-index: 20; overflow: auto; display: grid; place-items: center; padding: 16px; background: rgba(12, 26, 44, .82); color: #fff6dc; font: 16px/1.5 Galmuri, 'Malgun Gothic', sans-serif; word-break: keep-all; }
         .trial[hidden] { display: none; }
@@ -72,32 +73,32 @@
     <div class="trial" id="menu">
         <div>
             <h1>새 공격 체험판</h1>
-            <p id="intro"></p>
+            <p>공룡마다 특수 공격이 하나씩 있어요. 벽 키를 누른 채 불덩이 키! 휴대폰은 오른쪽을 누른 채 왼쪽을 톡!</p>
             <div class="kinds" id="mine"></div>
             <div class="rivals" id="rival"><span>상대 공룡</span></div>
             <div class="modes">
+                <button type="button" data-mode="learn">튜토리얼</button>
                 <button type="button" data-mode="run">AI와: 피하기부터</button>
                 <button type="button" data-mode="attack">AI와: 공격부터</button>
-                <button type="button" data-mode="two">둘이서 (키보드)</button>
+                <button type="button" data-mode="two">둘이서</button>
             </div>
             <table>
                 <tr><th>공격</th><th>누르는 법</th><th>피하는 법</th></tr>
                 <tr><td>불덩이</td><td>불덩이 톡</td><td>숙이거나 점프</td></tr>
                 <tr><td>작은 벽</td><td>벽 톡</td><td>점프</td></tr>
                 <tr><td>큰 벽</td><td>벽 꾹</td><td>2단 점프</td></tr>
-                <tr><td>공룡마다 하나</td><td>벽을 누른 채 불덩이</td><td>공룡 카드에 적힌 대로</td></tr>
+                <tr><td>공룡마다 하나</td><td>벽을 누른 채 불덩이</td><td>공룡 카드에 적힌 해법</td></tr>
             </table>
             <p><a href="index.html">메인 메뉴로</a></p>
         </div>
     </div>
     <script>
-        const FAKE_TICKS = 14; // 'all'에서 불덩이 키를 이만큼 누르고 있으면 속임수가 됩니다
-        // 공룡마다 하나씩 쓰는 특수 공격: [이름, 설명, 해법, 경기 중에 보이는 해법]
-        const OWN = {
-            mort: ['튀는 마그마', '통통 튀며 굴러와요.', '높으면 가만히, 낮으면 점프', '높으면 그대로, 낮으면 점프!'],
-            doux: ['깨지는 얼음', '진짜 같은 얼음이 코앞에서 깨져요.', '맞지 않으니 서두르지 않기', '진짜일 수도, 가짜일 수도 있어요'],
-            tard: ['번개 익룡', '하늘에서 머리 높이로 내려와요.', '숙이기', '숙이세요!'],
-            vita: ['독 웅덩이', '길고 낮게 흘러와요. 한 번만 뛰면 빠져요.', '뛰고, 공중에서 한 번 더', '뛰고, 공중에서 한 번 더!']
+        // 공룡마다 하나씩 쓰는 특수 공격의 설명. 이름과 해법은 GameRules.OWN에 있습니다
+        const WHAT = {
+            mort: '통통 튀며 굴러와요.',
+            doux: '진짜 같은 얼음이 코앞에서 깨져요.',
+            tard: '하늘에서 머리 높이로 내려와요.',
+            vita: '길고 낮게 흘러와요. 한 번만 뛰면 빠져요.'
         };
         const stage = document.getElementById('stage'), menu = document.getElementById('menu');
         const view = GameView.mount(stage);
@@ -105,12 +106,7 @@
         hint.className = 'trial-hint';
         hint.hidden = true;
         stage.append(hint);
-        // 주소에 ?attack=all을 붙이면 누구나 셋을 모두 쓰는 지난번 모드입니다
-        const all = new URLSearchParams(location.search).get('attack') === 'all';
         const picked = { mine: 'vita', rival: 'tard' };
-        document.getElementById('intro').textContent = all
-            ? '모두 쓰기: 벽 톡+불덩이는 튀는 불, 벽 꾹+불덩이는 익룡, 불덩이 꾹은 속임수예요.'
-            : '공룡마다 특수 공격이 하나씩 있어요. 벽 키를 누른 채 불덩이 키! 휴대폰은 오른쪽을 누른 채 왼쪽을 톡!';
 
         function add(parent, tag, text, className = '') {
             const node = document.createElement(tag);
@@ -119,8 +115,8 @@
             parent.append(node);
             return node;
         }
-        for (const seat of ['mine', 'rival']) for (const char in OWN) {
-            const [name, what, counter] = OWN[char];
+        for (const seat of ['mine', 'rival']) for (const char in WHAT) {
+            const { name, dodge } = GameRules.OWN[char];
             const button = add(document.getElementById(seat), 'button', '');
             button.type = 'button';
             button.dataset.char = char;
@@ -131,8 +127,8 @@
                 const title = add(button, 'span', '');
                 add(title, 'small', char.toUpperCase());
                 add(title, 'b', name);
-                add(button, 'span', what, 'what');
-                add(button, 'span', `해법: ${counter}`, 'what');
+                add(button, 'span', WHAT[char], 'what');
+                add(button, 'span', `해법: ${dodge}`, 'what');
             }
             button.addEventListener('click', () => { picked[seat] = char; mark(); });
         }
@@ -160,8 +156,7 @@
             const brain = two ? null : TrialAI.create('normal', { player: ai });
             const game = view.play({
                 chars, skins, names, hands,
-                touchPlayer: two ? undefined : me,
-                onHold(match, player, ticks) { if (ticks === FAKE_TICKS) GameRules.input(match, player, 'fake'); },
+                touchPlayers: two ? ['p1', 'p2'] : [me],
                 pauseButtons: [{ label: '공룡 다시 고르기', onClick: () => { game.stop(); openMenu(); } }],
                 beforeTick(match) {
                     if (brain) for (const action of brain.think(match)) GameRules.input(match, ai, action);
@@ -177,30 +172,46 @@
                     });
                 }
             });
-            game.match.special = all ? 'all' : 'chars';
+            game.match.special = 'chars';
             game.match.chars = chars;
 
             let shown = '';
             function showHint(match) {
                 hint.hidden = match.phase !== 'playing';
                 const attacker = GameRules.attackerId(match), mine = two || attacker === me;
-                const touch = !two && stage.classList.contains('touch');
+                const touch = stage.classList.contains('touch');
                 const key = `${attacker}${touch}`;
                 if (shown === key) return;
                 shown = key;
                 const seat = two ? attacker : null;
                 const name = action => (seat ? [seat] : ['p1', 'p2']).map(p => Settings.keyName(Settings.key(p, action))).join('/');
                 const up = touch ? '왼쪽' : name('up'), down = touch ? '오른쪽' : name('down');
-                const how = all ? `${down} 톡+${up} 튀는 불, ${down} 꾹+${up} 익룡, ${up} 꾹 속임수` : `${down} 누른 채 ${up}`;
+                const how = `${down} 누른 채 ${up}`;
                 hint.innerHTML = '';
                 const title = document.createElement('b');
-                const own = OWN[chars[attacker]];
-                title.textContent = all ? '모두 쓰기' : own[0];
-                hint.append(title, mine ? `: ${how}` : `: ${all ? '보고 골라요' : own[3]}`);
+                const own = GameRules.OWN[chars[attacker]];
+                title.textContent = own.name;
+                hint.append(title, mine ? `: ${how}` : `: ${own.dodge}`);
             }
         }
 
-        for (const button of document.querySelectorAll('[data-mode]')) button.addEventListener('click', () => start(button.dataset.mode));
+        /** 튜토리얼(tutorial.js)에 특수 공격의 수업을 더한 것. from은 시작할 수업 */
+        function learn(from) {
+            menu.hidden = hint.hidden = true;
+            const chars = { p1: picked.mine, p2: picked.rival };
+            const pauseButtons = [{ label: '특수 공격부터', onClick: () => { game.stop(); learn('dodge-tard'); } }, { label: '공룡 다시 고르기', onClick: () => { game.stop(); openMenu(); } }];
+            const game = view.play({
+                chars, skins: Skins.shareMeat({ p1: Skins.random(), p2: Skins.random() }, 'p1'), names: {},
+                hands: { p1: ['p1', 'p2'] }, touchPlayers: ['p1'],
+                course: Tutorial.create({ chars, specials: true, from }),
+                pauseButtons,
+                onFinish: () => start('run')
+            });
+        }
+
+        for (const button of document.querySelectorAll('[data-mode]')) button.addEventListener('click', () => {
+            if (button.dataset.mode === 'learn') learn(); else start(button.dataset.mode);
+        });
         openMenu();
     </script>
 </body>

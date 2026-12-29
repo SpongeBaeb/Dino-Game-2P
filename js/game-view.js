@@ -285,6 +285,17 @@ const GameView = (() => {
         const sharpness = makeSharpness();
         const ground = makeGround();
 
+        // 경기 버튼을 누르고 있을 때 창이 뜨면, 떼는 손가락이 그 자리에 새로 생긴 창의 버튼을 누르지 않게 합니다
+        let pressedOn = null;
+        window.addEventListener('pointerdown', e => { pressedOn = e.pointerType === 'touch' ? e.target : null; }, true);
+        overlay.addEventListener('click', e => {
+            if (!e.detail || !pressedOn || overlay.contains(pressedOn)) return;
+            e.preventDefault();
+            e.stopPropagation();
+        }, true);
+
+        const touched = () => host.classList.contains('touch'); // 손가락으로 하고 있는지
+
         let effects = [];
         let previous = null;
         let ended = null; // 방금 끝난 경기. 결과 화면의 배경이 여기서 이어집니다
@@ -926,6 +937,14 @@ const GameView = (() => {
                 TrialArt.puddle(ctx, calm.matches ? 0 : match.tick, x, H - o.y, o.w, o.h, flip);
                 return true;
             }
+            if (o.kind === 'bounce') {
+                const speed = GameRules.obstacleSpeed(match, o);
+                const at = left => [GameRules.screenX(match, left + 15, 0), H - GameRules.bounceY({ id: o.id, x: left }) - o.h / 2]; // 공은 맞는 범위의 앞쪽에 둡니다
+                const trail = [2, 3, 4, 5, 6, 7].map(ago => o.x + ago * speed).filter(left => left < R.ATTACKER_X - R.FIRE_W).map(at);
+                const low = Math.max(0, 1 - (o.y - R.GROUND_Y) / 14);
+                TrialArt.magma(ctx, match.tick, at(o.x)[0], H - o.y - o.h / 2, trail, calm.matches ? 0 : low);
+                return true;
+            }
             if (!o.fizzled) return false;
             Fireball.launch(ctx, o.fizzled * .8, flip ? x + o.w - 8 : x + 8, H - o.y - o.h / 2, flip, shooter(match, info)); // 피식 꺼짐
             return true;
@@ -1142,6 +1161,7 @@ const GameView = (() => {
             const quake = Scenery.screenShake(match); // 점수판과 글자는 아래에서 따로 그려 흔들리지 않습니다
             ctx.translate(quake.x, quake.y);
             drawScenery(match);
+            if (info.course) drawFreeze(info.course.look());
             drawDust(match);
             for (const light of Scenery.backlight(match)) drawDinos(match, info, light);
             drawDoubleJumps(match, info); // 장애물을 가리지 않게 먼저 그립니다
@@ -1157,9 +1177,107 @@ const GameView = (() => {
             drawLaunch(match, info);
             drawStamina(match);
             ctx.restore();
+            if (info.course) return drawLesson(match, info, info.course.look());
             drawHud(match, info);
             if (match.phase === 'countdown') drawCountdown(match, info);
             if (match.phase === 'roundOver' && afterShow(match) >= 0) drawRoundOver(match, info);
+        }
+
+        // ---------- 튜토리얼 ----------
+
+        /** 시간이 멈춘 동안 배경만 어둡게 해 공룡과 장애물이 도드라지게 합니다 */
+        function drawFreeze({ frozen }) {
+            if (!frozen) return;
+            ctx.fillStyle = 'rgba(20,40,63,.5)';
+            ctx.fillRect(-W, -H, W * 3, H * 3);
+        }
+
+        /** 점수판 대신 놓는 수업 안내판, 머리 위의 눌러야 할 키, 칭찬, 다음 수업으로 넘어가는 장막 */
+        function drawLesson(match, info, look) {
+            const { lesson, clock, cheer, wipe } = look;
+            const keys = info.keys.p1;
+            const beat = clock % 60;
+            // 2단 점프는 두 번, 꾹 누르는 동작은 길게, 나머지는 톡 누르는 시범을 되풀이합니다
+            const pressed = calm.matches ? false : lesson.hold ? beat >= 10 && beat < 50 : beat >= 10 && beat < 20 || lesson.twice && beat >= 30 && beat < 40;
+
+            const chordDown = calm.matches ? false : [beat >= 6 && beat < 50, false, beat >= 24 && beat < 40]; // 벽 키를 누른 채 불덩이 키
+
+            const runner = lesson.role === 'runner';
+            const action = look.prompt || (look.holding ? 'down' : null);
+            const overhead = body => GameRules.screenX(match, body.x, R.BODY) + R.BODY / 2;
+            if (look.still) text('가만히!', overhead(match.runner), H - match.runner.y - 104, 26, { color: YELLOW, font: PIXEL_TITLE, outline: COLORS.ink, outlineWidth: 9 });
+            if (action) {
+                const body = runner ? match.runner : match.attacker;
+                const cx = overhead(body), row = lesson.chord ? Versus.chord(keys) : keys[action], width = Versus.rowWidth(row) - 6;
+                const down = look.holding || (match.attacker.charging && !runner ? !GameRules.bigWallReady(match) : pressed);
+                Versus.keyRow(ctx, row, Math.min(W - 12 - width, Math.max(12, cx - width / 2)), H - body.y - (runner ? 128 : 140), lesson.chord ? chordDown : down);
+            }
+
+            drawLessonPlate(look, keys, lesson.chord ? chordDown : pressed);
+            if (cheer >= 0) {
+                const pop = calm.matches ? 1 : 1 + .5 * Math.sin(Math.PI * Math.min(1, cheer / 14)) * (1 - cheer / 100);
+                text('좋아!', W / 2, match.phase === 'roundOver' ? 122 : 200, (match.phase === 'roundOver' ? 42 : 52) * pop, // 맞은 공룡을 확대해 보여 주는 동안에는 위로 비켜납니다
+                     { color: YELLOW, font: PIXEL_TITLE, outline: COLORS.ink, outlineWidth: 14 });
+            }
+            if (wipe > 0) {
+                ctx.fillStyle = COLORS.ink;
+                ctx.globalAlpha = calm.matches ? 1 - Math.abs(1 - 2 * wipe) : 1;
+                ctx.beginPath(); // 비스듬한 장막이 왼쪽에서 들어와 오른쪽으로 빠집니다
+                const x = calm.matches ? -120 : -W - 240 + (W + 120) * 2 * wipe;
+                for (const [px, py] of [[x + 120, 0], [x + W + 240, 0], [x + W + 120, H], [x, H]]) ctx.lineTo(px, py);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        /** 키캡, 동작 이름, 성공할 때마다 채워지는 고기. 맨 아래 띠는 전체 수업에서 어디쯤인지입니다 */
+        function drawLessonPlate({ lesson, index, count, done }, keys, pressed) {
+            const GAP = 14, PIP = 36, both = lesson.keys.length > 1;
+            const parts = [];
+            const word = (value, size, color, font) => {
+                ctx.font = `700 ${size}px ${font || PIXEL}`;
+                return { w: ctx.measureText(value).width, paint: (x, y) => text(value, x, y, size, { color, font, align: 'left' }) };
+            };
+            const caps = action => {
+                const row = lesson.chord ? Versus.chord(keys) : keys[action];
+                return { w: Versus.rowWidth(row) - 6, paint: x => Versus.keyRow(ctx, row, x, 23, pressed) };
+            };
+            if (both) {
+                parts.push(word(lesson.word, 26, YELLOW));
+                for (const action of lesson.keys) parts.push(caps(action), word(TOUCH_ACTIONS[lesson.role][action][1], 20, '#fff'));
+            } else {
+                const name = word(lesson.word, 26, YELLOW), how = lesson.how && word(lesson.how, 15, CREAM);
+                if (lesson.keys.length) parts.push(caps(lesson.keys[0])); // 가만히 있는 수업에는 누를 키가 없습니다
+                parts.push({
+                    w: Math.max(name.w, how ? how.w : 0),
+                    paint(x, y) {
+                        name.paint(x, how ? y - 9 : y);
+                        if (how) how.paint(x, y + 14);
+                    }
+                });
+            }
+            parts.push({
+                w: lesson.goal * PIP,
+                paint(x, y) {
+                    for (let i = 0; i < lesson.goal; i++) {
+                        ctx.globalAlpha = i < done ? 1 : .25;
+                        Meats.draw(ctx, Meats.SKINS[0].id, x + PIP * (i + .5), y);
+                    }
+                    ctx.globalAlpha = 1;
+                }
+            });
+            const w = parts.reduce((sum, part) => sum + part.w + GAP, GAP), left = (W - w) / 2;
+            plate(left, 17, w, 66, COLORS.ink, CREAM);
+            let x = left + GAP;
+            for (const part of parts) {
+                part.paint(x, 46);
+                x += part.w + GAP;
+            }
+            const step = (w - 2 * GAP + 4) / count;
+            for (let i = 0; i < count; i++) {
+                ctx.fillStyle = i < index || (i === index && done >= lesson.goal) ? YELLOW : i === index ? CREAM : '#3a5573';
+                ctx.fillRect(left + GAP + i * step, 74, step - 4, 4);
+            }
         }
 
         // ---------- 겹침 화면 ----------
@@ -1272,7 +1390,7 @@ const GameView = (() => {
         /**
          * 결과 창. 밤의 모닥불 장면 왼쪽에 이긴 쪽 색의 판을 세우고 점수와 메뉴를 놓습니다.
          * 방금 끝난 경기에서 넘어왔으면 불똥이 불을 붙이는 장면을 먼저 보여 줍니다. 클릭, 엔터, 스페이스, Esc로 건너뜁니다.
-         * winner: 'p1' | 'p2' | 'draw', notes: 점수 아래에 붙일 말들
+         * winner: 'p1' | 'p2' | 'draw', notes: 점수 아래에 붙일 말들. 등급 그림을 붙일 말은 { text, emblem: 그림 주소 }
          * 창이 열린 채로 말과 버튼을 바꾸는 update({ notes, buttons })를 돌려줍니다
          * you: 이 컴퓨터의 사람이 한 명이면 그쪽('p1' | 'p2'). 졌을 때 이긴 음악이 나오지 않게 합니다
          */
@@ -1314,10 +1432,20 @@ const GameView = (() => {
                 item.addEventListener('pointerenter', () => item.focus());
                 return item;
             };
+            const noteLine = note => {
+                const line = el('p', 'result-note', note.text || note);
+                if (note.emblem) {
+                    const emblem = el('img', 'emblem');
+                    emblem.src = note.emblem;
+                    emblem.alt = '';
+                    line.prepend(emblem);
+                }
+                return line;
+            };
             function update({ notes, buttons }) {
                 const focused = [...menu.children].indexOf(document.activeElement); // 고르던 줄을 그대로 가리킵니다
                 card.querySelectorAll('.result-note').forEach(note => note.remove());
-                menu.before(...notes.map(note => el('p', 'result-note', note)));
+                menu.before(...notes.map(noteLine));
                 menu.replaceChildren(...buttons.map(itemFor));
                 if (focused >= 0) menu.children[Math.min(focused, buttons.length - 1)].focus();
             }
@@ -1414,6 +1542,16 @@ const GameView = (() => {
             });
         }
 
+        /** 경기를 멈추지 않고 위에 띄우는 물음 창. 온라인 경기 중에 씁니다. hideOverlay()로 닫습니다. */
+        function ask({ title, lines, buttons }) {
+            const panel = el('div', 'notice-panel');
+            panel.setAttribute('role', 'alertdialog');
+            panel.setAttribute('aria-label', title);
+            panel.append(el('h1', 'dot-title', title), ...lines.map(line => el('p', '', line)), dotButtons(buttons));
+            showOverlay('notice', panel);
+            panel.querySelector('.go').focus();
+        }
+
         function drawChase(t) {
             const frame = calm.matches ? 0 : 4 + Math.floor(t / 5) % 6;
             const gap = calm.matches ? 0 : Math.sin(t / 34) * 14; // 잡힐 듯 말 듯
@@ -1466,11 +1604,11 @@ const GameView = (() => {
             }
             const controls = { Space: ['me', 'up'], ...Settings.controls({ me: ['p1', 'p2'] }) };
             const unbind = bindControls(controls, (who, action) => press(action));
-            // 터치: 오른쪽은 점프, 왼쪽은 누르는 동안 숙이기. 마우스는 어디를 눌러도 점프
+            // 터치: 경기와 같이 왼쪽은 점프, 오른쪽은 누르는 동안 숙이기. 마우스는 어디를 눌러도 점프
             const onPointer = e => {
                 if (e.target.closest('button')) return;
                 const box = host.getBoundingClientRect();
-                const duck = running && e.pointerType !== 'mouse' && e.clientX < box.left + box.width / 2;
+                const duck = running && e.pointerType !== 'mouse' && e.clientX >= box.left + box.width / 2;
                 press(duck ? 'down' : 'up');
             };
             const onLift = () => press('release');
@@ -1543,7 +1681,7 @@ const GameView = (() => {
                 label(run.over ? (record ? '신기록!' : '꽈당!') : '기다리는 동안 달려요', 192, 32, YELLOW);
                 if (run.over && since < OVER_TICKS) return;
                 label(touch ? '화면을 누르면 출발' : `스페이스로 ${run.over ? '다시 ' : ''}출발`, 228, 18);
-                label(touch ? '오른쪽 점프, 두 번은 높이  /  왼쪽 숙이기' : '↑ 점프, 두 번은 높이  /  ↓ 숙이기', 254, 16, CREAM);
+                label(touch ? '왼쪽 점프, 두 번은 높이  /  오른쪽 숙이기' : '↑ 점프, 두 번은 높이  /  ↓ 숙이기', 254, 16, CREAM);
             }
 
             return {
@@ -1633,10 +1771,11 @@ const GameView = (() => {
                 });
                 pick.append(el('b', '', '고르기'));
                 decide.append(...listed(p.keys.ok).map(Keycap.node), decideWord);
-                guides[p.id] = { pick, decideWord };
+                const tap = el('b', 'tap'); // 손가락으로 할 때 키캡 대신 보입니다
+                guides[p.id] = { pick, decideWord, tap };
                 const steps = el('div', 'steps');
                 if (locals.length > 1) steps.append(el('span', 'who', p.label));
-                steps.append(pick, decide);
+                steps.append(pick, decide, tap);
                 pad.append(steps, group);
                 // 벽과 투사체는 고르는 것이 아니라 공룡을 따라갑니다
                 const attack = el('div', 'attack'), wall = el('canvas', 'wall'), fire = el('canvas', 'fire');
@@ -1692,8 +1831,11 @@ const GameView = (() => {
             const takenBy = (index, except) => players.find(p => p.id !== except && state[p.id].ready && state[p.id].index === index);
 
             function render() {
+                const turn = locals.find(p => !state[p.id].ready); // 손가락으로는 한 사람씩 차례로 고릅니다
+                const waits = p => touched() && !state[p.id].ready && p !== turn;
                 for (const p of locals) {
-                    const { pick, decideWord } = guides[p.id];
+                    const { pick, decideWord, tap } = guides[p.id];
+                    tap.textContent = waits(p) ? '다음 차례' : !state[p.id].ready ? '카드를 누르기' : allReady() ? '준비!' : '다시 누르면 취소';
                     pick.classList.toggle('off', state[p.id].ready);
                     decideWord.textContent = !state[p.id].ready ? '결정' : allReady() ? '준비!' : '취소';
                     showAttack(attacks[p.id], CHARACTERS[state[p.id].index]);
@@ -1703,15 +1845,15 @@ const GameView = (() => {
                     const taken = takenBy(index);
                     for (const p of players) {
                         const here = state[p.id].index === index;
-                        card.classList.toggle(`sel-${p.id}`, Boolean(p.keys) && here && !state[p.id].ready);
+                        card.classList.toggle(`sel-${p.id}`, Boolean(p.keys) && here && !state[p.id].ready && !waits(p));
                         card.classList.toggle(`ready-${p.id}`, here && state[p.id].ready);
                     }
-                    const active = !taken && (hovered === index || locals.some(p => state[p.id].index === index));
+                    const active = !taken && (hovered === index || locals.some(p => state[p.id].index === index && !waits(p)));
                     card.classList.toggle('active', active);
                     if (active && !node.active) bounce(body, HOP, 420);
                     node.active = active;
 
-                    const here = players.filter(p => state[p.id].index === index && (p.keys || state[p.id].ready));
+                    const here = players.filter(p => state[p.id].index === index && (p.keys && !waits(p) || state[p.id].ready));
                     const shown = here.map(p => p.id + state[p.id].ready).join();
                     if (shown === node.shown) return;
                     node.shown = shown;
@@ -1817,116 +1959,143 @@ const GameView = (() => {
         }
 
         /**
+         * 경기용 터치 버튼. 화면(무대 밖 여백까지)을 세로로 나눠, 한 사람이면 절반씩, 둘이면 네 칸을 씁니다.
+         * 한 사람의 왼쪽 칸은 up(점프, 불덩이), 오른쪽 칸은 down(슬라이드, 벽)입니다. 손가락으로 할 때만 보입니다.
+         *   players   누르는 사람들. ['p1'] 또는 ['p1', 'p2']
+         *   lesson    튜토리얼이면 true. 누르는 법을 수업 안내판이 알려 줍니다
+         *   onInput(player, action), onPause()   onPause가 없으면 일시정지 버튼도 없습니다(온라인)
+         * 돌려주는 sync(match, hidden)를 장면마다 부르고, 경기가 끝나면 remove()를 부릅니다.
+         * labels(keyLabels)는 화면의 조작 안내에 쓸 이름입니다. 터치로 할 때는 키 대신 휴대폰 그림이 됩니다.
+         */
+        function touchControls({ players, lesson = false, onInput, onPause }) {
+            const shared = players.length > 1;
+            const root = el('div', `touch-controls${lesson ? ' lesson' : ''}${shared ? ' shared' : ''}`);
+            const zones = players.flatMap(player => ['up', 'down'].map(action => ({ player, action })));
+            const roles = {};
+            zones.forEach((zone, i) => {
+                // 칸 하나가 화면 위에서 아래까지를 덮고, 그 안에 테두리·안내판·아래쪽 큰 버튼을 그립니다
+                const button = zone.button = el('button', `touch-btn zone ${zone.action} ${zone.player}`);
+                button.type = 'button';
+                button.style.setProperty('--at', i);
+                const guide = el('span', 'touch-guide'), hand = el('canvas'), bar = el('span', 'touch-bar');
+                drawTouchIcon(hand, 'hand');
+                guide.append(hand, el('b', '', shared ? '이 칸 아무 데나' : `${i ? '오른쪽' : '왼쪽'} 아무 데나`), el('small'));
+                bar.append(el('canvas'), el('b'), el('small'));
+                button.append(el('span', 'touch-frame'), guide, bar);
+
+                const fingers = new Set();
+                zone.press = e => {
+                    if (button.setPointerCapture) button.setPointerCapture(e.pointerId);
+                    fingers.add(e.pointerId);
+                    if (fingers.size > 1) return;
+                    button.classList.add('pressed');
+                    if (root.classList.contains('playing')) button.classList.add('tried');
+                    onInput(zone.player, zone.action);
+                };
+                zone.letGo = () => {
+                    if (!button.classList.contains('pressed')) return;
+                    fingers.clear();
+                    button.classList.remove('pressed');
+                    if (zone.action === 'down') onInput(zone.player, 'release');
+                };
+                const end = e => { if (fingers.delete(e.pointerId) && !fingers.size) zone.letGo(); };
+                button.addEventListener('pointerup', end);
+                button.addEventListener('pointercancel', end);
+                // 브라우저는 손가락 굵기를 감안해 경계 근처의 누름을 옆 칸으로 넘기기도 하므로, 누른 자리로 직접 가립니다
+                button.addEventListener('pointerdown', e => {
+                    e.preventDefault();
+                    const at = Math.floor(e.clientX / window.innerWidth * zones.length);
+                    zones[Math.max(0, Math.min(zones.length - 1, at))].press(e);
+                });
+                root.append(button);
+            });
+            if (onPause) {
+                const button = el('button', 'touch-btn pause-btn', '❚❚');
+                button.type = 'button';
+                button.setAttribute('aria-label', '일시정지');
+                button.addEventListener('click', onPause);
+                root.append(button);
+            }
+            host.append(root);
+
+            return {
+                sync(match, hidden) {
+                    for (const { player, action, button } of zones) {
+                        const role = GameRules.roleOf(match, player);
+                        if (roles[player + action] === role) continue;
+                        roles[player + action] = role;
+                        const [icon, name, more, how] = TOUCH_ACTIONS[role][action];
+                        drawTouchIcon(button.querySelector('.touch-bar canvas'), icon);
+                        button.querySelector('.touch-bar b').textContent = name;
+                        button.querySelector('.touch-bar small').textContent = more;
+                        button.querySelector('.touch-guide small').textContent = how;
+                        button.setAttribute('aria-label', shared ? `${player.toUpperCase()} ${name}` : name);
+                        button.classList.remove('tried');
+                    }
+                    root.classList.toggle('playing', match.phase === 'playing');
+                    root.classList.toggle('countdown', match.phase === 'countdown');
+                    if (hidden) zones.forEach(zone => zone.letGo()); // 버튼이 사라지면 손가락을 떼어도 알 수 없습니다
+                    root.hidden = hidden;
+                },
+                labels(keyLabels) {
+                    if (!touched()) return keyLabels;
+                    const out = { ...keyLabels };
+                    zones.forEach(({ player, action }, i) => { out[player] = { ...out[player], [action]: [Versus.touchLabel(i, zones.length)] }; });
+                    return out;
+                },
+                remove() { root.remove(); }
+            };
+        }
+
+        /**
          * 한 컴퓨터에서 하는 경기.
          * hands: 누가 어느 자리의 키를 쓰는지. { p1: ['p1'], p2: ['p2'] }이면 둘이 나눠 쓰고, { p1: ['p1', 'p2'] }면 한 사람이 다 씁니다
          * beforeTick(match): 매 틱 직전에 부릅니다. AI가 여기서 GameRules.input을 넣습니다.
          * onFinish(match): 두 라운드가 끝나면 부릅니다.
          * pauseButtons: 일시정지 창에 더할 버튼들
-         * onHold(match, player, ticks): 위 키를 누르고 있는 동안 매 틱 부릅니다. 새 공격 체험판에서만 씁니다
+         * touchPlayers: 이 화면을 손가락으로 누르는 사람들. ['p1', 'p2']면 화면을 넷으로 나눠 왼쪽 둘은 P1, 오른쪽 둘은 P2가 씁니다
+         * course: 튜토리얼의 수업(tutorial.js). 주면 새 경기 대신 이것이 p1의 입력을 받고 경기를 진행합니다
          */
-        function play({ chars, skins, names, hands, beforeTick, onFinish, pauseButtons = [], touchPlayer, onHold }) {
-            const match = GameRules.createMatch();
-            const info = { chars, skins, names };
+        function play({ chars, skins, names, hands, beforeTick, onFinish, pauseButtons = [], touchPlayers = [], course }) {
+            const match = course ? course.match : GameRules.createMatch();
+            const info = { chars, skins, names, course };
+            let moving = true; // 수업이 시간을 멈춘 동안에는 틱 사이의 움직임도 그리지 않습니다
             previous = null;
             effects = [];
             dust = [];
             hideOverlay();
 
             // 멈춘 동안 뗀 키도 알려야 이어 할 때 계속 누른 것으로 남지 않습니다
-            const onInput = (player, action) => { if (!loop.paused() || action === 'release') { if (action === 'up') upHeld[player] = 0; GameRules.input(match, player, action); } };
-            const upHeld = {}, onLift = player => { delete upHeld[player]; };
+            const onInput = (player, action) => {
+                if (loop.paused() && action !== 'release') return;
+                if (course) course.input(action); else GameRules.input(match, player, action);
+            };
             let unbind = () => {}, keyLabels;
             /** 설정에서 고른 키를 경기와 화면의 안내에 적용합니다 */
             function useKeys() {
                 unbind();
-                unbind = bindControls(Settings.controls(hands), onInput, onLift);
+                unbind = bindControls(Settings.controls(hands), onInput);
                 info.keys = keyLabels = Settings.labels(hands);
             }
             useKeys();
 
-            let touchEl = null;
-            let touchRole = '';
-            let upBtn = null;
-            let downBtn = null;
-            if (touchPlayer) {
-                touchEl = el('div', 'touch-controls');
-                upBtn = el('button', 'touch-btn up');
-                downBtn = el('button', 'touch-btn down');
-                // 버튼 하나가 화면 절반을 덮고, 그 안에 테두리·안내판·아래쪽 큰 버튼을 그립니다
-                for (const [b, side] of [[upBtn, '왼쪽'], [downBtn, '오른쪽']]) {
-                    const guide = el('span', 'touch-guide');
-                    const hand = el('canvas');
-                    drawTouchIcon(hand, 'hand');
-                    guide.append(hand, el('b', '', `${side} 아무 데나`), el('small'));
-                    const bar = el('span', 'touch-bar');
-                    bar.append(el('canvas'), el('b'), el('small'));
-                    b.append(el('span', 'touch-frame'), guide, bar);
-                }
-                const pauseBtn = el('button', 'touch-btn pause-btn', '❚❚');
-                for (const b of [upBtn, downBtn, pauseBtn]) b.type = 'button';
-                pauseBtn.setAttribute('aria-label', '일시정지');
-                pauseBtn.addEventListener('click', () => {
-                    if (loop.paused()) resume(); else pause();
-                });
-                const bindTouch = (btn, action) => {
-                    const active = new Set();
-                    const press = e => {
-                        if (btn.setPointerCapture) btn.setPointerCapture(e.pointerId);
-                        const wasEmpty = active.size === 0;
-                        active.add(e.pointerId);
-                        btn.classList.add('pressed');
-                        if (match.phase === 'playing') btn.classList.add('tried');
-                        if (wasEmpty) onInput(touchPlayer, action);
-                    };
-                    const end = e => {
-                        if (!active.delete(e.pointerId)) return;
-                        if (active.size > 0) return;
-                        btn.classList.remove('pressed');
-                        if (action === 'down') onInput(touchPlayer, 'release'); else onLift(touchPlayer);
-                    };
-                    btn.addEventListener('pointerup', end);
-                    btn.addEventListener('pointercancel', end);
-                    return press;
-                };
-                const pressLeft = bindTouch(upBtn, 'up');
-                const pressRight = bindTouch(downBtn, 'down');
-                // 브라우저는 손가락 굵기를 감안해 가운데 근처의 누름을 옆 버튼으로 넘기기도 하므로, 누른 자리로 직접 가립니다
-                for (const b of [upBtn, downBtn]) b.addEventListener('pointerdown', e => {
-                    e.preventDefault();
-                    (e.clientX < window.innerWidth / 2 ? pressLeft : pressRight)(e);
-                });
-                touchEl.append(upBtn, downBtn, pauseBtn);
-                host.append(touchEl);
-            }
+            const touch = touchPlayers.length ? touchControls({
+                players: touchPlayers, lesson: Boolean(course), onInput,
+                onPause() { if (loop.paused()) resume(); else pause(); }
+            }) : null;
             const syncTouch = () => {
-                if (!touchEl) return;
-                const role = GameRules.roleOf(match, touchPlayer);
-                if (role !== touchRole) {
-                    touchRole = role;
-                    for (const [b, action] of [[upBtn, 'up'], [downBtn, 'down']]) {
-                        const [icon, name, more, how] = TOUCH_ACTIONS[role][action];
-                        drawTouchIcon(b.querySelector('.touch-bar canvas'), icon);
-                        b.querySelector('.touch-bar b').textContent = name;
-                        b.querySelector('.touch-bar small').textContent = more;
-                        b.querySelector('.touch-guide small').textContent = how;
-                        b.setAttribute('aria-label', name);
-                        b.classList.remove('tried');
-                    }
-                }
-                touchEl.classList.toggle('playing', match.phase === 'playing');
-                // 대결 화면의 조작 안내도 터치로 할 때는 키 대신 화면의 절반을 보여 줍니다
-                info.keys = host.classList.contains('touch') ? { ...keyLabels, [touchPlayer]: Versus.TOUCH_KEYS } : keyLabels;
-                touchEl.hidden = loop.paused() || match.phase === 'finished';
+                if (!touch) return;
+                touch.sync(match, loop.paused() || match.phase === 'finished');
+                info.keys = touch.labels(keyLabels);
             };
 
             const loop = createLoop({
                 tick() {
                     if (beforeTick) beforeTick(match);
-                    if (onHold) for (const player in upHeld) onHold(match, player, ++upHeld[player]);
-                    GameRules.step(match);
+                    if (course) moving = course.step(); else GameRules.step(match);
                 },
                 frame(part) {
-                    if (match.phase !== 'finished') draw(match, info, part); // 끝난 틱을 그리면 결과 화면 직전에 한 장면이 번쩍입니다
+                    if (match.phase !== 'finished') draw(match, info, moving ? part : 0); // 끝난 틱을 그리면 결과 화면 직전에 한 장면이 번쩍입니다
                     syncTouch();
                     if (match.phase !== 'finished') return;
                     stop();
@@ -1965,7 +2134,7 @@ const GameView = (() => {
             function stop() {
                 loop.stop();
                 unbind();
-                if (touchEl) { touchEl.remove(); touchEl = null; }
+                if (touch) touch.remove();
                 window.removeEventListener('keydown', onKey);
                 window.removeEventListener('blur', pause);
                 document.removeEventListener('visibilitychange', onHide);
@@ -2000,7 +2169,7 @@ const GameView = (() => {
             Scenery.loaded.then(() => { if (!overlay.hidden && !sceneId) paintBackdrop(); }); // 그사이 경기가 시작됐으면 건드리지 않습니다
         }
 
-        return { draw, drawBackdrop, pickCharacters, play, showPanel, showOffline, endMatch, showResult, showOverlay, hideOverlay, resetEffects() { previous = null; effects = []; dust = []; } };
+        return { draw, drawBackdrop, pickCharacters, play, showPanel, showOffline, ask, endMatch, showResult, showOverlay, hideOverlay, touchControls, touched, resetEffects() { previous = null; effects = []; dust = []; } };
     }
 
     /** 메인 메뉴로 돌아가기. 버튼을 받는 곳에 이것을 그대로 넘기면 어디서나 css/to-menu.css의 모양으로 나옵니다. */
@@ -2037,14 +2206,13 @@ const GameView = (() => {
     }
 
     /** 키보드를 up / down / release 입력으로 바꿉니다. 돌려준 함수를 부르면 연결을 끊습니다. */
-    function bindControls(controls, onInput, onLift = () => {}) {
+    function bindControls(controls, onInput) {
         const down = new Set();
         const release = code => {
             if (!down.delete(code)) return;
             const [player, action] = controls[code];
             const stillHeld = [...down].some(c => controls[c][0] === player && controls[c][1] === 'down');
             if (action === 'down' && !stillHeld) onInput(player, 'release');
-            if (action === 'up') onLift(player);
         };
         const onDown = e => {
             const control = controls[e.code];

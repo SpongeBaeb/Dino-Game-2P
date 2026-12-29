@@ -21,8 +21,11 @@
 
     const tierOf = mmr => TIERS.find(tier => mmr >= tier.least);
 
+    /** 등급 엠블럼 그림의 주소 */
+    const emblemOf = mmr => `assets/tiers/${tierOf(mmr).id}.webp`;
+
     /** mmr이 id 등급이거나 더 높은지 */
     const atLeast = (mmr, id) => mmr >= TIERS.find(tier => tier.id === id).least;
 
-    return { TIERS, tierOf, atLeast };
+    return { TIERS, tierOf, emblemOf, atLeast };
 });

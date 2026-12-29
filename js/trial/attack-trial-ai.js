@@ -111,28 +111,12 @@
         const level = SingleAI.LEVELS[levelName];
         const runner = createRunner(level, rng);
         const attacker = SingleAI.create(levelName, { player, rng });
-        let charging = 0; // 익룡을 부르려고 벽 키를 누르고 있는 틱
-        /** 셋 중 하나를 골라 씁니다 */
-        function mixed(match) {
-            const pick = rng(), { stamina } = match.attacker;
-            if (pick < .4 && stamina >= R.SMALL_WALL_COST) { charging = 1; return ['down']; }
-            if (pick < .75 && stamina >= R.SMALL_WALL_COST) return SPECIAL;
-            return ['up', 'fake'];
-        }
         return {
             think(match) {
-                if (match.phase !== 'playing' || G.roleOf(match, player) === 'runner') charging = 0;
-                if (charging) {
-                    if (charging++ <= R.BIG_WALL_CHARGE_TICKS + 1) return [];
-                    if (!G.canSpecial(match, 'swoop') && charging < 90) return [];
-                    charging = 0;
-                    return ['up', 'release'];
-                }
                 if (match.phase !== 'playing') return [];
                 if (G.roleOf(match, player) === 'runner') return runner(match);
                 const actions = attacker.think(match);
                 if (actions[0] !== 'up' || !match.special || rng() >= specialRate) return actions;
-                if (match.special === 'all') return mixed(match);
                 return match.attacker.stamina >= G.SPECIALS[G.kindNow(match)].cost ? SPECIAL : actions;
             }
         };

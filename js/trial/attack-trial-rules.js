@@ -10,10 +10,6 @@
  *
  * match.special이 'chars'이면 공룡마다 하나씩 씁니다(BY_CHAR). 공룡은 match.chars = { p1, p2 }에서 봅니다.
  *
- * match.special이 'all'이면 한 경기에서 셋을 모두 씁니다.
- *   벽 키를 짧게 누른 채 위 키: 튀는 불덩이   큰 벽이 될 만큼 누른 채 위 키: 익룡 급습
- *   위 키를 꾹 누르기: 방금 쏜 불덩이가 속임수로 바뀌고 스태미나를 돌려받습니다(화면이 'fake'를 보냅니다)
- *
  * 어떤 공격을 쓸지는 match.special에 적습니다. 값이 없으면 game-rules.js와 똑같이 움직입니다.
  */
 (function (root, factory) {
@@ -31,9 +27,15 @@
         puddle: { name: '독 웅덩이', cost: 45, extraSpeed: 0, afterWall: 60, afterBigWall: 70, wallWait: 130, fireWait: 120 }
     });
     const BY_CHAR = Object.freeze({ mort: 'bounce', doux: 'feint', tard: 'swoop', vita: 'puddle' });
-    // 'all'과 'chars'에서만: 벽을 쏜 뒤 불덩이까지 기다리는 틱. 두 키를 바로 이어 누르기만 해도 되던 연속 공격이, 때를 재야 통하게 됩니다
+    /** 공룡마다 다른 특수 공격의 이름과 피하는 법 */
+    const OWN = Object.freeze({
+        mort: { name: '튀는 마그마', dodge: '높으면 가만히, 낮으면 점프' },
+        doux: { name: '깨지는 얼음', dodge: '가짜예요. 서두르지 마세요' },
+        tard: { name: '번개 익룡', dodge: '숙이기' },
+        vita: { name: '독 웅덩이', dodge: '뛰고, 공중에서 한 번 더' }
+    });
+    // 'chars'에서만: 벽을 쏜 뒤 불덩이까지 기다리는 틱. 두 키를 바로 이어 누르기만 해도 되던 연속 공격이, 때를 재야 통하게 됩니다
     const TUNE = { fireAfterBig: 30, fireAfterSmall: 30 };
-    const FAKE_WITHIN = 24; // 쏜 지 이 틱 안에만 속임수로 바꿀 수 있습니다
     const SWOOP_LOW_X = R.RUNNER_X - 15;       // 여기까지 내려온 뒤, 주자를 지날 때까지 머리 높이로 납니다
     const SWOOP_RISE = 185, SWOOP_CURVE = 75;  // 하늘의 높이와 내려오는 가파르기. 작을수록 코앞에서 확 내려옵니다
     // 튀는 불덩이: 튀는 높이와 폭. 주자의 자리에서 꼭대기(high)이거나 땅에 닿게(low) 폭을 맞춰, 애매한 높이로 오지 않습니다
@@ -72,15 +74,10 @@
         } else if (o.x - R.RUNNER_X - R.BODY < speed * FIZZLE_TICKS_AWAY) o.fizzled = 1;
     }
 
-    /** 벽 바로 다음의 공격을 늦추는 모드인지 */
-    const mixes = match => match.special === 'all' || match.special === 'chars';
-
     /** 지금 벽 키를 누른 채 위 키를 누르면 나갈 공격 */
     function kindNow(match) {
         if (match.special === 'chars') return BY_CHAR[match.chars[Base.attackerId(match)]];
-        if (match.special !== 'all') return match.special;
-        const a = match.attacker;
-        return a.charging && a.chargeTicks >= R.BIG_WALL_CHARGE_TICKS ? 'swoop' : 'bounce';
+        return match.special;
     }
 
     function spawnSpecial(match, kind) {
@@ -98,7 +95,7 @@
         if (kind === 'swoop') o.y = swoopY(x);
         if (kind === 'bounce') o.y = bounceY(o);
         const { wallWait = 0, fireWait = 0 } = SPECIALS[kind];
-        if (mixes(match)) {
+        if (match.special === 'chars') {
             a.wallCooldown = Math.max(a.wallCooldown, wallWait);
             a.fireCooldown = Math.max(a.fireCooldown, fireWait);
         }
@@ -112,19 +109,11 @@
         return match.attacker.fireCooldown <= 0 && match.attacker.stamina >= cost && match.roundTick >= (match.wallAt || 0) + (match.wallBig ? afterBigWall : afterWall);
     }
 
-    /** 방금 쏜 불덩이를 속임수로 바꿉니다. 겉모습과 속도는 그대로입니다 */
-    function fake(match) {
-        const shot = match.obstacles[match.obstacles.length - 1] && match.obstacles.reduce((a, b) => a.id > b.id ? a : b);
-        if (!shot || shot.type !== 'bullet' || shot.kind || shot.passed) return false;
-        if ((R.ATTACKER_X - shot.w - shot.x) / obstacleSpeed(match, shot) > FAKE_WITHIN) return false;
-        shot.kind = 'feint';
-        shot.vy = 0;
-        match.attacker.stamina = Math.min(R.MAX_STAMINA, match.attacker.stamina + R.FIRE_COST - SPECIALS.feint.cost);
-        return true;
+    function createMatch(...args) {
+        return Object.assign(Base.createMatch(...args), { wallAt: -999, wallBig: false, lastWall: 0, earlySpecial: 0 });
     }
 
     function input(match, player, action) {
-        if (action === 'fake') return match.special === 'all' && match.phase === 'playing' && Base.roleOf(match, player) === 'attacker' && fake(match);
         const special = match.special && match.phase === 'playing' && action === 'up'
             && match.held[player] && Base.roleOf(match, player) === 'attacker';
         if (!special) return Base.input(match, player, action);
@@ -152,7 +141,7 @@
 
         const wall = match.obstacles.find(o => o.type === 'wall' && o.id > (match.lastWall || 0));
         if (wall) { // 방금 나온 벽
-            if (mixes(match)) {
+            if (match.special === 'chars') {
                 const a = match.attacker;
                 a.fireCooldown = Math.max(a.fireCooldown, wall.h > R.SMALL_WALL_H ? TUNE.fireAfterBig : TUNE.fireAfterSmall);
             }
@@ -184,5 +173,5 @@
         return match;
     }
 
-    return { ...Base, input, step, obstacleSpeed, moveSpecial, SPECIALS, BY_CHAR, TUNE, canSpecial, kindNow };
+    return { ...Base, createMatch, input, step, obstacleSpeed, moveSpecial, bounceY, SPECIALS, BY_CHAR, OWN, TUNE, canSpecial, kindNow, highBounce: o => BOUNCES[o.id % BOUNCES.length] === HIGH };
 });

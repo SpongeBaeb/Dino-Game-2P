@@ -32,7 +32,7 @@ test('새 공격을 고르지 않으면 원래 규칙과 똑같다', () => {
             if (t % 45 === 0) rules.input(m, 'p1', 'up');
             rules.step(m);
         }
-        assert.deepEqual({ ...b, wallAt: 0, wallBig: 0, lastWall: 0 }, { ...a, wallAt: 0, wallBig: 0, lastWall: 0 });
+        assert.deepEqual(b, { ...a, wallAt: -999, wallBig: false, lastWall: 0, earlySpecial: 0 });
     }
 });
 
@@ -56,24 +56,8 @@ test('속임수에는 맞지 않는다', () => {
     assert.equal(survives(playing('feint'), () => {}), true);
 });
 
-test('모두 쓰기: 누르는 길이에 따라 다른 공격이 나가고, 벽 뒤의 불덩이는 0.5초 뒤부터 나간다', () => {
-    const kindAfter = hold => {
-        const m = playing('all');
-        G.input(m, 'p2', 'down');
-        for (let t = 0; t < hold; t++) G.step(m);
-        G.input(m, 'p2', 'up');
-        return m.obstacles[0].kind;
-    };
-    assert.equal(kindAfter(0), 'bounce');
-    assert.equal(kindAfter(R.BIG_WALL_CHARGE_TICKS), 'swoop');
-
-    const m = playing('all');
-    G.input(m, 'p2', 'up');
-    for (let t = 0; t < 14; t++) G.step(m);
-    assert.equal(G.input(m, 'p2', 'fake'), true);
-    assert.equal(m.obstacles[0].kind, 'feint');
-
-    const wall = playing('all');
+test('공룡마다 하나씩 쓸 때는 벽 뒤의 불덩이가 0.5초 뒤부터 나간다', () => {
+    const wall = playing('vita');
     G.input(wall, 'p2', 'down');
     G.input(wall, 'p2', 'release');
     G.step(wall);
@@ -87,7 +71,6 @@ test('공룡마다 자기 특수 공격 하나만 나간다', () => {
         const m = playing(char);
         for (const action of ['down', 'up', 'release']) G.input(m, 'p2', action);
         assert.deepEqual(m.obstacles.map(o => o.kind), [kind]);
-        assert.equal(G.input(m, 'p2', 'fake'), false);
     }
 });
 
@@ -104,7 +87,7 @@ test('독 웅덩이는 언제 한 번 뛰어도 맞고, 공중에서 한 번 더
 });
 
 test('어떤 두 공격을 이어도, 마구 퍼부어도 피할 길이 있다', () => {
-    for (const special of ['swoop', 'bounce', 'feint', 'all', 'mort', 'doux', 'tard', 'vita']) {
+    for (const special of ['swoop', 'bounce', 'feint', 'mort', 'doux', 'tard', 'vita']) {
         assert.deepEqual(pairs(special, 1).bad, {});
         assert.equal(storms(special, 0, 5), 0);
     }

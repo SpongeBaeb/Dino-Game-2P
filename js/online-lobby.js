@@ -1,9 +1,9 @@
 /**
  * 온라인 대전의 로비 화면: 손님 닉네임 정하기, 첫 화면, 방 만들고 기다리기, 코드로 들어가기, 상대 찾기, 친구가 들어온 장면
  *
- *   const lobby = OnlineLobby.create(view, { onHost, onJoin(code), onFind, onLogin, onGuest(name), onCancel, onMenu, onLeave });
+ *   const lobby = OnlineLobby.create(view, { onHost, onJoin(code), onFind, onLogin, onGuest(name), onPractice, onCancel, onMenu, onLeave });
  *   lobby.entry({ name, message }); // 로그인하지 않은 사람의 첫 화면
- *   lobby.home({ name, rating, guest, status });
+ *   lobby.home({ name, rating, emblem, guest, locked, status }); // emblem: 등급 그림의 주소. 손님은 없습니다. locked: 튜토리얼을 마치지 않아 랭크가 잠긴 사람
  *
  * 화면만 그립니다. 서버와 주고받는 일은 online.html이 합니다.
  */
@@ -19,6 +19,14 @@ const OnlineLobby = (() => {
         if (className) node.className = className;
         node.append(...children.filter(child => child !== null && child !== undefined));
         return node;
+    }
+
+    function picture(src) {
+        if (!src) return null;
+        const image = el('img', 'emblem');
+        image.src = src;
+        image.alt = '';
+        return image;
     }
 
     /** 버튼 자체는 움직이지 않고 안의 .face만 움직여서, 튀어 올라도 마우스가 벗어나지 않습니다. */
@@ -68,7 +76,7 @@ const OnlineLobby = (() => {
         }
     }
 
-    function create(view, { onHost, onJoin, onFind, onLogin, onGuest, onCancel, onMenu, onLeave }) {
+    function create(view, { onHost, onJoin, onFind, onLogin, onGuest, onPractice, onCancel, onMenu, onLeave }) {
         let joining = null; // 코드 입력 화면이 열려 있을 때만 있습니다
 
         function show(title, corner, actors, ...content) {
@@ -76,7 +84,7 @@ const OnlineLobby = (() => {
             const scene = el('div', 'scene', el('div', 'ground'), ...actors);
             scene.setAttribute('aria-hidden', 'true');
             view.showOverlay('online-lobby', scene, el('h1', '', title),
-                corner.menu ? GameView.menuButton('corner', corner.onClick) : button('corner', corner.onClick, corner.label), ...content);
+                corner.menu ? GameView.menuButton('corner', corner.onClick) : button('corner', corner.onClick, corner.label), ...content.filter(Boolean));
         }
 
         const menuButton = (className, title, note, onClick) =>
@@ -87,6 +95,7 @@ const OnlineLobby = (() => {
             input.maxLength = GUEST_NAME_LENGTH;
             input.autocomplete = 'off';
             input.spellcheck = false;
+            input.enterKeyHint = 'go';
             input.placeholder = '닉네임';
             input.setAttribute('aria-label', '닉네임');
             input.value = name;
@@ -104,23 +113,25 @@ const OnlineLobby = (() => {
             show('온라인 대결', { menu: true, onClick: onMenu },
                 [meat('middle'), dino('doux', 'left').node, dino('mort', 'right flip').node], form);
             render();
-            input.focus();
+            if (!view.touched()) input.focus(); // 휴대폰에서는 화면 키보드가 버튼을 가리므로, 누를 때만 엽니다
         }
 
-        function home({ name, rating, guest, status = '' }) {
+        function home({ name, rating, emblem, guest, locked, status = '' }) {
             const info = status
                 ? el('p', 'pill notice', status)
-                : el('p', 'pill', el('span', 'name', name), el('span', '', rating));
+                : el('p', 'pill', picture(emblem), el('span', 'name', name), el('span', '', rating));
             info.setAttribute('role', 'status');
             show('온라인 대결', { menu: true, onClick: onMenu },
                 [meat('middle'), dino('doux', 'left').node, dino('mort', 'right flip').node],
                 el('div', 'column',
                     menuButton('primary', '방 만들기', '코드를 보내 친구를 불러요', onHost),
-                    menuButton('', '코드로 들어가기', '친구가 보낸 코드를 넣어요', () => join({ name, rating, guest })),
+                    menuButton('', '코드로 들어가기', '친구가 보낸 코드를 넣어요', () => join({ name, rating, emblem, guest, locked })),
                     guest
-                        ? menuButton('', '아무나와 대결', '로그인하면 할 수 있어요', onLogin)
-                        : menuButton('', '아무나와 대결', '실력이 비슷한 상대를 찾아요', onFind),
-                    info));
+                        ? menuButton('', '랭크 게임', '로그인하면 할 수 있어요', onLogin)
+                        : locked ? menuButton('', '랭크 게임', '먼저 랭크 연습을 끝내야 해요', onPractice)
+                        : menuButton('', '랭크 게임', '비슷한 실력과 겨루고 등급을 올려요', onFind),
+                    info),
+                locked ? null : button('corner practice', onPractice, '랭크 연습'));
         }
 
         function hosting(code) {
@@ -150,6 +161,8 @@ const OnlineLobby = (() => {
             input.setAttribute('aria-label', `방 코드 ${CODE_LENGTH}글자`);
             input.autocomplete = 'off';
             input.spellcheck = false;
+            input.autocapitalize = 'characters';
+            input.enterKeyHint = 'go';
             const box = el('div', 'tiles entry', ...tiles, input);
             const help = el('p', 'note');
             help.setAttribute('role', 'status');
@@ -166,7 +179,8 @@ const OnlineLobby = (() => {
                 enter.disabled = input.value.length !== CODE_LENGTH;
             };
             input.addEventListener('input', () => {
-                input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
+                const code = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
+                if (input.value !== code) input.value = code; // 휴대폰 키보드는 글자를 다시 넣으면 겹쳐 쓰기도 합니다
                 tell('영어와 숫자 4글자예요');
                 render();
             });

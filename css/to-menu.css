@@ -5,8 +5,9 @@
  * 자리는 각 화면이 정하고, 옆 버튼과 키를 맞출 때는 --tall(흰 판의 높이)과 --text(글자 크기)만 바꿉니다. --px는 1280x720 시안의 1px입니다.
  */
 @font-face {
-    font-family: 'Black Han Sans';
-    src: url('../assets/fonts/black-han-sans.woff2') format('woff2');
+    font-family: Galmuri;
+    src: url('../assets/guide/Galmuri14.woff2') format('woff2');
+    font-weight: 700;
 }
 
 .to-menu { --px: 1px; }
@@ -34,12 +35,16 @@
     border-radius: calc(var(--px) * 14);
     background: #fff;
     color: #1d3a5c;
-    font: 400 calc(var(--px) * var(--text, 20))/1 'Supply Center', 'supply-center.regular', 'Black Han Sans', sans-serif;
+    font: 700 calc(var(--px) * var(--text, 20))/1 'Supply Center', 'supply-center.regular', Galmuri, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    -webkit-text-stroke: .07em currentColor; /* Galmuri는 가늘어서 같은 색 테두리로 굵게 합니다 */
     white-space: nowrap;
     box-shadow: 0 calc(var(--px) * 6) 0 #b9c9d8;
     transform-origin: 50% 100%;
     transition: transform .38s cubic-bezier(.3, 2.1, .45, 1);
 }
+
+/* 영어 글꼴(리더보드의 Menu)은 이미 굵습니다 */
+.to-menu.latin > span { font-weight: 400; -webkit-text-stroke: 0; }
 
 .stage button.to-menu:hover:enabled { filter: none; }
 .stage button.to-menu:active:enabled { transform: none; }

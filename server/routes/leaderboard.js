@@ -5,10 +5,12 @@ const User = require('../models/User');
 const authMiddleware = require('../middleware/authMiddleware');
 const { resolveLook, titleLabel } = require('../looks');
 
+const readLimit = (req, usual) => Math.min(Math.max(parseInt(req.query.limit) || usual, 1), 100);
+
 // Get leaderboard
 router.get('/', async (req, res) => {
     try {
-        const limit = parseInt(req.query.limit) || 100;
+        const limit = readLimit(req, 100);
         const gameMode = req.query.mode || 'all';
 
         const leaderboard = await Score.getLeaderboard(limit, gameMode);
@@ -22,7 +24,7 @@ router.get('/', async (req, res) => {
 // Get MMR leaderboard
 router.get('/mmr', async (req, res) => {
     try {
-        const limit = parseInt(req.query.limit) || 10;
+        const limit = readLimit(req, 10);
         const users = await User.getTopMMR(limit);
         const leaderboard = users.map(({ username, mmr, look: saved }, i) => {
             // 경기 수와 승수는 줄지 않으므로 저장할 때 확인한 것으로 충분합니다.
