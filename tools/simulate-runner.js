@@ -12,8 +12,8 @@ const { random, hand, createLearner, STRATEGIES } = require('./simulate-attacks.
 function survival({ char, move, make, level, games, mind }) {
     let ticks = 0, used = 0, worked = 0;
     for (let i = 0; i < games; i++) {
-        const rng = random(i * 7 + 1), match = G.createMatch();
-        Object.assign(match, { special: 'chars', chars: { p1: char, p2: char }, runnerMove: move });
+        const rng = random(i * 7 + 1), match = G.createMatch({ p1: char, p2: char });
+        Object.assign(match, { special: 'chars', runnerMove: move });
         while (match.phase !== 'playing') G.step(match);
         const runner = RunnerAI.createRunner(SingleAI.LEVELS[level], random(i * 13 + 5), mind(SingleAI.LEVELS[level], rng)), think = hand(make(rng));
         let last = null, counted = false;

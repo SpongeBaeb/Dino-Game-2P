@@ -6,9 +6,9 @@ const R = G.RULES;
 const ANY = Array.from({ length: 130 }, (_, i) => i);
 const CHORD = ['down', 'up', 'release'];
 
-function playing(move, char = 'mort', rules = G) {
-    const m = rules.createMatch();
-    Object.assign(m, { special: 'chars', chars: { p1: 'mort', p2: char }, runnerMove: move });
+function playing(move, char = 'mort', rules = G, runner = 'mort') {
+    const m = rules.createMatch({ p1: runner, p2: char });
+    Object.assign(m, { special: 'chars', runnerMove: move });
     while (m.phase !== 'playing') rules.step(m);
     return m;
 }
@@ -141,8 +141,7 @@ test('독 안개는 때를 맞추면 벽과 투사체를 통과하지만 웅덩�
 
 test('공룡마다 자기 동작 하나만 나간다', () => {
     for (const [char, kind] of Object.entries(G.MOVE_BY_CHAR)) {
-        const m = playing('chars');
-        m.chars = { p1: char, p2: 'mort' };
+        const m = playing('chars', 'mort', G, char);
         press(m, 'p1', ...(kind === 'glide' ? ['up', 'up', 'up'] : CHORD));
         for (let t = 0; t < 12 && !m.act; t++) { G.step(m); if (kind === 'glide') press(m, 'p1', 'up'); }
         assert.equal(m.act.kind, kind);

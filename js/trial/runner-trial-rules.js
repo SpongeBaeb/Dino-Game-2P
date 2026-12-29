@@ -26,15 +26,16 @@
     // active: 막아 내는 틱   land: 활공으로 내려앉은 뒤 못 움직이는 틱   miss, done: 헛쳤을 때와 해냈을 때 그 뒤로 못 움직이는 틱   wait: 다시 쓸 수 있을 때까지의 틱
     const MOVES = Object.freeze({
         kick: { name: '발차기', active: 9, miss: 22, done: 5, wait: 300 },
-        butt: { name: '박치기', active: 11, miss: 22, done: 14, wait: 300 },
+        butt: { name: '박치기', active: 11, miss: 22, done: 4, wait: 180 },
         glide: { name: '활공', active: 24, miss: 0, done: 0, land: 24, wait: 600 },
-        mist: { name: '독 안개', active: 16, miss: 14, done: 0, wait: 360 }
+        mist: { name: '독 안개', active: 16, miss: 22, done: 0, wait: 600 }
     });
     const MOVE_BY_CHAR = Object.freeze({ mort: 'butt', doux: 'kick', tard: 'glide', vita: 'mist' });
     const REACH = 24, REACH_UP = 14;            // 몸 앞과 위로 발이나 머리가 닿는 거리
     const REACH_SWOOP = 60;                     // 익룡은 코앞에서 가파르게 내려오므로 더 높이까지 걷어찹니다
     const RETURN_SPEED = 16, STEAL = 30, DIZZY_TICKS = 50;
     const GLIDE_FALL = 3, GLIDE_MIN_Y = R.GROUND_Y + 30; // 땅에 가까우면 활공 대신 '조금 일찍 누른 점프'로 봅니다
+    const AIR_BUTT_TICKS = 12;                  // 공중 박치기는 벽이 닿기 몇 틱 전부터 되는지
     const LOOK_AHEAD = 45;                      // 몇 틱 안에 닿을 것까지 보고 동작할지 뛸지 정하는지
     const SHOW_TICKS = 40;                      // 부서진 벽을 보여 주는 틱
 
@@ -70,8 +71,10 @@
         const kind = moveKind(match), r = match.runner;
         if (!kind || match.phase !== 'playing' || match.act || match.moveWait > 0) return false;
         if (kind === 'glide') return r.jumps >= R.MAX_JUMPS && r.y > GLIDE_MIN_Y;
-        if (!held || r.y > R.GROUND_Y || r.vy !== 0) return false;
-        const first = nearest(match);
+        if (!held) return false;
+        const first = nearest(match), flying = r.y > R.GROUND_Y || r.vy !== 0;
+        // 박치기만 공중에서도 됩니다. 벽이 코앞일 때만이라, 빨리 내려오다 다시 뛰는 움직임은 그대로 할 수 있습니다
+        if (flying) return kind === 'butt' && Boolean(first) && canStop(kind, first) && ticksAway(match, first) < AIR_BUTT_TICKS;
         return !first || canStop(kind, first);
     }
 
@@ -127,7 +130,7 @@
             if (act.landed) { // 잎을 접느라 잠깐 못 움직입니다. 숙이는 키로 먼저 내려오면 이 틈이 없습니다
                 if (act.t >= act.landed + move.land) return finish(match);
                 if (act.early > 0) act.early--;
-            } else if (act.t <= move.active) r.vy = Math.max(r.vy, R.GRAVITY - GLIDE_FALL);
+            } else if (act.t <= move.active) r.vy = Math.max(r.vy, Base.numbersOf(r).GRAVITY - GLIDE_FALL);
             return;
         }
         if (act.kind !== 'mist' && !act.done && act.t <= move.active) strike(match);

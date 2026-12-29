@@ -1,48 +1,65 @@
 /**
- * 공룡 넷의 세기 비교. 특수 공격과 도망자 동작을 함께 셉니다. 실행: node tools/simulate-chars.js [판 수] [normal|hard|easy]
- * 표: 줄의 공룡이 도망가고 칸의 공룡이 공격할 때 버틴 시간. 점수 = 도망칠 때 버틴 평균 - 공격할 때 상대가 버틴 평균 (0에 가까울수록 고르다)
+ * 공룡 넷의 승률. 능력치, 특수 공격, 도망자 동작을 모두 함께 셉니다. 세는 법은 try-traits.js와 같습니다.
+ *   node tools/simulate-chars.js [판 수] [none|quick]     none이면 도망자 동작 없이, quick이면 평소 공격만 잽니다
+ * '평소 공격'은 게임의 AI에 특수 공격을 섞은 것, '가장 센 공격'은 상대마다 가장 잘 통하는 공격 방식입니다. 피하는 쪽은 careful-runner.js입니다.
  */
 'use strict';
+const { Worker, isMainThread, parentPort } = require('node:worker_threads');
 const G = require('../js/trial/runner-trial-rules.js');
 const RunnerAI = require('../js/trial/runner-trial-ai.js');
+const TrialAI = require('../js/trial/attack-trial-ai.js');
 const SingleAI = require('../js/single-ai.js');
-const { random, hand, STRATEGIES } = require('./simulate-attacks.js');
+const Careful = require('./careful-runner.js');
+const { random } = require('./simulate-attacks.js');
 
-/** 공격자의 작전마다 games판씩 해 평균 버틴 초 */
-function duel(runnerChar, attackerChar, games, level = 'normal', move = 'chars', plans = ['모두 섞기', '새 공격+작은 벽', '큰 벽+새 공격', '새 공격+불덩이', '큰 벽+불덩이', '기존 공격 섞기']) {
-    const makes = STRATEGIES(attackerChar);
-    return plans.map(plan => {
-        let ticks = 0;
-        for (let i = 0; i < games; i++) {
-            const m = G.createMatch();
-            Object.assign(m, { special: 'chars', chars: { p1: runnerChar, p2: attackerChar }, runnerMove: move });
-            while (m.phase !== 'playing') G.step(m);
-            const runner = RunnerAI.createRunner(SingleAI.LEVELS[level], random(i * 13 + 5)), think = hand(makes[plan](random(i * 7 + 1)));
-            while (m.phase === 'playing') {
-                for (const a of think(m)) G.input(m, 'p2', a);
-                for (const a of runner(m)) G.input(m, 'p1', a);
-                G.step(m);
-            }
-            ticks += m.roundTick;
-        }
-        return ticks / games / 60;
-    });
-}
-/** 공격자 둘씩 짝지은 표를 프로세스 여럿으로 나눠 셉니다 */
-async function main() {
-    const { execFile } = require('node:child_process');
-    const [games = '40', level = 'normal', runner, attacker, move] = process.argv.slice(2), chars = Object.keys(G.BY_CHAR);
-    if (attacker) return console.log(JSON.stringify(duel(runner, attacker, Number(games), level, move === 'none' ? null : move)));
-    const ask = (...args) => new Promise((done, fail) => execFile(process.execPath, [__filename, games, level, ...args], (error, out) => error ? fail(error) : done(JSON.parse(out))));
-    const mean = l => l.reduce((a, b) => a + b, 0) / l.length;
-    // 동작이 없으면 도망자가 누구든 같으므로 한 줄만 셉니다
-    const [none, ...rows] = await Promise.all([['mort', 'none'], ...chars.map(c => [c, 'chars'])].map(([r, move]) => Promise.all(chars.map(a => ask(r, a, move)))));
-    for (const [what, pick] of [['모두 섞기', l => l[0]], ['여섯 작전 평균', mean]]) {
-        console.log(`\n== ${what} (칸: ${chars.join(', ')}의 공격)`);
-        const line = (name, list, more = '') => console.log(name.padEnd(9), list.map(v => pick(v).toFixed(1).padStart(5)).join(' '), more);
-        line('동작 없이', none);
-        chars.forEach((c, i) => line(`${c} ${G.MOVES[G.MOVE_BY_CHAR[c]].name}`, rows[i], `점수 ${(mean(rows[i].map(pick)) - mean(rows.map(row => pick(row[i])))).toFixed(1)}`));
+const DINOS = Object.keys(G.BY_CHAR), LEVELS = ['normal', 'hard'];
+const STYLES = [{ special: .5 }];
+for (const rest of [0, .4]) for (const fire of [.3, .7]) for (const big of [0, .5]) for (const special of [.3, .8]) STYLES.push({ rest, fire, big, special });
+
+/** 한 라운드에서 주자가 버틴 점수 */
+function survive({ runner, attacker, level: name, style, move }, seed) {
+    const level = SingleAI.LEVELS[name], way = STYLES[style];
+    const attack = style ? { ...level, rest: level.rest.map(t => t * way.rest), combo: Math.max(.4, level.combo), bigWall: way.big, fire: way.fire } : level;
+    const m = Object.assign(G.createMatch({ p1: runner, p2: attacker }), { special: 'chars', runnerMove: move });
+    while (m.phase !== 'playing') G.step(m);
+    const runs = RunnerAI.createRunner(level, random(seed + 3e8), Careful.create(level, random(seed), TrialAI.foresee));
+    const rng = random(seed + 5e8), attacks = SingleAI.create(attack, { player: 'p2', rng });
+    while (m.phase === 'playing') {
+        for (const a of runs(m)) G.input(m, 'p1', a);
+        const now = attacks.think(m);
+        for (const a of now[0] === 'up' && rng() < way.special && G.canSpecial(m) ? TrialAI.SPECIAL : now) G.input(m, 'p2', a);
+        G.step(m);
     }
+    return m.scores.p1;
 }
-if (require.main === module) main();
-module.exports = { duel };
+const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
+function winRate(a, b) {
+    let win = 0, lose = 0;
+    for (const x of a) for (const y of b) if (x > y) win++; else if (x < y) lose++;
+    return win / (win + lose);
+}
+
+if (!isMainThread) parentPort.on('message', job => parentPort.postMessage(Array.from({ length: job.rounds }, (_, i) => survive(job, job.from + i))));
+else if (require.main === module) (async () => {
+    const rounds = Number(process.argv[2]) || 200, move = process.argv[3] === 'none' ? null : 'chars', quick = process.argv[3] === 'quick';
+    const workers = Array.from({ length: 16 }, () => new Worker(__filename)), idle = [...workers], queue = [];
+    const next = () => { while (idle.length && queue.length) { const w = idle.pop(), { job, done } = queue.shift(); w.once('message', out => { idle.push(w); done(out); next(); }); w.postMessage(job); } };
+    const run = job => new Promise(done => { queue.push({ job, done }); next(); });
+    const many = async job => (await Promise.all(Array.from({ length: Math.ceil(rounds / 50) }, (_, i) => run({ ...job, rounds: 50, from: i * 50 })))).flat();
+    const plain = {}, strong = {};
+    await Promise.all(LEVELS.flatMap(level => DINOS.flatMap(runner => DINOS.filter(d => d !== runner).map(async attacker => {
+        const pair = { level, runner, attacker, move }, key = level + runner + attacker;
+        if (quick) { plain[key] = await many({ ...pair, style: 0 }); return; }
+        const tries = (await Promise.all(STYLES.map((_, style) => run({ ...pair, style, rounds: 40, from: 1e6 })))).map(mean);
+        [plain[key], strong[key]] = await Promise.all([0, tries.indexOf(Math.min(...tries))].map(style => many({ ...pair, style })));
+    }))));
+    workers.forEach(w => w.terminate());
+    for (const [label, scores] of [['평소 공격', plain], ['가장 센 공격', strong]].slice(0, quick ? 1 : 2)) for (const level of LEVELS) {
+        console.log(`\n${label} / ${level}   칸: ${DINOS.join(' ')} 상대 승률 | 평균 승률 | 피할 때 버틴 초, 공격할 때 상대가 버틴 초`);
+        for (const a of DINOS) {
+            const others = DINOS.filter(b => b !== a), rate = b => winRate(scores[level + a + b], scores[level + b + a]) * 100;
+            console.log(a, DINOS.map(b => a === b ? '  -' : rate(b).toFixed(0).padStart(3)).join(' '), '|', mean(others.map(rate)).toFixed(1), '|', mean(others.map(b => mean(scores[level + a + b]))) / 10 | 0, mean(others.map(b => mean(scores[level + b + a]))) / 10 | 0);
+        }
+    }
+})();
+module.exports = { survive };
