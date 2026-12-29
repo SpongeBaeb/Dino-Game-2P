@@ -57,11 +57,15 @@ test('짧게 누르면 작은 벽, 길게 누르면 큰 벽이 나온다', () =>
     assert.equal(big.attacker.stamina, 100 - R.BIG_WALL_COST);
 });
 
-test('스태미나가 모자라면 길게 눌러도 작은 벽이 나온다', () => {
-    const m = playing();
-    m.attacker.stamina = R.BIG_WALL_COST - 1;
-    wall(60)(m);
-    assert.equal(m.obstacles[0].h, R.SMALL_WALL_H);
+test('스태미나가 모자랄 때 누르고 있으면 찬 뒤에 큰 벽이 되고, 그 전에 떼면 작은 벽이다', () => {
+    for (const stamina of [R.SMALL_WALL_COST - 10, R.SMALL_WALL_COST, 45, R.BIG_WALL_COST - 1]) {
+        const press = ticks => { const m = playing(); m.attacker.stamina = stamina; wall(ticks)(m); return m; };
+        const wait = Math.ceil((R.BIG_WALL_COST - stamina) / R.REGEN_PER_TICK) + R.BIG_WALL_CHARGE_TICKS + 1;
+        assert.equal(press(wait).obstacles[0].h, R.BIG_WALL_H, `기력 ${stamina}`);
+        const early = press(1).obstacles[0];
+        if (stamina >= R.SMALL_WALL_COST) assert.equal(early.h, R.SMALL_WALL_H, `기력 ${stamina}`);
+        else assert.equal(early, undefined);
+    }
 });
 
 test('쿨다운 중에 뗀 벽은 사라지지 않고 쿨다운이 끝나면 나간다', () => {

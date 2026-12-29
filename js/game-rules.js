@@ -396,7 +396,8 @@
         }
         if (action === 'up') return match.held[attackerId(match)] && kindNow(match) ? pressSpecial(match) : pressFire(match);
         if (action === 'down') {
-            if (a.charging || a.stamina < N.SMALL_WALL_COST) {
+            // 큰 벽을 낼 기력이 없으면 충전하지 않고 기력부터 채웁니다. 그 전에 떼면 작은 벽입니다
+            if (a.charging || a.stamina < N.BIG_WALL_COST) {
                 a.wallWaiting = true;
                 return false;
             }
