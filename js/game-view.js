@@ -1020,17 +1020,17 @@ const GameView = (() => {
             }
         }
 
-        /** 대결 화면이 걷힐 때부터 첫 공격이 닿기 전까지, 누구의 공룡인지 머리 위에 표시합니다. 라운드마다 다시 나옵니다 */
-        function drawMarks(match, info) {
-            const t = match.phase === 'playing' ? match.phaseTick : match.phase === 'countdown' ? 0 : MARK_TICKS;
-            if (!info.marks || t >= MARK_TICKS) return;
+        /** 대결 화면이 걷힐 때부터 첫 공격이 닿기 전까지, 머리 위에서 내 공룡을 가리킵니다. 라운드마다 다시 나옵니다 */
+        function drawArrows(match, info) {
+            const t = match.phase === 'playing' ? match.phaseTick : match.phase === 'countdown' ? 0 : ARROW_TICKS;
+            if (!info.arrows || t >= ARROW_TICKS) return;
+            const gone = 1 - Math.min(1, (ARROW_TICKS - t) / 24); // 살짝 떠오르며 옅어집니다
             ctx.save();
-            ctx.globalAlpha = Math.min(1, (MARK_TICKS - t) / 20);
-            for (const id in info.marks) {
+            ctx.globalAlpha = 1 - gone;
+            for (const id of info.arrows) {
                 const role = GameRules.roleOf(match, id), body = match[role];
-                const above = role === 'runner' ? 52 : body.charging ? 92 : 68; // 공격자는 기력 막대와 충전 글자의 위
-                const bob = calm.matches ? 0 : Math.round(2 + 2 * Math.sin(match.tick / 6)) * 2;
-                Versus.mark(ctx, id, info.marks[id], GameRules.screenX(match, body.x, R.BODY) + R.BODY / 2, H - body.y - above - bob, 'up');
+                const above = role === 'runner' ? 46 : body.charging ? 88 : 66; // 공격자는 기력 막대와 충전 글자의 위
+                Versus.arrow(ctx, info, id, GameRules.screenX(match, body.x, R.BODY) + R.BODY / 2, H - body.y - above - (calm.matches ? 0 : 12 * gone), match.tick, DOT);
             }
             ctx.restore();
         }
@@ -1100,7 +1100,7 @@ const GameView = (() => {
             });
         }
 
-        const MARK_TICKS = 100; // 시작한 뒤 누구의 공룡인지 보여 주는 시간
+        const ARROW_TICKS = 100; // 시작한 뒤 화살표가 내 공룡을 가리키는 시간
         const HUD_SCORE = 26, BOX_SCORE = 42, FLY_TICKS = 20; // 점수 글자의 크기와 점수가 오가는 시간
 
         /** 점수가 점수판(0)에서 안내 상자(1)로 내려왔다가 돌아가는 정도 */
@@ -1171,7 +1171,7 @@ const GameView = (() => {
             drawImpact(match, info);
             drawLaunch(match, info);
             drawStamina(match);
-            if (!info.course) drawMarks(match, info);
+            if (!info.course) drawArrows(match, info);
             ctx.restore();
             if (info.course) return drawLesson(match, info, info.course.look());
             drawHud(match, info);
@@ -2052,7 +2052,7 @@ const GameView = (() => {
         function play({ chars, skins, names, hands, beforeTick, onFinish, pauseButtons = [], touchPlayers = [], course }) {
             const match = course ? course.match : GameRules.createMatch(chars);
             const people = Object.keys(hands), you = people.length === 1 ? people[0] : null;
-            const info = { chars, skins, names, course, you, marks: you ? { [you]: '나' } : { p1: 'P1', p2: 'P2' } };
+            const info = { chars, skins, names, course, you, arrows: people };
             let moving = true; // 수업이 시간을 멈춘 동안에는 틱 사이의 움직임도 그리지 않습니다
             previous = null;
             effects = [];
