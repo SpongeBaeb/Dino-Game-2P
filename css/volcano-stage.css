@@ -25,6 +25,11 @@
     display: none !important;
 }
 
+/* 줄이기 전의 1280px 무대가 휴대폰 화면 폭을 늘려 놓지 않게 합니다. */
+html {
+    overflow: hidden;
+}
+
 body {
     margin: 0;
     height: 100vh;
@@ -58,6 +63,7 @@ body {
     mask-image: linear-gradient(transparent, #000 30%);
 }
 
+/* 아주 넓은 창에서 시상대 그림 바깥으로만 보이는 땅 */
 #ground {
     height: calc(70px * var(--s));
     background: url('../assets/ground_strip.png') repeat-x;
@@ -103,6 +109,18 @@ body {
     margin-left: -640px;
     transform: scale(var(--s));
     transform-origin: 50% 100%;
+}
+
+/* 시상대와 용암이 흐르는 풀밭: design/leaderboard/blender/podium.py의 ground 모드로 만든 그림. 폭은 배경 그림과 같습니다. */
+#stage::before {
+    content: '';
+    position: absolute;
+    left: -272px;
+    top: 101px;
+    width: 1800px;
+    height: 619px;
+    background: url('../assets/podium_ground.webp') 0 0 / 100% 100% no-repeat;
+    pointer-events: none;
 }
 
 h1 {
@@ -200,7 +218,7 @@ nav {
     margin-top: 24px;
 }
 
-/* ---------- 3D 시상대: design/leaderboard/blender/podium.py로 만든 그림 ---------- */
+/* ---------- 시상대 위의 공룡과 글자 (시상대 그림은 #stage::before) ---------- */
 #podium {
     position: absolute;
     left: 642px;
@@ -210,7 +228,6 @@ nav {
     margin: 0;
     padding: 0;
     list-style: none;
-    background: url('../assets/podium_night.webp') 0 0 / 100% 100% no-repeat;
 }
 
 /* 각 자리의 발 위치(--x, --feet), 깃발 높이, 글자 시작 높이. podium.py가 출력하는 좌표입니다. */
