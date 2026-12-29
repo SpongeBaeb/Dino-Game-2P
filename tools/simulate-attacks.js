@@ -65,7 +65,7 @@ function record(special, roundTick, plan, ticks) {
     for (let t = 0; t < ticks; t++) {
         for (const action of think(match)) G.input(match, 'p2', action);
         G.step(match, { judge: false });
-        frames.push(match.obstacles.filter(o => o.kind !== 'feint' && o.x < R.RUNNER_X + R.BODY && o.x + o.w > R.RUNNER_X).map(o => [o.y, o.y + o.h]));
+        frames.push(match.obstacles.filter(o => o.x < R.RUNNER_X + R.BODY && o.x + o.w > R.RUNNER_X).map(o => [o.y, o.y + o.h]));
     }
     return frames;
 }
@@ -174,7 +174,7 @@ function createLearner(level, rng) {
         tick++;
         const seen = [];
         for (const o of match.obstacles) {
-            if (o.fizzled || o.x + o.w < R.RUNNER_X) continue;
+            if (o.x + o.w < R.RUNNER_X) continue;
             if (!memory.has(o.id)) memory.set(o.id, { at: tick + level.reaction * (.8 + rng() * .4) + (rng() < level.lapse ? 25 + rng() * 25 : 0), error: gauss() * level.timingError });
             if (tick >= memory.get(o.id).at) seen.push({ o, error: memory.get(o.id).error });
         }
@@ -189,7 +189,7 @@ function createLearner(level, rng) {
             moves = found.moves || [];
         }
         // 머리 위를 지나는 중인 것은 눈에 보이므로, 거리를 잘못 쟀어도 그 밑에서 일어서지는 않습니다
-        const above = match.runner.sliding && match.obstacles.some(o => !o.fizzled && o.x < R.RUNNER_X + R.BODY + 20 && o.x + o.w > R.RUNNER_X - 10 && o.y >= R.FIRE_Y - 1 && o.y < R.FIRE_Y + 60);
+        const above = match.runner.sliding && match.obstacles.some(o => o.x < R.RUNNER_X + R.BODY + 20 && o.x + o.w > R.RUNNER_X - 10 && o.y >= R.FIRE_Y - 1 && o.y < R.FIRE_Y + 60);
         if (above && (moves[0] === 2 || !moves.length)) return [];
         const move = moves.shift();
         if (move === undefined && match.runner.sliding) return ['release'];

@@ -5,7 +5,7 @@
  *   조작: 아래 키를 누른 채 위 키 (터치는 오른쪽을 누른 채 왼쪽을 톡). 충전하던 벽은 취소되고 새 공격이 나갑니다.
  *   swoop  익룡 급습    하늘에서 머리 높이로 내려옵니다. 한 번 뛰면 맞고, 숙이면 지나갑니다
  *   bounce 튀는 불덩이  땅에서 통통 튑니다. 높이 떴을 때는 밑으로 지나가고, 낮을 때는 뛰어넘습니다
- *   feint  속임수       진짜와 똑같은 불덩이가 날아오다 코앞에서 꺼집니다. 맞지 않습니다
+ *   feint  깨지는 얼음  진짜와 똑같은 투사체가 날아오다 코앞에서 깨지고, 조각이 땅을 쓸고 옵니다. 숙이거나 너무 일찍 뛰면 맞고, 깨진 뒤에 뛰면 넘습니다
  *   puddle 독 웅덩이    낮고 긴 웅덩이가 흘러옵니다. 한 번 뛰어서는 못 건너고, 공중에서 한 번 더 뛰면 건넙니다
  *
  * match.special이 'chars'이면 공룡마다 하나씩 씁니다(BY_CHAR). 공룡은 match.chars = { p1, p2 }에서 봅니다.
@@ -23,14 +23,14 @@
     const SPECIALS = Object.freeze({
         swoop: { name: '익룡 급습', cost: 30, extraSpeed: 2, afterWall: 30 },
         bounce: { name: '튀는 불덩이', cost: 30, extraSpeed: 1, afterWall: 75, wallWait: 40 },
-        feint: { name: '속임수', cost: 10, extraSpeed: R.FIRE_EXTRA_SPEED, afterWall: 60 },
+        feint: { name: '깨지는 얼음', cost: 40, extraSpeed: R.FIRE_EXTRA_SPEED, afterWall: 80, afterBigWall: 95, wallWait: 70, fireWait: 40 },
         puddle: { name: '독 웅덩이', cost: 45, extraSpeed: 0, afterWall: 60, afterBigWall: 70, wallWait: 130, fireWait: 120 }
     });
     const BY_CHAR = Object.freeze({ mort: 'bounce', doux: 'feint', tard: 'swoop', vita: 'puddle' });
     /** 공룡마다 다른 특수 공격의 이름과 피하는 법 */
     const OWN = Object.freeze({
         mort: { name: '튀는 마그마', dodge: '높으면 가만히, 낮으면 점프' },
-        doux: { name: '깨지는 얼음', dodge: '가짜예요. 서두르지 마세요' },
+        doux: { name: '깨지는 얼음', dodge: '기다렸다가, 깨지면 점프' },
         tard: { name: '번개 익룡', dodge: '숙이기' },
         vita: { name: '독 웅덩이', dodge: '뛰고, 공중에서 한 번 더' }
     });
@@ -43,8 +43,9 @@
     const HIGH = { width: 252, turn: 0 }, LOW = { width: 291.6, turn: .5 };
     const BOUNCES = [HIGH, LOW, LOW, HIGH, LOW, HIGH, HIGH, LOW]; // 쏠 때마다 차례로 바뀝니다
     const PUDDLE_H = 14, PUDDLE_TICKS = 50;    // 웅덩이가 주자의 발밑을 지나는 시간. 한 번 뛰어 떠 있는 시간보다 조금 깁니다
-    const FIZZLE_TICKS_AWAY = 13;              // 주자에게 닿기 몇 틱 전에 속임수가 꺼지는지
-    const FIZZLE_SHOW_TICKS = 40;          // 깨진 조각이 흩어지는 것을 보여 주는 시간. 이때는 맞지 않습니다
+    const BREAK_TICKS_AWAY = 22;               // 주자에게 닿기 몇 틱 전에 얼음이 깨지는지
+    const FALL_TICKS = 16;                      // 깨진 조각이 멈칫했다가 땅으로 떨어지는 시간. 보고 뛸 틈이 되고, 그 뒤 땅을 쓸고 옵니다
+    const SHARDS = { w: 44, h: 24 };
 
     function swoopY(x) {
         const ahead = x - SWOOP_LOW_X, behind = R.RUNNER_X - R.FIRE_W - x;
@@ -58,20 +59,26 @@
     }
 
     function obstacleSpeed(match, o) {
-        if (o.fizzled) return 0;
         return o.kind ? Base.speed(match) + SPECIALS[o.kind].extraSpeed : Base.obstacleSpeed(match, o);
     }
 
     /** 새 장애물을 한 틱 움직입니다. 가상 플레이어가 앞날을 내다볼 때도 씁니다 */
     function moveSpecial(o, speed) {
         const before = o.y;
-        if (o.fizzled) { o.fizzled++; return; }
+        if (o.broken) {
+            const fallen = Math.min(1, ++o.broken / FALL_TICKS);
+            o.y = R.FIRE_Y + (R.GROUND_Y - R.FIRE_Y) * fallen * fallen;
+            o.vy = 0;
+            o.hanging = o.broken < FALL_TICKS; // 다음 틱에도 제자리인지
+            if (o.broken > FALL_TICKS) o.x -= speed;
+            return;
+        }
         o.x -= speed;
         if (o.kind === 'puddle') o.w = Math.min(o.full, R.ATTACKER_X - o.x); // 입에서 흘러나오며 길어집니다
         else if (o.kind !== 'feint') {
             o.y = o.kind === 'swoop' ? swoopY(o.x) : bounceY(o);
             o.vy = o.y - before;
-        } else if (o.x - R.RUNNER_X - R.BODY < speed * FIZZLE_TICKS_AWAY) o.fizzled = 1;
+        } else if (o.x - R.RUNNER_X - R.BODY < speed * BREAK_TICKS_AWAY) Object.assign(o, SHARDS, { broken: 1, brokeAt: o.x, hanging: true });
     }
 
     /** 지금 벽 키를 누른 채 위 키를 누르면 나갈 공격 */
@@ -153,13 +160,14 @@
         let hit = false;
         for (const o of specials) {
             moveSpecial(o, obstacleSpeed(match, o));
-            if (o.kind !== 'feint' && Base.overlaps(box, o)) hit = true;
-            else if (o.kind !== 'feint' && !o.passed && o.x + o.w < box.x) {
+            if (o.broken === 1) o.id = match.nextObstacleId++; // 조각은 새 장애물입니다. 가상 플레이어도 다시 알아차려야 합니다
+            if (Base.overlaps(box, o)) hit = true;
+            else if (!o.passed && o.x + o.w < box.x) {
                 o.passed = true;
                 match.dodged++;
             }
         }
-        match.obstacles = match.obstacles.concat(specials.filter(o => o.x + o.w > -100 && !(o.fizzled > FIZZLE_SHOW_TICKS)));
+        match.obstacles = match.obstacles.concat(specials.filter(o => o.x + o.w > -100));
         if (judge && hit && (match.phase === 'playing' || match.endReason === 'time')) {
             match.phase = 'roundOver';
             match.phaseTick = 0;

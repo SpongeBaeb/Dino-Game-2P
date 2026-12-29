@@ -2,7 +2,7 @@
  * 새 공격 체험판의 AI와, tools/simulate-attacks.js가 쓰는 가상 플레이어. 규칙은 사람과 똑같이 적용됩니다.
  *
  * 주자는 single-ai.js의 주자와 같은 방식(늦게 알아차리고, 거리를 조금 잘못 잼)이고, 휘어지는 새 공격의 앞날도 내다봅니다.
- * 속임수는 진짜 불덩이로 알고 피합니다. 공격자는 single-ai.js의 공격자가 쏘는 불덩이의 일부를 새 공격으로 바꿉니다.
+ * 깨지는 얼음은 깨지기 전까지 보통 투사체로 알고 피합니다. 공격자는 single-ai.js의 공격자가 쏘는 불덩이의 일부를 새 공격으로 바꿉니다.
  */
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory(require('./attack-trial-rules.js'), require('../single-ai.js'));
@@ -21,7 +21,7 @@
     function foresee(match, seen, ticks = PUDDLE_HORIZON) {
         const now = seen.map(({ o, error }) => {
             const speed = G.obstacleSpeed(match, o);
-            const copy = { ...o, kind: o.kind === 'feint' ? null : o.kind }; // 속임수인 줄 모릅니다
+            const copy = { ...o, kind: o.kind === 'feint' && !o.broken ? null : o.kind }; // 깨지기 전에는 보통 투사체인 줄 압니다
             copy.x += speed * error; // 거리를 잘못 재면 휘는 공격의 높이도 그만큼 이르거나 늦게 봅니다
             return { copy, speed };
         });
@@ -58,7 +58,6 @@
             const me = match.runner, actions = [];
             const seen = [];
             for (const o of match.obstacles) {
-                if (o.fizzled) continue;
                 if (!memory.has(o.id)) {
                     const lapse = rng() < level.lapse ? 25 + rng() * 25 : 0;
                     memory.set(o.id, { noticeAt: tick + level.reaction * (.8 + rng() * .4) + lapse, error: gaussian(rng) * level.timingError });
